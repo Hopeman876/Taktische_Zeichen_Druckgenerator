@@ -13,6 +13,7 @@ export type GrafikPosition = "oben" | "mittig" | "unten";
 export type Layout = "s2" | "s1";
 export type BlankoArt = "leer" | "s1_leer" | "s1_linien" | "s1_linien_staerke";
 export type ExportFormat = "png" | "pdf_einzel" | "pdf_bogen";
+export type Spielart = "memory" | "quiz";
 export type VorlageFormat = "svg" | "png" | "jpg" | "blanko";
 
 export type VorlageRef = { art: "datei"; pfad: string } | { art: "blanko"; blanko: BlankoArt };
@@ -77,6 +78,11 @@ export interface DruckConfig {
     schnittlinien: boolean;
     text_als_pfade: boolean;
     druckhinweis: boolean;
+  };
+  spiel: {
+    karte_mm: number;
+    rand_mm: number;
+    quiz_spalten: number;
   };
   grafik_max_mm: [number, number] | null;
 }
@@ -150,12 +156,58 @@ export interface VorschauAntwort {
   dritte_zeile_moeglich: boolean;
 }
 
+export interface SpielInfo {
+  id: Spielart;
+  label: string;
+  beschreibung: string;
+}
+
+/** Gewaehltes Zeichen eines Spiels; `name` = Korrektur des Namens auf der Karte. */
+export interface SpielZeichen {
+  vorlage: VorlageRef;
+  name: string | null;
+}
+
+export interface SpielAuftrag {
+  art: Spielart;
+  zeichen: SpielZeichen[];
+  config: DruckConfig;
+  ziel_ordner: string;
+}
+
+/** Massblatt-Vorschau (ganze Seite). */
+export interface MassblattAntwort {
+  bild: string;
+  breite_mm: number;
+  hoehe_mm: number;
+}
+
+export interface SpielVorschauAntwort {
+  bild: string;
+  /** Beschriftung aller Seiten in Druckreihenfolge. */
+  seiten: string[];
+  /** Namen auf den Karten (Korrektur oder Dateiname), in Reihenfolge der Auswahl. */
+  namen: string[];
+  hinweise: { position: number; zeichen: string; hinweis: Hinweis }[];
+  pro_seite: number;
+  spalten: number;
+  zeilen: number;
+}
+
+/** Raster eines Spiels (Memory: Karten, Quiz: Zellen) plus vorgeschlagene Anzahl Zeichen. */
+export interface SpielRasterAntwort extends BogenLayout {
+  standard_anzahl: number;
+}
+
 export interface BogenLayout {
   seite_w_mm: number;
   seite_h_mm: number;
   querformat: boolean;
   spalten: number;
   zeilen: number;
+  /** Groesse eines Rasterplatzes (Karte bzw. Zelle) in mm. */
+  zeichen_w_mm: number;
+  zeichen_h_mm: number;
 }
 
 export interface ExportAuftrag {
@@ -174,6 +226,8 @@ export interface ExportBericht {
   anzahl_seiten: number;
   hinweise: { position: number; zeichen: string; hinweis: Hinweis }[];
   bericht_datei: string | null;
+  /** Sitzungsdatei (JSON) im Ausgabeordner; leer, wenn sie nicht angelegt werden konnte. */
+  session_datei: string | null;
   dauer_ms: number;
 }
 
@@ -183,6 +237,7 @@ export interface AppInfo {
   autoren: string;
   lizenz: string;
   modi: ModusInfo[];
+  spiele: SpielInfo[];
   blanko: Kategorie;
   standard_vorlagen_ordner: string;
   standard_ausgabe_ordner: string;

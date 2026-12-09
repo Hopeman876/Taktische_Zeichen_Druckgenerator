@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { api } from "../lib/api";
+  import { api, fehlerText } from "../lib/api";
   import { store } from "../lib/store.svelte";
   import type { DruckConfig } from "../lib/types";
+  import MassblattAnsicht from "./MassblattAnsicht.svelte";
   import ZeichenBild from "./ZeichenBild.svelte";
   import Zahl from "./Zahl.svelte";
 
@@ -22,11 +23,21 @@
   const cfg = $derived(store.config);
   const beispiel = $derived(store.beispielZeichen);
   let vorschauSchnitt = $state(true);
+  let massblattOffen = $state(false);
 
   // Abgeleitete Masse (Inhaltsbereich = Endformat minus 2 x Sicherheitsabstand)
   const s2Inhalt = $derived({
     w: cfg.s2.breite_mm - 2 * cfg.s2.sicherheitsabstand_mm,
     h: cfg.s2.hoehe_mm - 2 * cfg.s2.sicherheitsabstand_mm,
+  });
+  // Dateigroesse inkl. Beschnittzugabe (so gross wird die Druckdatei bzw. jede Einzelzeichen-Seite)
+  const s2Datei = $derived({
+    w: cfg.s2.breite_mm + 2 * cfg.s2.beschnitt_mm,
+    h: cfg.s2.hoehe_mm + 2 * cfg.s2.beschnitt_mm,
+  });
+  const s1Datei = $derived({
+    w: cfg.s1.groesse.breite_mm + 2 * cfg.s1.groesse.beschnitt_mm,
+    h: cfg.s1.groesse.hoehe_mm + 2 * cfg.s1.groesse.beschnitt_mm,
   });
   const s1InhaltW = $derived(cfg.s1.groesse.breite_mm - 2 * cfg.s1.groesse.sicherheitsabstand_mm);
   const s1Links = $derived((s1InhaltW * cfg.s1.links_prozent) / 100);
@@ -49,6 +60,27 @@
 
   api.schriften().then((s) => (schriften = s)).catch(() => {});
 
+  /** Raster der Spiele fuer die aktuellen Einstellungen (Rueckmeldung im Einstellungsdialog). */
+  let memoryRasterText = $state("");
+  let quizRasterText = $state("");
+  const QUIZ_SPALTEN_MAX = 12;
+  $effect(() => {
+    const c = $state.snapshot(store.config) as DruckConfig;
+    api
+      .spielRaster("memory", c, 0)
+      .then((b) => (memoryRasterText = `Memory: ${b.spalten} × ${b.zeilen} = ${b.spalten * b.zeilen} Karten pro A4-Seite`))
+      .catch((e) => (memoryRasterText = fehlerText(e)));
+    api
+      .spielRaster("quiz", c, Number.MAX_SAFE_INTEGER)
+      .then(
+        (b) =>
+          (quizRasterText =
+            `Quiz (A4 quer): bis zu ${b.spalten} × ${b.zeilen} = ${b.spalten * b.zeilen} Zeichen pro Seite, ` +
+            `Zellen ${mm(b.zeichen_w_mm)} × ${mm(b.zeichen_h_mm)} mm`),
+      )
+      .catch((e) => (quizRasterText = fehlerText(e)));
+  });
+
   async function geaendert(): Promise<void> {
     store.speichern();
     fehler = await api.configPruefen($state.snapshot(store.config) as DruckConfig);
@@ -67,11 +99,15 @@
   }
 
   function taste(e: KeyboardEvent): void {
-    if (e.key === "Escape" && !store.rueckfrage) schliessen();
+    if (e.key === "Escape" && !store.rueckfrage && !massblattOffen) schliessen();
   }
 </script>
 
 <svelte:window onkeydown={taste} />
+
+{#if massblattOffen}
+  <MassblattAnsicht spec={beispiel.spec} schliessen={() => (massblattOffen = false)} />
+{/if}
 
 <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && schliessen()}>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="einst-titel">
@@ -95,7 +131,11 @@
             <Zahl label="Breite" einheit="mm" bind:wert={cfg.s2.breite_mm} onchange={geaendert} />
             <Zahl label="Beschnittzugabe" einheit="mm" bind:wert={cfg.s2.beschnitt_mm} onchange={geaendert} />
             <Zahl label="Sicherheitsabstand" einheit="mm" bind:wert={cfg.s2.sicherheitsabstand_mm} onchange={geaendert} />
-            <p class="masse">Inhaltsbereich (Grafik + Text): {mm(s2Inhalt.w)} × {mm(s2Inhalt.h)} mm</p>
+            <p class="masse">
+              Dateigröße inkl. Beschnitt: <strong>{mm(s2Datei.w)} × {mm(s2Datei.h)} mm</strong><br />
+              Fertiges Zeichen (Endformat): <strong>{mm(cfg.s2.breite_mm)} × {mm(cfg.s2.hoehe_mm)} mm</strong><br />
+              Inhaltsbereich (Grafik + Text): {mm(s2Inhalt.w)} × {mm(s2Inhalt.h)} mm
+            </p>
           </fieldset>
           <fieldset class:aktiv={cfg.layout === "s1"}>
             <legend>S1 – Doppelschild</legend>
@@ -105,6 +145,8 @@
             <Zahl label="Sicherheitsabstand" einheit="mm" bind:wert={cfg.s1.groesse.sicherheitsabstand_mm} onchange={geaendert} />
             <Zahl label="Anteil links (Grafik + Text)" einheit="%" schritt={1} bind:wert={cfg.s1.links_prozent} onchange={geaendert} />
             <p class="masse">
+              Dateigröße inkl. Beschnitt: <strong>{mm(s1Datei.w)} × {mm(s1Datei.h)} mm</strong><br />
+              Fertiges Zeichen (Endformat): <strong>{mm(cfg.s1.groesse.breite_mm)} × {mm(cfg.s1.groesse.hoehe_mm)} mm</strong><br />
               Links (Grafik + Text): <strong>{mm(s1Links)} mm</strong> · Rechts (Schreiblinien):
               <strong>{mm(s1InhaltW - s1Links)} mm</strong><br />
               <span class="muted">Bezogen auf den Inhaltsbereich von {mm(s1InhaltW)} mm (Breite minus 2 × Sicherheitsabstand)</span>
@@ -181,6 +223,14 @@
             <Zahl label="Bogenrand oben/unten" einheit="mm" bind:wert={cfg.export.bogen_rand_vertikal_mm} onchange={geaendert} />
           </fieldset>
           <fieldset>
+            <legend>Spiele (Memory, Quiz)</legend>
+            <Zahl label="Memory: Kartengröße (quadratisch)" einheit="mm" bind:wert={cfg.spiel.karte_mm} onchange={geaendert} />
+            <Zahl label="Memory: Seitenrand" einheit="mm" bind:wert={cfg.spiel.rand_mm} onchange={geaendert} />
+            <p class="muted klein">{memoryRasterText}</p>
+            <Zahl label="Quiz: Spalten" schritt={1} min={1} max={QUIZ_SPALTEN_MAX} bind:wert={cfg.spiel.quiz_spalten} onchange={geaendert} />
+            <p class="muted klein">{quizRasterText}</p>
+          </fieldset>
+          <fieldset>
             <legend>PNG</legend>
             <Zahl label="Auflösung" einheit="DPI" schritt={50} min={72} max={1200} bind:wert={cfg.export.png_dpi} onchange={geaendert} />
             <label class="feld">
@@ -207,6 +257,9 @@
       <div class="muted klein" title={beispiel.titel}>{beispiel.titel}</div>
       <label class="check klein"><input type="checkbox" bind:checked={vorschauSchnitt} /> Schnitt- und Hilfslinien</label>
       <ZeichenBild spec={beispiel.spec} schnittlinien={vorschauSchnitt} maxHoehe="46vh" />
+      <button onclick={() => (massblattOffen = true)} title="Erste Seite jedes Exports: Originalgröße mit allen Maßen, zoombar">
+        Maßblatt in Originalgröße (zoombar)…
+      </button>
     </aside>
     </div>
     <footer>

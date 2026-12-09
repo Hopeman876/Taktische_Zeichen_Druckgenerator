@@ -38,7 +38,8 @@ Hinweise für KI-Assistenten: [CLAUDE.md](CLAUDE.md)
 
 ## Entwickeln
 
-Voraussetzungen: Rust (stable), Node.js 22. Unter Linux zusätzlich die WebKitGTK-Pakete
+Voraussetzungen: Rust (stable), Node.js in der Version aus [`app/.node-version`](app/.node-version)
+(einzige Quelle: CI und Release lesen die Datei, `engines` in `app/package.json` passt dazu). Unter Linux zusätzlich die WebKitGTK-Pakete
 (`libwebkit2gtk-4.1-dev`, `librsvg2-dev`).
 
 ```bash
@@ -62,6 +63,23 @@ cargo run -p tz-cli -- scan <vorlagenordner>     # Katalog als JSON
 cargo run -p tz-cli -- pruefen <vorlagenordner>  # alle Vorlagen laden: Lesefehler, fehlende Schriften
 cargo run -p tz-cli -- export auftrag.json       # Export laut Auftrag
 cargo run -p tz-cli -- vorschau zeichen.json vorschau.png 800
+cargo run -p tz-cli -- spiel spiel.json          # Memory/Quiz als PDF
+cargo run -p tz-cli -- spiel-vorschau spiel.json 1 seite.png 100   # Seite 1 des Spiels als PNG
+```
+
+Jeder Spiel-Export schreibt eine Sitzungsdatei `<Zeit>_<Kurz>_<n>_Zeichen.tzdg-spiel.json` (gleiches Format, direkt wieder mit `tzdg spiel` nutzbar).
+
+Beispiel `spiel.json` (`art`: `memory` oder `quiz`; `name` korrigiert den Namen auf der Karte, sonst Dateiname):
+
+```json
+{
+  "art": "memory",
+  "ziel_ordner": "C:/Ausgabe",
+  "zeichen": [
+    { "vorlage": { "art": "datei", "pfad": "C:/Vorlagen/THW_Fahrzeuge/MzKW.svg" } },
+    { "vorlage": { "art": "datei", "pfad": "C:/Vorlagen/Einheiten/Zugtrupp.svg" }, "name": "Zugtrupp" }
+  ]
+}
 ```
 
 Beispiel `auftrag.json`:
@@ -82,21 +100,33 @@ Beispiel `auftrag.json`:
 ## Build und Release per GitHub Actions
 
 Der Workflow `.github/workflows/build.yml` prüft bei jedem Push und Pull Request (Tests, Clippy,
-Oberfläche; bei PRs aus diesem Repository nicht doppelt). Der Windows-Build (Installer + portable
-EXE) läuft nur manuell über **Actions → „Test, Build und Release“ → „Run workflow“**.
+Oberfläche; bei PRs aus diesem Repository nicht doppelt). Der Windows-Build (portable EXE, optional
+Installer) läuft nur manuell über **Actions → „Test, Build und Release“ → „Run workflow“**.
 
-**Nur bauen:** Feld „version“ leer lassen. ZIP-Inhalt und Installer liegen danach als Artefakte am
-Workflow-Lauf.
+**Nur bauen:** Feld „version“ leer lassen. Die portable ZIP liegt danach als Artefakt am Workflow-Lauf.
+Dieser Testbau nutzt ein schnelleres Profil (dünne LTO, 16 Codegen-Units, per `CARGO_PROFILE_RELEASE_*`
+im Workflow); Releases bauen mit der vollen Optimierung aus `Cargo.toml`.
+
+**Installer:** Der Windows-Installer (NSIS) entsteht nur, wenn beim Start der Haken „installer“ gesetzt
+ist. Er wird nur auf Rechnern gebraucht, auf denen Microsoft WebView2 fehlt; sonst genügt die portable
+ZIP. Ohne den Haken läuft `tauri build --no-bundle` (nur EXE).
 
 **Release:** Branch (normalerweise `main`) wählen, im Feld „version“ die Version ohne `v` eintragen,
 z.B. `2.0.0-pre-release` oder `2.0.0`, und starten. Der Workflow
 
 1. prüft die Version (gültige SemVer: `X.Y.Z` oder `X.Y.Z-zusatz`) und dass der Tag `vX.Y.Z` noch
    nicht existiert,
-2. übernimmt sie in `Cargo.toml`, `app/package.json` und `app/src-tauri/tauri.conf.json` (die Werte
-   im Repository bleiben unverändert),
-3. baut, legt das Release als Entwurf mit ZIP und Installer an und veröffentlicht es erst danach.
-   Dabei entsteht der Tag auf dem gebauten Commit.
+2. übernimmt sie mit `node app/scripts/version-setzen.mjs <version>` in `Cargo.toml`,
+   `app/package.json`, `app/package-lock.json`, `app/src-tauri/tauri.conf.json` und die Kopfzeile
+   von `CLAUDE.md` (inkl. „Updated“-Datum; die Nummer erscheint u.a. im Hinweis auf den Druckbögen),
+3. baut, legt das Release als Entwurf mit der ZIP (und mit Haken „installer“ dem Installer) an und
+   veröffentlicht es erst danach.
+   Dabei entsteht der Tag auf dem gebauten Commit,
+4. committet die neue Version (inkl. `Cargo.lock`) als `Chore: Version … nach Release uebernehmen`
+   auf den gewählten Branch, damit lokale Builds und Vorschauen dieselbe Nummer zeigen. Das entfällt
+   bei einem Entwurf (er könnte verworfen werden) und schlägt nur dieser Schritt fehl (z.B. bei
+   geschütztem Branch), bleibt das Release gültig; die Version ist dann von Hand anzuheben
+   (`node app/scripts/version-setzen.mjs <version>`).
 
 Versionen mit Bindestrich (`2.0.0-pre-release`, `2.0.0-rc.1`) werden als **Vorabversion**
 veröffentlicht, Versionen ohne (`2.0.0`) als „Latest“-Release. Die Beschreibung wird aus den

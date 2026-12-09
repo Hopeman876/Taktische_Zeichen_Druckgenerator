@@ -1,6 +1,7 @@
 <script lang="ts">
   import { open } from "@tauri-apps/plugin-dialog";
   import { onDestroy } from "svelte";
+  import MassblattAnsicht from "./MassblattAnsicht.svelte";
   import { api, fehlerText } from "../lib/api";
   import { store } from "../lib/store.svelte";
   import type {
@@ -15,6 +16,9 @@
   } from "../lib/types";
 
   let { schliessen }: { schliessen: () => void } = $props();
+
+  /** Dateiendung der automatisch gespeicherten Session (wie beim manuellen Speichern). */
+  const SESSION_ENDUNG = ".tzdg.json";
 
   const FORMATE: { id: ExportFormat; label: string; info: string }[] = [
     { id: "pdf_einzel", label: "PDF – Einzelzeichen", info: "Eine Seite pro Zeichen mit Beschnittzugabe (für Druckereien)." },
@@ -32,6 +36,10 @@
   let fehler = $state<string | null>(null);
   let bogen = $state<BogenLayout | null>(null);
   let bogenFehler = $state<string | null>(null);
+  let massblattOffen = $state(false);
+  /** Pfad der automatisch gespeicherten Session-Datei (leer, wenn das Speichern fehlschlug). */
+  let sessionDatei = $state<string | null>(null);
+  let sessionFehler = $state<string | null>(null);
 
   const ziel = $derived(store.ausgabeOrdner);
 
@@ -91,12 +99,27 @@
     fehler = null;
     bericht = null;
     fortschritt = null;
+    sessionDatei = null;
+    sessionFehler = null;
     try {
       bericht = await api.exportieren(auftrag);
+      await sessionSpeichern(bericht.ordner);
     } catch (e) {
       fehler = fehlerText(e);
     } finally {
       laeuft = false;
+    }
+  }
+
+  /** Legt den Arbeitsstand als JSON im Ausgabeordner ab (wie in der Python-Version). */
+  async function sessionSpeichern(ordner: string): Promise<void> {
+    const ordnername = ordner.split(/[\\/]/).filter(Boolean).pop() ?? "Export";
+    const pfad = `${ordner}${ordner.includes("\\") ? "\\" : "/"}${ordnername}${SESSION_ENDUNG}`;
+    try {
+      await api.jsonSpeichern(pfad, store.session());
+      sessionDatei = pfad;
+    } catch (e) {
+      sessionFehler = fehlerText(e);
     }
   }
 
@@ -105,7 +128,22 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && !store.rueckfrage && zu()} />
+<svelte:window onkeydown={(e) => e.key === "Escape" && !store.rueckfrage && !massblattOffen && zu()} />
+
+{#if massblattOffen && store.postenSortiert.length > 0}
+  {@const erster = store.postenSortiert[0]}
+  <MassblattAnsicht
+    spec={{
+      vorlage: $state.snapshot(erster.vorlage),
+      modus: erster.modus,
+      text: erster.text,
+      grafik_position: erster.grafik_position,
+      grafik_max_mm: $state.snapshot(erster.grafik_max_mm),
+      drei_zeilen: erster.drei_zeilen ?? false,
+    }}
+    schliessen={() => (massblattOffen = false)}
+  />
+{/if}
 
 <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && zu()}>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="export-titel">
@@ -149,6 +187,14 @@
         </div>
       {/if}
 
+      <p class="muted">
+        Erste {format === "png" ? "Datei" : "Seite"} jedes Exports ist das <strong>Maßblatt</strong>: das Zeichen in
+        Originalgröße mit Schnitt- und Hilfslinien und allen Maßen (zur Abstimmung mit der Druckerei).
+        {#if store.postenSortiert.length > 0}
+          <button class="link" onclick={() => (massblattOffen = true)}>Ansehen</button>
+        {/if}
+      </p>
+
       {#if format === "pdf_bogen"}
         {#if bogen}
           <p class="muted">
@@ -187,6 +233,15 @@
           {(bericht.dauer_ms / 1000).toFixed(1)} s
           <button onclick={() => api.pfadOeffnen(bericht!.ordner)}>Ordner öffnen</button>
         </div>
+        {#if sessionDatei}
+          <div class="muted">
+            Session gespeichert:
+            <button class="link" onclick={() => api.pfadOeffnen(sessionDatei!)}>{sessionDatei.split(/[\\/]/).pop()}</button>
+            (zum späteren Wiederöffnen mit „Session öffnen…“)
+          </div>
+        {:else if sessionFehler}
+          <div class="hinweis fehler">Session konnte nicht gespeichert werden: {sessionFehler}</div>
+        {/if}
         {#if bericht.hinweise.length > 0}
           <details open={bericht.hinweise.length <= 5}>
             <summary>

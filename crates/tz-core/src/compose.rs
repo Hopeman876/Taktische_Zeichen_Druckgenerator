@@ -117,6 +117,11 @@ pub struct Komposition {
 pub struct ComposeOptionen {
     /// Rote/blaue/gruene Schnitt- und Hilfslinien einzeichnen.
     pub schnittlinien: bool,
+    /// Text vertikal mittig im Inhaltsbereich statt am unteren Rand (Textkarten der Spiele).
+    pub text_mittig: bool,
+    /// Im Modus "Nur Grafik" den Platz des Textblocks freihalten: Die Grafik sitzt oben und
+    /// ist so gross wie in den Textmodi (Quizseite deckungsgleich mit der Loesungsseite).
+    pub textplatz_freihalten: bool,
 }
 
 /// Komponiert ein Zeichen. `grafik` muss fuer Datei-Vorlagen geladen sein.
@@ -137,6 +142,7 @@ pub fn compose(
         hinweise: Vec::new(),
         name: spec.vorlage.name(),
         dritte_zeile_moeglich: false,
+        opt,
     };
     if face.ist_fallback {
         ctx.hinweis(
@@ -250,6 +256,7 @@ struct Ctx<'a> {
     hinweise: Vec<Hinweis>,
     name: String,
     dritte_zeile_moeglich: bool,
+    opt: ComposeOptionen,
 }
 
 impl Ctx<'_> {
@@ -446,23 +453,19 @@ impl Ctx<'_> {
         spec: &ZeichenSpec,
         grafik: Option<Arc<Grafik>>,
     ) -> Option<Platzierung> {
-        if spec.modus == Modus::OhneText {
-            return grafik.and_then(|g| self.platziere(g, bereich, spec));
-        }
         let size0 = pt_to_mm(self.cfg.text.font_size_pt);
+        if spec.modus == Modus::OhneText {
+            let ziel =
+                if self.opt.textplatz_freihalten { self.grafik_bereich(bereich, size0) } else { bereich };
+            return grafik.and_then(|g| self.platziere(g, ziel, spec));
+        }
         let lh = size0 * self.cfg.text.zeilenabstand_faktor;
         let baseline2 = bereich.bottom() - self.cfg.text.text_unten_mm - self.face.descender * size0;
         let baseline1 = baseline2 - lh;
         let baseline0 = baseline1 - lh;
 
         // Grafik immer fuer zwei Textzeilen einpassen (wird durch eine 3. Zeile nicht kleiner)
-        let block_h = self.textblock_hoehe(size0);
-        let grafik_bereich = Rect::new(
-            bereich.x,
-            bereich.y,
-            bereich.w,
-            (bereich.h - block_h - self.cfg.text.abstand_grafik_text_mm).max(0.0),
-        );
+        let grafik_bereich = self.grafik_bereich(bereich, size0);
         let platzierung = grafik.and_then(|g| self.platziere(g, grafik_bereich, spec));
 
         let (zeilen2, size2, passt2) = self
@@ -515,10 +518,37 @@ impl Ctx<'_> {
                         ),
                     );
                 }
-                self.zeichne_block(&zeilen2, &[baseline1, baseline2], size2, bereich);
+                let baselines = if self.opt.text_mittig {
+                    self.mittige_baselines(&zeilen2, size2, bereich)
+                } else {
+                    vec![baseline1, baseline2]
+                };
+                self.zeichne_block(&zeilen2, &baselines, size2, bereich);
             }
         }
         platzierung
+    }
+
+    /// Bereich ueber dem Textblock (fuer zwei Textzeilen reserviert), in dem die Grafik sitzt.
+    fn grafik_bereich(&self, bereich: Rect, size: f64) -> Rect {
+        let block_h = self.textblock_hoehe(size);
+        Rect::new(
+            bereich.x,
+            bereich.y,
+            bereich.w,
+            (bereich.h - block_h - self.cfg.text.abstand_grafik_text_mm).max(0.0),
+        )
+    }
+
+    /// Grundlinien der Zeilen, wenn der Text als Block vertikal in `bereich` zentriert wird.
+    /// Fuehrende leere Zeilen belegen keinen Platz.
+    fn mittige_baselines(&self, zeilen: &[Zeile], size: f64, bereich: Rect) -> Vec<f64> {
+        let leer_vorne = zeilen.iter().take_while(|z| z.ist_leer()).count();
+        let echte = (zeilen.len() - leer_vorne).max(1);
+        let lh = size * self.cfg.text.zeilenabstand_faktor;
+        let hoehe = (echte - 1) as f64 * lh + (self.face.ascender + self.face.descender) * size;
+        let erste = bereich.y + (bereich.h - hoehe) / 2.0 + self.face.ascender * size;
+        (0..zeilen.len()).map(|i| erste + (i as f64 - leer_vorne as f64) * lh).collect()
     }
 
     /// Zeichnet Zeilen an den Grundlinien: als Block zentriert, Zeilen linksbuendig zueinander.
@@ -809,6 +839,62 @@ mod tests {
         usvg::Tree::from_str(svg, &crate::grafik::usvg_options(fonts)).expect("Overlay parsebar")
     }
 
+    /// Mitte des Textes (Hoehe der Textbox) in mm.
+    fn text_mitte_mm(k: &Komposition, fonts: &Fonts) -> f64 {
+        let bb = parse(&k.overlay_svg, fonts).root().abs_stroke_bounding_box();
+        crate::units::css_px_to_mm(((bb.top() + bb.bottom()) / 2.0) as f64)
+    }
+
+    #[test]
+    fn text_mittig_zentriert_ein_und_zweizeiligen_text() {
+        let fonts = Fonts::system();
+        let mut cfg = DruckConfig::default();
+        cfg.s2.hoehe_mm = 50.0;
+        cfg.s2.breite_mm = 50.0;
+        cfg.s2.beschnitt_mm = 0.0;
+        let opt = ComposeOptionen { text_mittig: true, ..Default::default() };
+        let mitte = |text: &str, opt: ComposeOptionen| {
+            let k = compose(&spec(Modus::Dateiname, Some(text)), None, &cfg, &fonts, opt).unwrap();
+            (text_mitte_mm(&k, &fonts), k.geometrie.inhalt)
+        };
+        let (m1, inhalt) = mitte("Zugtrupp", opt);
+        let soll = inhalt.y + inhalt.h / 2.0;
+        assert!((m1 - soll).abs() < 1.5, "einzeilig: {m1} statt {soll}");
+        let (m2, _) = mitte("Fachgruppe Fuehrung Kommunikation Fuehrungs und Kommunikationstrupp", opt);
+        assert!((m2 - soll).abs() < 1.5, "zweizeilig: {m2} statt {soll}");
+        // Ohne die Option sitzt der Text wie bisher unten
+        let (unten, _) = mitte("Zugtrupp", ComposeOptionen::default());
+        assert!(unten > soll + 5.0, "Text steht unten: {unten}");
+    }
+
+    #[test]
+    fn textplatz_freihalten_gibt_der_grafik_dieselbe_groesse_wie_mit_text() {
+        let fonts = Fonts::system();
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("quadrat.svg");
+        std::fs::write(&p, r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40"/></svg>"#)
+            .unwrap();
+        let g = crate::grafik::lade(&p, &fonts).unwrap();
+        let cfg = DruckConfig::default();
+        let vorlage = VorlageRef::Datei { pfad: p };
+        let mit_text =
+            ZeichenSpec { vorlage: vorlage.clone(), modus: Modus::Dateiname, ..Default::default() };
+        let ohne_text = ZeichenSpec {
+            vorlage,
+            modus: Modus::OhneText,
+            grafik_position: GrafikPosition::Oben,
+            ..Default::default()
+        };
+        let a = compose(&mit_text, Some(g.clone()), &cfg, &fonts, ComposeOptionen::default()).unwrap();
+        let opt = ComposeOptionen { textplatz_freihalten: true, ..Default::default() };
+        let b = compose(&ohne_text, Some(g.clone()), &cfg, &fonts, opt).unwrap();
+        let ziel_mit_text = a.grafik.unwrap().ziel;
+        assert_eq!(ziel_mit_text, b.grafik.unwrap().ziel);
+        // Ohne die Option fuellt "Nur Grafik" den ganzen Inhalt
+        let c = compose(&ohne_text, Some(g), &cfg, &fonts, ComposeOptionen::default()).unwrap();
+        assert!(c.grafik.unwrap().ziel.h > ziel_mit_text.h);
+    }
+
     #[test]
     fn all_modes_compose_and_parse() {
         let fonts = Fonts::system();
@@ -821,7 +907,7 @@ mod tests {
                         None,
                         &cfg,
                         &fonts,
-                        ComposeOptionen { schnittlinien: true },
+                        ComposeOptionen { schnittlinien: true, ..Default::default() },
                     )
                     .unwrap();
                     let tree = parse(&k.overlay_svg, &fonts);

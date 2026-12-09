@@ -78,6 +78,18 @@ Katastrophenschutz** entwickelt und ist **kostenlos** (GPL v3).
   <img src="docs/bilder/schnittbogen.png" alt="Schnittbogen auf DIN A4" width="640">
 </p>
 
+**Spiele für die Ausbildung**
+- **Memory:** je Zeichen zwei Karten zum Ausschneiden – eine mit der Grafik, eine mit dem Namen
+  (Bögen mit Grafik- und Textkarten wechseln sich ab)
+- **Quiz:** A4 quer im „Schiffe versenken“-Stil (Standard 32 Zeichen = 8 Spalten A–H × 4 Zeilen, bis zu 12 Spalten)
+  mit Spalten- und Zeilenbeschriftung; je Seite eine Quiz- und eine gleich angeordnete Lösungsseite,
+  bei vielen Zeichen laufen die Zeilennummern auf den Folgeseiten weiter
+- Standardanzahl: Memory 40 Zeichen (mindestens 2 volle Bögen), Quiz 32; jeder Spiel-Export legt eine
+  Sitzungsdatei `*.tzdg-spiel.json` ab (auch per `tzdg spiel` einlesbar)
+- Zeichen aus dem Katalog wählen, Anzahl vorgeben (mit Hinweis bei zu wenigen oder zu vielen Zeichen),
+  Namen auf den Karten korrigieren und die Druckbögen vor dem Drucken in der **Vorschau** prüfen
+- Kartengröße (Standard 50 mm, 20 Karten je A4-Seite) und Seitenrand sind einstellbar
+
 **Einzel- und Doppelschilder**
 - **S2 – Einzelschild:** Grafik oben, zwei Textzeilen darunter (Standard 45 × 47,5 mm)
 - **S1 – Doppelschild:** links Grafik und Text, rechts Schreiblinien mit Stärke-Feld zum
@@ -114,8 +126,8 @@ Schreiblinien.
    die neueste Version herunterladen:
    - **`…_portable.zip`** (empfohlen): entpacken, `TaktischeZeichenDruckgenerator.exe` starten –
      keine Installation, läuft auch vom USB-Stick
-   - **`…-setup.exe`** (Installer): nur nötig, wenn das Programm nicht startet, weil auf dem
-     Rechner Microsoft WebView2 fehlt – der Installer richtet es mit ein
+   - **`…-setup.exe`** (Installer, nur bei einem Teil der Versionen dabei): nötig, wenn das Programm
+     nicht startet, weil auf dem Rechner Microsoft WebView2 fehlt – der Installer richtet es mit ein
 2. Deine Vorlagen in den Ordner **`Taktische_Zeichen_Grafikvorlagen`** neben der EXE legen
    (jeder Unterordner wird zu einer Kategorie) – oder in der App einen anderen Ordner wählen
 3. Beim ersten Start führt dich eine kurze **Einführungstour** durch das Programm; du findest sie
@@ -153,6 +165,14 @@ die Maße nicht. Der Hinweis steht auch auf jedem Bogen.
 **Wo finde ich meine Exporte?**
 Über den Knopf **„Ausgabeordner“**. Jeder Export liegt in einem eigenen Unterordner mit Datum und
 Uhrzeit. Gab es Hinweise (z.B. zu lange Texte), liegt dort zusätzlich eine `Hinweise.txt`.
+Außerdem wird dort automatisch der Arbeitsstand als `*.tzdg.json` abgelegt; über **„Session öffnen…“**
+lässt sich der Auftrag später genauso wieder laden.
+
+**Was ist das „Maßblatt“?**
+Die erste Seite jedes PDFs (bei PNG die Datei `000_Massblatt.png`) zeigt ein Zeichen in
+Originalgröße mit Beschnitt-, Schnitt- und Sicherheitslinien, Bemaßung und einem 100-mm-Kontrollmaß.
+So lässt sich mit der Druckerei schnell klären, wie groß die Zeichen tatsächlich werden. In den
+Einstellungen gibt es dieselbe Ansicht zoombar (Knopf unter der Live-Vorschau).
 
 **Windows warnt beim ersten Start („Der Computer wurde durch Windows geschützt“)?**
 Das Programm ist nicht digital signiert (das kostet Geld). Über „Weitere Informationen“ →
@@ -166,6 +186,7 @@ Lizenzen der verwendeten Komponenten liegen dem Programm bei
 ([Übersicht](THIRD-PARTY-LICENSES.md)).
 
 Fehler und Wünsche bitte als [Issue](../../issues)
-melden. Falls du das Programm kommerziell einsetzt, freuen wir uns über eine kurze Mitteilung.
+melden. Falls du das Programm kommerziell einsetzt, freuen wir uns über eine kurze Mitteilung
+(keine Pflicht), z.B. als [Issue](../../issues).
 
 Informationen für Entwickler: **[ENTWICKLUNG.md](ENTWICKLUNG.md)**

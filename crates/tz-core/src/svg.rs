@@ -135,6 +135,37 @@ impl SvgBuilder {
         anker: Anker,
         halo: Option<Rgb>,
     ) {
+        self.text_gewicht(x, y, text, family, size_mm, farbe, anker, halo, false);
+    }
+
+    /// Wie [`SvgBuilder::text`], aber fett.
+    #[allow(clippy::too_many_arguments)]
+    pub fn text_fett(
+        &mut self,
+        x: f64,
+        y: f64,
+        text: &str,
+        family: &str,
+        size_mm: f64,
+        farbe: Rgb,
+        anker: Anker,
+    ) {
+        self.text_gewicht(x, y, text, family, size_mm, farbe, anker, None, true);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn text_gewicht(
+        &mut self,
+        x: f64,
+        y: f64,
+        text: &str,
+        family: &str,
+        size_mm: f64,
+        farbe: Rgb,
+        anker: Anker,
+        halo: Option<Rgb>,
+        fett: bool,
+    ) {
         if text.is_empty() {
             return;
         }
@@ -147,11 +178,12 @@ impl SvgBuilder {
             .unwrap_or_default();
         let _ = write!(
             self.out,
-            r#"<text x="{}" y="{}" xml:space="preserve" style="font-family:'{}';font-size:{}px;fill:{};text-anchor:{}{}">{}</text>"#,
+            r#"<text x="{}" y="{}" xml:space="preserve" style="font-family:'{}';font-size:{}px;font-weight:{};fill:{};text-anchor:{}{}">{}</text>"#,
             num(x),
             num(y),
             escape(family).replace('\'', ""),
             num(size_mm),
+            if fett { "bold" } else { "normal" },
             farbe.css(),
             anchor,
             halo_css,

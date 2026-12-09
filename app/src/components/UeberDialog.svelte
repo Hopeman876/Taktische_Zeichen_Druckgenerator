@@ -61,7 +61,7 @@
   }
   dl {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 4px 12px;
     text-align: left;
     font-size: 13px;
@@ -71,6 +71,8 @@
   }
   dd {
     margin: 0;
+    min-width: 0;
+    white-space: normal;
     overflow-wrap: anywhere;
   }
   .link {
@@ -80,6 +82,9 @@
     color: var(--accent);
     text-decoration: underline;
     text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
   }
   .knoepfe {
     display: flex;

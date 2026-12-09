@@ -3,6 +3,8 @@
 //! ```text
 //! tzdg export  <auftrag.json>                 Export laut Auftrag (siehe job::ExportAuftrag)
 //! tzdg vorschau <zeichen.json> <aus.png> [px] Vorschau eines Zeichens (ZeichenSpec + optional config)
+//! tzdg spiel   <spiel.json>                   Memory/Quiz als PDF (siehe spiel::SpielAuftrag)
+//! tzdg spiel-vorschau <spiel.json> <seite> <aus.png> [dpi]  Eine Seite des Spiels als PNG (Seite ab 1)
 //! tzdg scan    <vorlagenordner>               Katalog als JSON ausgeben
 //! tzdg pruefen <vorlagenordner>               Alle Vorlagen laden, Fehler/fehlende Schriften melden
 //! tzdg config                                 Werkseinstellungen als JSON ausgeben
@@ -16,6 +18,10 @@ use tz_core::config::DruckConfig;
 use tz_core::export::raster;
 use tz_core::fonts::Fonts;
 use tz_core::job::{exportiere, komponiere, ExportAuftrag, Fortschritt, GrafikCache};
+use tz_core::spiel::{exportiere_spiel, Spiel, SpielAuftrag};
+
+/// Standardaufloesung der Spiel-Vorschau in dpi.
+const SPIEL_VORSCHAU_DPI: f64 = 100.0;
 
 struct Konsole;
 
@@ -71,13 +77,36 @@ fn run(args: &[String]) -> Result<(), String> {
                 &v.config,
                 &fonts,
                 &GrafikCache::new(),
-                ComposeOptionen { schnittlinien: v.schnittlinien },
+                ComposeOptionen { schnittlinien: v.schnittlinien, ..Default::default() },
             )
             .map_err(|e| e.to_string())?;
             for h in &k.hinweise {
                 eprintln!("Hinweis: {}", h.text);
             }
             let png = raster::vorschau(&k, &fonts, px).map_err(|e| e.to_string())?;
+            std::fs::write(&aus, png).map_err(|e| format!("{}: {e}", aus.display()))?;
+            Ok(())
+        }
+        Some("spiel") => {
+            let pfad = args.get(1).ok_or("Spieldatei fehlt")?;
+            let auftrag: SpielAuftrag = lies_json(pfad)?;
+            let bericht =
+                exportiere_spiel(&auftrag, &fonts, &GrafikCache::new(), &Konsole).map_err(|e| e.to_string())?;
+            println!("{}", serde_json::to_string_pretty(&bericht).map_err(|e| e.to_string())?);
+            Ok(())
+        }
+        Some("spiel-vorschau") => {
+            let pfad = args.get(1).ok_or("Spieldatei fehlt")?;
+            let seite: usize = args.get(2).and_then(|s| s.parse().ok()).filter(|n| *n >= 1).ok_or("Seite (ab 1) fehlt")?;
+            let aus = PathBuf::from(args.get(3).ok_or("Ausgabedatei fehlt")?);
+            let dpi: f64 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(SPIEL_VORSCHAU_DPI);
+            let a: SpielAuftrag = lies_json(pfad)?;
+            let spiel = Spiel::vorbereiten(a.art, &a.zeichen, &a.config, &fonts, &GrafikCache::new())
+                .map_err(|e| e.to_string())?;
+            for s in spiel.plan() {
+                eprintln!("{}", s.beschriftung());
+            }
+            let png = spiel.vorschau_png(seite - 1, &fonts, dpi).map_err(|e| e.to_string())?;
             std::fs::write(&aus, png).map_err(|e| format!("{}: {e}", aus.display()))?;
             Ok(())
         }
@@ -122,6 +151,6 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("{}", serde_json::to_string_pretty(&DruckConfig::default()).map_err(|e| e.to_string())?);
             Ok(())
         }
-        _ => Err("Verwendung: tzdg export <auftrag.json> | vorschau <zeichen.json> <aus.png> [px] | scan <ordner> | config".into()),
+        _ => Err("Verwendung: tzdg export <auftrag.json> | spiel <spiel.json> | spiel-vorschau <spiel.json> <seite> <aus.png> | vorschau <zeichen.json> <aus.png> [px] | scan <ordner> | config".into()),
     }
 }

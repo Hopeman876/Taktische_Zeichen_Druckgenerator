@@ -5,8 +5,9 @@ use resvg::tiny_skia::{self, Pixmap, PixmapPaint, Transform};
 use crate::compose::Komposition;
 use crate::error::{Error, Result};
 use crate::fonts::Fonts;
+use crate::geometry::Rect;
 use crate::grafik::usvg_options;
-use crate::units::{mm_to_px, CSS_PX_PER_INCH, MM_PER_INCH};
+use crate::units::{mm_to_px, CSS_PX_PER_INCH, MM_PER_INCH, PT_PER_INCH};
 
 /// Rendert eine Komposition (Dateigroesse inkl. Beschnitt) bei `dpi`.
 /// Hintergrund transparent, ausser `hintergrund` ist gesetzt.
@@ -49,6 +50,72 @@ pub fn rendere(k: &Komposition, fonts: &Fonts, dpi: f64, hintergrund: Option<[u8
     let s = (dpi / CSS_PX_PER_INCH) as f32;
     resvg::render(&overlay, Transform::from_scale(s, s), &mut pixmap.as_mut());
     Ok(pixmap)
+}
+
+/// Komposition an Position (linke obere Ecke der Datei, mm) auf einer Seite.
+pub struct SeitenKarte<'a> {
+    pub k: &'a Komposition,
+    pub x: f64,
+    pub y: f64,
+}
+
+/// Rechteck-Umrisse auf einer Seite (Schnittkanten), Farbe RGB 0..1, Staerke in pt.
+pub struct SeitenRahmen<'a> {
+    pub rechtecke: &'a [Rect],
+    pub rgb: [f32; 3],
+    pub dicke_pt: f32,
+}
+
+/// Rendert eine ganze Seite (weisser Grund): Karten, Rahmen und optional ein seitengrosses
+/// Hinweis-SVG. Karten ohne Beschnitt liegen deckungsgleich mit ihrem Rasterplatz.
+pub fn rendere_seite(
+    w_mm: f64,
+    h_mm: f64,
+    karten: &[SeitenKarte],
+    rahmen: &SeitenRahmen,
+    hinweis_svg: Option<&str>,
+    fonts: &Fonts,
+    dpi: f64,
+) -> Result<Pixmap> {
+    let w = mm_to_px(w_mm, dpi).round().max(1.0) as u32;
+    let h = mm_to_px(h_mm, dpi).round().max(1.0) as u32;
+    let mut seite = Pixmap::new(w, h).ok_or_else(|| Error::Png(format!("Seite {w}x{h} zu gross")))?;
+    seite.fill(tiny_skia::Color::WHITE);
+    let ppm = dpi / MM_PER_INCH;
+
+    for karte in karten {
+        let bild = rendere(karte.k, fonts, dpi, Some([255, 255, 255]))?;
+        let (px, py) = ((karte.x * ppm).round() as i32, (karte.y * ppm).round() as i32);
+        seite.draw_pixmap(px, py, bild.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
+    }
+
+    if let Some(svg) = hinweis_svg {
+        let baum =
+            usvg::Tree::from_str(svg, &usvg_options(fonts)).map_err(|e| Error::InternalSvg(e.to_string()))?;
+        let s = (dpi / CSS_PX_PER_INCH) as f32;
+        resvg::render(&baum, Transform::from_scale(s, s), &mut seite.as_mut());
+    }
+
+    let mut farbe = tiny_skia::Paint::default();
+    let [r, g, b] = rahmen.rgb.map(|v| (v * 255.0).round() as u8);
+    farbe.set_color_rgba8(r, g, b, 255);
+    let strich = tiny_skia::Stroke {
+        width: (rahmen.dicke_pt as f64 / PT_PER_INCH * dpi).max(1.0) as f32,
+        ..Default::default()
+    };
+    for rect in rahmen.rechtecke {
+        let flaeche = tiny_skia::Rect::from_xywh(
+            (rect.x * ppm) as f32,
+            (rect.y * ppm) as f32,
+            (rect.w * ppm) as f32,
+            (rect.h * ppm) as f32,
+        );
+        if let Some(flaeche) = flaeche {
+            let pfad = tiny_skia::PathBuilder::from_rect(flaeche);
+            seite.stroke_path(&pfad, &farbe, &strich, Transform::identity(), None);
+        }
+    }
+    Ok(seite)
 }
 
 /// Vorschau: passt die Komposition in `max_px` ein (weisser Hintergrund).

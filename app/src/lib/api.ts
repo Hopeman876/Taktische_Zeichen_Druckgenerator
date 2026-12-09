@@ -13,6 +13,12 @@ import type {
   Kategorie,
   PostenPruefung,
   SchriftProblem,
+  SpielAuftrag,
+  MassblattAntwort,
+  SpielRasterAntwort,
+  SpielVorschauAntwort,
+  SpielZeichen,
+  Spielart,
   VorlageRef,
   VorschauAntwort,
   ZeichenSpec,
@@ -25,6 +31,13 @@ export const api = {
     invoke<void>("einstellungen_speichern", { einstellungen }),
   configPruefen: (config: DruckConfig) => invoke<string[]>("config_pruefen", { config }),
   bogenLayout: (config: DruckConfig) => invoke<BogenLayout>("bogen_layout", { config }),
+  spielRaster: (art: Spielart, config: DruckConfig, anzahl: number) =>
+    invoke<SpielRasterAntwort>("spiel_raster", { art, config, anzahl }),
+  spielVorschau: (art: Spielart, zeichen: SpielZeichen[], config: DruckConfig, seite: number, dpi: number) =>
+    invoke<SpielVorschauAntwort>("spiel_vorschau", { art, zeichen, config, seite, dpi }),
+  massblattVorschau: (zeichen: ZeichenSpec, config: DruckConfig, dpi: number) =>
+    invoke<MassblattAntwort>("massblatt_vorschau", { zeichen, config, dpi }),
+  spielExportieren: (auftrag: SpielAuftrag) => invoke<ExportBericht>("spiel_exportieren", { auftrag }),
   katalogLaden: (ordner: string) => invoke<Kategorie>("katalog_laden", { ordner }),
   schriften: () => invoke<string[]>("schriften"),
   vorschau: (zeichen: ZeichenSpec, config: DruckConfig, schnittlinien: boolean, maxPx: number) =>
