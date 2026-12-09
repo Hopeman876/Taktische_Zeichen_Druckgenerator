@@ -108,7 +108,8 @@ Beispiel `auftrag.json`:
 
 Ablauf:
 
-1. Arbeitszweig von `development` abzweigen, Pull Request nach `development`.
+1. Arbeitszweig von `development` abzweigen, Pull Request nach `development` mit **„Squash and merge“**
+   (ein Commit pro Thema; der Titel des Pull Requests wird zur Commit-Nachricht).
 2. Für ein Release Pull Request `development` → `main` mit **normalem Merge-Commit**
    (nicht „Squash“, sonst laufen die Branches auseinander).
 3. Release per „Run workflow“ auf `main` starten (siehe unten).
