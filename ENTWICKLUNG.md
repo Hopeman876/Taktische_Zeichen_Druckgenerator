@@ -138,7 +138,8 @@ z.B. `2.0.0-pre-release` oder `2.0.0`, und starten. Der Workflow
    nicht existiert,
 2. übernimmt sie mit `node app/scripts/version-setzen.mjs <version>` in `Cargo.toml`,
    `app/package.json`, `app/package-lock.json`, `app/src-tauri/tauri.conf.json` und die Kopfzeile
-   von `CLAUDE.md` (inkl. „Updated“-Datum; die Nummer erscheint u.a. im Hinweis auf den Druckbögen),
+   von `CLAUDE.md` (inkl. „Updated“-Datum) sowie das Versions-Abzeichen im Kopf der `README.md`
+   (Vorabversion orange, sonst grün; die Nummer erscheint u.a. im Hinweis auf den Druckbögen),
 3. baut, legt das Release als Entwurf mit der ZIP (und mit Haken „installer“ dem Installer) an und
    veröffentlicht es erst danach.
    Dabei entsteht der Tag auf dem gebauten Commit,
