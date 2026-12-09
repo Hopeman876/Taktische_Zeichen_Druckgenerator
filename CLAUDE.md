@@ -44,6 +44,9 @@ ENTWICKLUNG.md    developer docs: build, CLI, release via "Run workflow", licens
    Commit messages: `<Typ>: <Kurzbeschreibung>` (Feature/Fix/Refactor/Docs/Test/Chore), imperative.
    Work on the `claude/*` branch named in the task; push with `git push -u origin <branch>`,
    retry up to 4 times with exponential backoff on network errors.
+6. **Branch flow:** `claude/*` / feature branches → PR into `development` (never directly into `main`).
+   `main` = released state: only a PR `development` → `main` (merge commit, no squash) before a release;
+   releases run from `main`; afterwards merge `main` back into `development`. Details: ENTWICKLUNG.md.
 
 ## Quick Commands
 

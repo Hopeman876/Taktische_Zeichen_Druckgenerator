@@ -97,6 +97,26 @@ Beispiel `auftrag.json`:
 }
 ```
 
+## Branches
+
+| Branch | Zweck |
+|---|---|
+| `main` | Veröffentlichter Stand. Nur per Pull Request aus `development`, Releases nur von hier |
+| `development` | Integrationszweig: alle Änderungen landen zuerst hier und werden gemeinsam getestet |
+| `feature/*`, `fix/*`, `claude/*` | Arbeitszweige, per Pull Request nach `development` |
+| `legacy-python-app` | Alter Stand der Python-Version (nur lesen) |
+
+Ablauf:
+
+1. Arbeitszweig von `development` abzweigen, Pull Request nach `development`.
+2. Für ein Release Pull Request `development` → `main` mit **normalem Merge-Commit**
+   (nicht „Squash“, sonst laufen die Branches auseinander).
+3. Release per „Run workflow“ auf `main` starten (siehe unten).
+4. Danach `main` zurück nach `development` mergen: Der Workflow committet die neue Version auf
+   `main`, und auch sonst darf nichts nur auf `main` liegen.
+
+Nie direkt auf `main` arbeiten, auch nicht über die GitHub-Weboberfläche (z.B. README).
+
 ## Build und Release per GitHub Actions
 
 Der Workflow `.github/workflows/build.yml` prüft bei jedem Push und Pull Request (Tests, Clippy,
@@ -111,7 +131,7 @@ im Workflow); Releases bauen mit der vollen Optimierung aus `Cargo.toml`.
 ist. Er wird nur auf Rechnern gebraucht, auf denen Microsoft WebView2 fehlt; sonst genügt die portable
 ZIP. Ohne den Haken läuft `tauri build --no-bundle` (nur EXE).
 
-**Release:** Branch (normalerweise `main`) wählen, im Feld „version“ die Version ohne `v` eintragen,
+**Release:** Branch `main` wählen, im Feld „version“ die Version ohne `v` eintragen,
 z.B. `2.0.0-pre-release` oder `2.0.0`, und starten. Der Workflow
 
 1. prüft die Version (gültige SemVer: `X.Y.Z` oder `X.Y.Z-zusatz`) und dass der Tag `vX.Y.Z` noch
