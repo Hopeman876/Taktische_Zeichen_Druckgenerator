@@ -18,6 +18,7 @@ tz-core (crates/tz-core)              gesamte Fachlogik, ohne GUI, testbar
   │   ├── pdf.rs    svg2pdf-Chunks als Form-XObjects, Seiten mit pdf-writer
   │   ├── raster.rs PNG-Export, Vorschau, Miniaturen (resvg)
   │   └── bogen.rs  A4-Raster für Schnittbögen (Hoch-/Querformat automatisch)
+  ├── spiel.rs      Spiele Memory und Quiz: Kartenpaare, Seitenplan, PDF, Seitenvorschau
   └── job.rs        Export-Auftrag: parallel komponieren, Dateien schreiben, Bericht
 ```
 
@@ -65,6 +66,44 @@ die Grafiken so zwischen Kopien und Zeichen teilen.
 - Schnittbogen: Zeichen in Endgröße, ohne Lücke, Raster zentriert, blaue Schnittkanten,
   optional grüne Inhaltslinien, Druckhinweis oben und unten
 
+- Maßblatt (`export/massblatt.rs`): erste Seite jedes PDFs bzw. `000_Massblatt.png` beim PNG-Export.
+  Das erste Zeichen des Auftrags wird mit eingezeichneten Linien (`schnittlinien: true`) in
+  Originalgröße gesetzt, dazu Bemaßung, Legende und 100-mm-Kontrollmaß. A4 hoch, sonst quer, sonst
+  so groß wie nötig. Dieselbe Seite liefert der Tauri-Befehl `massblatt_vorschau` (zoombar in der UI).
+  Spiele (Memory/Quiz) haben bewusst kein Maßblatt.
+
+## Spiele (Memory, Quiz)
+
+`spiel.rs` baut auf denselben Kompositionen wie die Einzelzeichen auf. `spiel_config()` leitet aus der
+`DruckConfig` eine Karten-Konfiguration ab (S2, quadratisch `spiel.karte_mm`, ohne Beschnitt, Seitenrand
+`spiel.rand_mm`); das Raster berechnet `BogenLayout` (Standard 50 mm: 4 × 5 = 20 Zeichen je Seite).
+
+Je Zeichen entsteht ein **Kartenpaar**:
+
+| Spiel  | erste Karte                                  | zweite Karte                              |
+|--------|----------------------------------------------|-------------------------------------------|
+| Memory | „Nur Grafik“, ganze Karte                    | Name ohne Grafik, vertikal mittig         |
+| Quiz   | Grafik oben, Platz für den Namen freigehalten | Grafik oben + Name (Modus „Dateiname“)    |
+
+Dafür kennt `ComposeOptionen` zwei Schalter: `text_mittig` (Textkarte) und `textplatz_freihalten`
+(Quizseite und Lösung zeigen die Grafik in gleicher Größe und Position).
+
+Der **Seitenplan** (`plane_seiten`) teilt die Auswahl in Blöcke zu `pro_seite` Zeichen. Je Block gibt es zwei
+Seiten, abwechselnd: Memory Grafikkarten → Textkarten, Quiz Quizseite → Lösungsseite. Beide Seiten eines
+Blocks zeigen dasselbe Zeichen am selben Rasterplatz; es wird nicht gemischt. Memory-Karten haben blaue
+Schnittkanten und den Druckhinweis, Quizseiten nicht (sie werden nicht zerschnitten). PDF
+(`Spiel::pdf`) und Vorschau (`Spiel::vorschau_png`, `raster::rendere_seite`) nutzen dieselbe Platzierung.
+Den Namen auf der Karte kann der Benutzer je Zeichen korrigieren (`SpielZeichen::name`, sonst Dateiname).
+
+**Quiz-Raster:** A4 quer, Rand 10 mm, Beschriftungsband 12 mm; Spalten `spiel.quiz_spalten` (Standard 8, 1–12),
+Zellbreite = (297 − 20 − 12) / Spalten, Zeilen je Seite begrenzt durch die Seitenhöhe. Weitere Zeilen laufen
+auf Folgeseiten mit fortlaufenden Zeilennummern weiter (`quiz_beschriftung_svg`). Standardanzahl:
+Memory 2 × Karten je Seite (40), Quiz Spalten × Zeilen je Seite (32). Jeder Export legt eine `SpielSession`
+(`*.tzdg-spiel.json`) ab.
+
+Oberfläche: `SpielDialog.svelte` (Zustand in `lib/spiel.svelte.ts`). Die Anzahl-Rückfragen (weniger/mehr
+Zeichen als angegeben) sind reine Bedienlogik; Karten, Seiten und Raster kommen aus `tz-core`.
+
 ## Konventionen
 
 - Rust: `cargo fmt` (rustfmt.toml), `cargo clippy -D warnings`, deutsche Fachbegriffe in Namen
@@ -95,5 +134,7 @@ Export-Reihenfolge und die Nummerierung in `Hinweise.txt`.
 - `settings.json` neben der EXE (Fallback: App-Konfigurationsordner, siehe `app/src-tauri/src/protokoll.rs`): `{ config, vorlagen_ordner, ausgabe_ordner,
   export_format, standard_modus }`. Fehlende Felder werden mit Werkseinstellungen gefüllt
   (`#[serde(default)]`). Alte Dateien bleiben dadurch lesbar
-- Session-Datei (`*.tzdg.json`): `{ format: "tzdg-session", version: 1, config, posten[] }`
+- Session-Datei (`*.tzdg.json`): `{ format: "tzdg-session", version: 1, config, posten[] }`.
+  Nach jedem Export legt der Export-Dialog sie automatisch als `<Ordnername>.tzdg.json` im
+  Ausgabeordner ab (UI-Seite, weil Name und Kategorie der Posten nur dort bekannt sind)
 - Die Modus-Namen sind identisch zur Python-Version (`ov_staerke`, `ohne_text`, …)

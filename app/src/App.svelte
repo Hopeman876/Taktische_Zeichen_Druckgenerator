@@ -6,6 +6,7 @@
   import HilfeMenu from "./components/HilfeMenu.svelte";
   import KategorieBaum from "./components/KategorieBaum.svelte";
   import Rueckfrage from "./components/Rueckfrage.svelte";
+  import SpielDialog from "./components/SpielDialog.svelte";
   import Splash from "./components/Splash.svelte";
   import Tour from "./components/Tour.svelte";
   import UeberDialog from "./components/UeberDialog.svelte";
@@ -18,7 +19,7 @@
 
   const SESSION_FILTER = [{ name: "Druckgenerator-Session", extensions: ["tzdg.json", "json"] }];
 
-  let dialog = $state<"einstellungen" | "export" | "ueber" | null>(null);
+  let dialog = $state<"einstellungen" | "export" | "spiel" | "ueber" | null>(null);
 
   // ---------------------------------------------------------------------------------------------
   // Splash-Screen: bleibt sichtbar, bis alles geladen ist - mindestens SPLASH_MIN_MS.
@@ -201,6 +202,7 @@
         >
           Ausgabeordner
         </button>
+        <button onclick={() => (dialog = "spiel")} title="Memory und Quiz zum Ausbilden drucken">Spiele…</button>
         <button onclick={() => (dialog = "einstellungen")} data-tour="einstellungen">Einstellungen</button>
         <button class="primary" onclick={exportOeffnen} disabled={store.posten.length === 0} data-tour="export">
           Exportieren ({store.anzahlZeichen})
@@ -276,6 +278,8 @@
   <EinstellungenDialog schliessen={() => (dialog = null)} />
 {:else if dialog === "export"}
   <ExportDialog schliessen={() => (dialog = null)} />
+{:else if dialog === "spiel"}
+  <SpielDialog schliessen={() => (dialog = null)} />
 {:else if dialog === "ueber"}
   <UeberDialog schliessen={() => (dialog = null)} />
 {/if}

@@ -158,6 +158,24 @@ impl Default for ExportOptionen {
     }
 }
 
+/// Optionen fuer die Spiele (Memory, Quiz).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SpielOptionen {
+    /// Kantenlaenge der quadratischen Memory-Karten in mm.
+    pub karte_mm: f64,
+    /// Seitenrand der Memory-Boegen (alle vier Seiten) in mm.
+    pub rand_mm: f64,
+    /// Spalten der Quizseite (A, B, C ...). Die Zeilen ergeben sich aus der Zeichenanzahl.
+    pub quiz_spalten: u32,
+}
+
+impl Default for SpielOptionen {
+    fn default() -> Self {
+        Self { karte_mm: 50.0, rand_mm: 5.0, quiz_spalten: 8 }
+    }
+}
+
 /// Gesamte Konfiguration eines Exports bzw. einer Vorschau.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -168,6 +186,7 @@ pub struct DruckConfig {
     pub text: TextOptionen,
     pub linien: LinienOptionen,
     pub export: ExportOptionen,
+    pub spiel: SpielOptionen,
     /// Maximale Grafikgroesse [Breite, Hoehe] in mm fuer alle Zeichen (`None` = so gross wie
     /// moeglich). Einzelne Zeichen koennen sie mit `ZeichenSpec::grafik_max_mm` ueberschreiben.
     pub grafik_max_mm: Option<[f64; 2]>,
@@ -182,6 +201,7 @@ impl Default for DruckConfig {
             text: TextOptionen::default(),
             linien: LinienOptionen::default(),
             export: ExportOptionen::default(),
+            spiel: SpielOptionen::default(),
             grafik_max_mm: None,
         }
     }
@@ -199,6 +219,10 @@ pub mod grenzen {
     pub const SCHREIBLINIEN: (u32, u32) = (1, 15);
     pub const PNG_DPI: (u32, u32) = (72, 1200);
     pub const BOGEN_RAND_MM: (f64, f64) = (5.0, 40.0);
+    /// Karten der Spiele. Ob das Raster auf A4 passt, prueft der Bogen-Aufbau zusaetzlich.
+    pub const SPIEL_KARTE_MM: (f64, f64) = (20.0, 190.0);
+    /// Spalten der Quizseite (A4 quer: mehr als 12 werden zu schmal).
+    pub const QUIZ_SPALTEN: (u32, u32) = (1, 12);
     pub const STAERKE_STELLEN: (u32, u32) = (1, 10);
     pub const GRAFIK_MAX_MM: (f64, f64) = (1.0, 280.0);
 }
@@ -263,6 +287,13 @@ impl DruckConfig {
         );
         bereich("Bogenrand horizontal (mm)", self.export.bogen_rand_horizontal_mm, grenzen::BOGEN_RAND_MM);
         bereich("Bogenrand vertikal (mm)", self.export.bogen_rand_vertikal_mm, grenzen::BOGEN_RAND_MM);
+        bereich("Spiel: Kartengroesse (mm)", self.spiel.karte_mm, grenzen::SPIEL_KARTE_MM);
+        bereich("Spiel: Seitenrand (mm)", self.spiel.rand_mm, grenzen::BOGEN_RAND_MM);
+        bereich(
+            "Quiz: Spalten",
+            self.spiel.quiz_spalten as f64,
+            (grenzen::QUIZ_SPALTEN.0 as f64, grenzen::QUIZ_SPALTEN.1 as f64),
+        );
         for (i, stellen) in self.text.staerke_stellen.iter().enumerate() {
             bereich(
                 &format!("Staerke-Feld {} (Stellen)", i + 1),
@@ -321,6 +352,8 @@ mod tests {
         assert_eq!(cfg.s2.hoehe_mm, 60.0);
         assert_eq!(cfg.s2.breite_mm, 45.0);
         assert_eq!(cfg.text.font_size_pt, 10.0);
+        assert_eq!(cfg.spiel.karte_mm, 50.0, "Spieloptionen fehlen in alten Einstellungen");
+        assert_eq!(cfg.spiel.quiz_spalten, 8);
     }
 
     #[test]

@@ -42,7 +42,7 @@
     background: var(--panel);
     border-radius: 10px;
     box-shadow: var(--shadow);
-    width: min(440px, calc(100vw - 32px));
+    width: min(560px, calc(100vw - 32px));
     padding: 16px 18px 14px;
   }
   h3 {
@@ -51,10 +51,12 @@
   }
   p {
     margin: 0 0 16px;
+    overflow-wrap: anywhere;
     line-height: 1.45;
   }
   .knoepfe {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
   }

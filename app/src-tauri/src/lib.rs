@@ -16,6 +16,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tz_core::compose::{ComposeOptionen, Hinweis, ZeichenSpec};
 use tz_core::config::DruckConfig;
 use tz_core::export::bogen::BogenLayout;
+use tz_core::export::massblatt;
 use tz_core::export::raster;
 use tz_core::fonts::Fonts;
 use tz_core::job::{
@@ -24,6 +25,7 @@ use tz_core::job::{
 };
 use tz_core::katalog::{self, Kategorie, VorlageRef};
 use tz_core::modus::{Modus, ModusInfo};
+use tz_core::spiel::{self, Spiel, SpielAuftrag, SpielInfo, SpielZeichen, Spielart};
 
 /// Standard-Ordnernamen (kompatibel zur portablen Python-Version).
 const VORLAGEN_ORDNER: &str = "Taktische_Zeichen_Grafikvorlagen";
@@ -94,6 +96,7 @@ struct AppInfo {
     autoren: &'static str,
     lizenz: &'static str,
     modi: Vec<ModusInfo>,
+    spiele: Vec<SpielInfo>,
     blanko: Kategorie,
     standard_vorlagen_ordner: PathBuf,
     standard_ausgabe_ordner: PathBuf,
@@ -114,6 +117,25 @@ struct VorschauAntwort {
     /// Text passt nicht in 2 Zeilen, eine 3. Zeile waere moeglich.
     dritte_zeile_moeglich: bool,
 }
+
+/// Vorschau einer Spielseite samt Angaben zum ganzen Spiel (Blaettern, Namen, Hinweise).
+#[derive(Serialize)]
+struct SpielVorschauAntwort {
+    /// PNG als Data-URL.
+    bild: String,
+    /// Beschriftung aller Seiten in Druckreihenfolge, z.B. "Quizseite 1 von 2".
+    seiten: Vec<String>,
+    /// Namen auf den Karten in Reihenfolge der Auswahl (Korrektur oder Dateiname).
+    namen: Vec<String>,
+    hinweise: Vec<job::ZeichenHinweis>,
+    /// Zeichen je Seite (Spalten x Zeilen des Rasters).
+    pro_seite: usize,
+    spalten: usize,
+    zeilen: usize,
+}
+
+/// Untergrenze/Obergrenze der Vorschau-Aufloesung in dpi.
+const SPIEL_VORSCHAU_DPI: (f64, f64) = (30.0, 300.0);
 
 type CmdResult<T> = Result<T, String>;
 
@@ -147,6 +169,7 @@ fn app_info(state: State<'_, AppState>) -> AppInfo {
         autoren: env!("CARGO_PKG_AUTHORS"),
         lizenz: env!("CARGO_PKG_LICENSE"),
         modi: Modus::ALLE.iter().map(|m| m.info()).collect(),
+        spiele: Spielart::ALLE.iter().map(|a| a.info()).collect(),
         blanko: katalog::blanko_kategorie(),
         standard_vorlagen_ordner: state.basis.join(VORLAGEN_ORDNER),
         standard_ausgabe_ordner: state.basis.join(AUSGABE_ORDNER),
@@ -188,6 +211,100 @@ fn bogen_layout(config: DruckConfig) -> CmdResult<BogenLayout> {
     BogenLayout::berechne(&config).map_err(fehler)
 }
 
+/// Raster der Spielkarten auf A4 (Karten je Seite) fuer die aktuelle Konfiguration.
+/// Raster eines Spiels und die vorgeschlagene Anzahl Zeichen.
+#[derive(Serialize)]
+struct SpielRasterAntwort {
+    #[serde(flatten)]
+    layout: BogenLayout,
+    /// Standard fuer "Anzahl Zeichen" (Memory: mind. 2 volle Seitenbloecke, Quiz: eine volle Seite).
+    standard_anzahl: usize,
+}
+
+#[tauri::command]
+fn spiel_raster(art: Spielart, config: DruckConfig, anzahl: usize) -> CmdResult<SpielRasterAntwort> {
+    Ok(SpielRasterAntwort {
+        layout: spiel::spiel_raster(&config, art, anzahl).map_err(fehler)?,
+        standard_anzahl: spiel::standard_anzahl(&config, art).map_err(fehler)?,
+    })
+}
+
+#[tauri::command]
+async fn spiel_vorschau(
+    state: State<'_, AppState>,
+    art: Spielart,
+    zeichen: Vec<SpielZeichen>,
+    config: DruckConfig,
+    seite: usize,
+    dpi: f64,
+) -> CmdResult<SpielVorschauAntwort> {
+    let fonts = state.fonts();
+    let cache = state.cache.clone();
+    blocking(move || {
+        let spiel = Spiel::vorbereiten(art, &zeichen, &config, &fonts, &cache).map_err(fehler)?;
+        let seite = seite.min(spiel.plan().len().saturating_sub(1));
+        let png = spiel
+            .vorschau_png(seite, &fonts, dpi.clamp(SPIEL_VORSCHAU_DPI.0, SPIEL_VORSCHAU_DPI.1))
+            .map_err(fehler)?;
+        Ok(SpielVorschauAntwort {
+            bild: data_url(&png),
+            seiten: spiel.plan().iter().map(|s| s.beschriftung()).collect(),
+            namen: spiel.namen().to_vec(),
+            hinweise: spiel.hinweise().to_vec(),
+            pro_seite: spiel.layout().pro_seite(),
+            spalten: spiel.layout().spalten,
+            zeilen: spiel.layout().zeilen,
+        })
+    })
+    .await
+}
+
+/// Massblatt-Vorschau: ganze Seite als Bild und ihre Groesse in mm.
+#[derive(Serialize)]
+struct MassblattAntwort {
+    bild: String,
+    breite_mm: f64,
+    hoehe_mm: f64,
+}
+
+/// Aufloesung (min, max) der Massblatt-Vorschau in dpi.
+const MASSBLATT_DPI: (f64, f64) = (50.0, 300.0);
+
+#[tauri::command]
+async fn massblatt_vorschau(
+    state: State<'_, AppState>,
+    zeichen: ZeichenSpec,
+    config: DruckConfig,
+    dpi: f64,
+) -> CmdResult<MassblattAntwort> {
+    let fonts = state.fonts();
+    let cache = state.cache.clone();
+    blocking(move || {
+        let (k, m) = job::massblatt_fuer(&zeichen, &config, &fonts, &cache).map_err(fehler)?;
+        let png =
+            massblatt::png(&m, &k, &fonts, dpi.clamp(MASSBLATT_DPI.0, MASSBLATT_DPI.1)).map_err(fehler)?;
+        Ok(MassblattAntwort { bild: data_url(&png), breite_mm: m.seite_w_mm, hoehe_mm: m.seite_h_mm })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn spiel_exportieren(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    auftrag: SpielAuftrag,
+) -> CmdResult<ExportBericht> {
+    let fonts = state.fonts();
+    let cache = state.cache.clone();
+    let abbruch = state.abbruch.clone();
+    abbruch.store(false, Ordering::Relaxed);
+    blocking(move || {
+        let fortschritt = EventFortschritt { app, abbruch };
+        spiel::exportiere_spiel(&auftrag, &fonts, &cache, &fortschritt).map_err(fehler)
+    })
+    .await
+}
+
 #[tauri::command]
 async fn katalog_laden(ordner: PathBuf) -> CmdResult<Kategorie> {
     blocking(move || katalog::scan(&ordner).map_err(fehler)).await
@@ -214,8 +331,14 @@ async fn vorschau(
     let fonts = state.fonts();
     let cache = state.cache.clone();
     blocking(move || {
-        let k = job::komponiere(&zeichen, &config, &fonts, &cache, ComposeOptionen { schnittlinien })
-            .map_err(fehler)?;
+        let k = job::komponiere(
+            &zeichen,
+            &config,
+            &fonts,
+            &cache,
+            ComposeOptionen { schnittlinien, ..Default::default() },
+        )
+        .map_err(fehler)?;
         let png = raster::vorschau(&k, &fonts, max_px.clamp(64, 2400)).map_err(fehler)?;
         Ok(VorschauAntwort {
             bild: data_url(&png),
@@ -400,6 +523,10 @@ pub fn run() {
             einstellungen_speichern,
             config_pruefen,
             bogen_layout,
+            spiel_raster,
+            spiel_vorschau,
+            massblatt_vorschau,
+            spiel_exportieren,
             katalog_laden,
             schriften,
             vorschau,

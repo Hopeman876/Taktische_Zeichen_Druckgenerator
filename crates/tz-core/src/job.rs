@@ -12,6 +12,7 @@ use crate::compose::{compose, ComposeOptionen, Hinweis, Komposition, ZeichenSpec
 use crate::config::DruckConfig;
 use crate::error::{Error, Result};
 use crate::export::bogen::BogenLayout;
+use crate::export::massblatt;
 use crate::export::pdf::{PdfDokument, PdfOptionen, SeitenElement};
 use crate::export::raster;
 use crate::fonts::Fonts;
@@ -103,6 +104,9 @@ pub struct ExportBericht {
     pub hinweise: Vec<ZeichenHinweis>,
     /// Textdatei mit allen Hinweisen im Ausgabeordner (nur wenn es Hinweise gibt).
     pub bericht_datei: Option<PathBuf>,
+    /// Sitzungsdatei (JSON) im Ausgabeordner. Bei Spielen schreibt sie der Kern; bei Zeichen-
+    /// Exporten legt die Oberflaeche sie an (dort sind Namen und Kategorien der Posten bekannt).
+    pub session_datei: Option<PathBuf>,
     pub dauer_ms: u128,
 }
 
@@ -178,7 +182,11 @@ pub fn pruefe_schriften(vorlagen: &[VorlageRef], fonts: &Fonts, cache: &GrafikCa
 }
 
 /// Schreibt die Hinweise als lesbare Textdatei.
-fn schreibe_bericht(ordner: &Path, hinweise: &[ZeichenHinweis], zeitpunkt: &str) -> Result<PathBuf> {
+pub(crate) fn schreibe_bericht(
+    ordner: &Path,
+    hinweise: &[ZeichenHinweis],
+    zeitpunkt: &str,
+) -> Result<PathBuf> {
     use std::fmt::Write;
     let mut text = String::new();
     let _ = writeln!(text, "{PROGRAMM} {VERSION} - Hinweise zum Export vom {zeitpunkt}");
@@ -250,6 +258,34 @@ pub fn komponiere(
     compose(spec, grafik, cfg, fonts, opt)
 }
 
+/// Name der Massblatt-Datei beim PNG-Export (sortiert vor den Zeichen).
+pub const MASSBLATT_PNG: &str = "000_Massblatt.png";
+
+/// Massblatt (erste Seite jedes Exports) fuer ein Zeichen: Komposition mit Linien + Seite.
+pub fn massblatt_fuer(
+    spec: &ZeichenSpec,
+    cfg: &DruckConfig,
+    fonts: &Fonts,
+    cache: &GrafikCache,
+) -> Result<(Komposition, massblatt::Massblatt)> {
+    let k =
+        komponiere(spec, cfg, fonts, cache, ComposeOptionen { schnittlinien: true, ..Default::default() })?;
+    let m = massblatt::berechne(&k, &spec.vorlage.name(), cfg, fonts)?;
+    Ok((k, m))
+}
+
+/// Massblatt als PNG (Vorschau in den Einstellungen).
+pub fn massblatt_png(
+    spec: &ZeichenSpec,
+    cfg: &DruckConfig,
+    fonts: &Fonts,
+    cache: &GrafikCache,
+    dpi: f64,
+) -> Result<Vec<u8>> {
+    let (k, m) = massblatt_fuer(spec, cfg, fonts, cache)?;
+    massblatt::png(&m, &k, fonts, dpi)
+}
+
 /// Fuehrt einen Export aus.
 pub fn exportiere(
     auftrag: &ExportAuftrag,
@@ -274,7 +310,10 @@ pub fn exportiere(
     let gesamt_schritte = auftrag.posten.len() * 2;
 
     // 1) Komponieren (parallel). Auf Schnittboegen keine Einzelzeichen-Schnittlinien.
-    let opt = ComposeOptionen { schnittlinien: schnittlinien && auftrag.format != ExportFormat::PdfBogen };
+    let opt = ComposeOptionen {
+        schnittlinien: schnittlinien && auftrag.format != ExportFormat::PdfBogen,
+        ..Default::default()
+    };
     let fertig = std::sync::atomic::AtomicUsize::new(0);
     let ergebnisse: Vec<Result<Komposition>> = auftrag
         .posten
@@ -345,14 +384,20 @@ pub fn exportiere(
     );
     std::fs::create_dir_all(&ordner).map_err(|e| Error::io(&ordner, e))?;
 
-    // 3) Schreiben
+    // 3) Schreiben. Erste Seite bzw. erste Datei ist immer das Massblatt (erstes Zeichen).
+    let (massblatt_k, massblatt_m) = massblatt_fuer(&auftrag.posten[0].zeichen, cfg, fonts, cache)?;
     let basis = auftrag.posten.len();
     let melde_schreiben = |n: usize, text: &str| fortschritt.melde(basis + n, gesamt_schritte, text);
     let (dateien, anzahl_seiten) = match auftrag.format {
         ExportFormat::Png => {
             let dpi = cfg.export.png_dpi as f64;
             let fertig = std::sync::atomic::AtomicUsize::new(0);
-            let dateien: Vec<PathBuf> = kompositionen
+            let mut dateien = Vec::new();
+            let pfad = ordner.join(MASSBLATT_PNG);
+            std::fs::write(&pfad, massblatt::png(&massblatt_m, &massblatt_k, fonts, dpi)?)
+                .map_err(|e| Error::io(&pfad, e))?;
+            dateien.push(pfad);
+            let zeichen_dateien: Vec<PathBuf> = kompositionen
                 .par_iter()
                 .zip(&auftrag.posten)
                 .enumerate()
@@ -382,6 +427,7 @@ pub fn exportiere(
                 .into_iter()
                 .flatten()
                 .collect();
+            dateien.extend(zeichen_dateien);
             let n = dateien.len();
             (dateien, n)
         }
@@ -411,6 +457,7 @@ pub fn exportiere(
                         text_als_pfade: cfg.export.text_als_pfade,
                     },
                 );
+                massblatt::pdf_seite(&mut doc, &massblatt_m, &massblatt_k)?;
                 if auftrag.format == ExportFormat::PdfEinzel {
                     schreibe_einzel(&mut doc, teil)?;
                 } else {
@@ -445,7 +492,16 @@ pub fn exportiere(
         hinweise.len(),
         ordner.display()
     );
-    Ok(ExportBericht { ordner, dateien, anzahl_zeichen, anzahl_seiten, hinweise, bericht_datei, dauer_ms })
+    Ok(ExportBericht {
+        ordner,
+        dateien,
+        anzahl_zeichen,
+        anzahl_seiten,
+        hinweise,
+        bericht_datei,
+        session_datei: None,
+        dauer_ms,
+    })
 }
 
 fn schreibe_einzel(doc: &mut PdfDokument, liste: &[&Komposition]) -> Result<()> {
@@ -509,7 +565,7 @@ fn schreibe_bogen(
 }
 
 /// Hinweistext oben und unten auf der Seite (im nicht bedruckten Randbereich).
-fn druckhinweis_svg(w: f64, h: f64, cfg: &DruckConfig, fonts: &Fonts) -> Result<String> {
+pub(crate) fn druckhinweis_svg(w: f64, h: f64, cfg: &DruckConfig, fonts: &Fonts) -> Result<String> {
     let face = fonts.resolve(&cfg.text.font_family)?;
     let size = pt_to_mm(HINWEIS_PT);
     let version = format!("Erstellt mit dem {PROGRAMM} v{VERSION}");
@@ -538,7 +594,7 @@ fn dateiname(name: &str) -> String {
     }
 }
 
-fn eindeutiger_ordner(basis: &Path, name: &str) -> PathBuf {
+pub(crate) fn eindeutiger_ordner(basis: &Path, name: &str) -> PathBuf {
     let mut pfad = basis.join(name);
     let mut n = 2;
     while pfad.exists() {

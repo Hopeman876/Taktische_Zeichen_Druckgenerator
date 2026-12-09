@@ -8,6 +8,7 @@
 //! Zeichen-Parameter + DruckConfig
 //!     -> compose::compose()      (Geometrie, Text-Layout -> Overlay-SVG)
 //!     -> export::pdf / png       (svg2pdf-Vektor-PDF, resvg-PNG)
+//! spiel::Spiel                   (Memory und Quiz: Kartenbogen aus denselben Kompositionen)
 //! ```
 //!
 //! Die Grafik und die Beschriftung bleiben getrennte Ebenen. Dadurch funktionieren
@@ -25,6 +26,7 @@ pub mod grafik;
 pub mod job;
 pub mod katalog;
 pub mod modus;
+pub mod spiel;
 pub mod svg;
 pub mod units;
 

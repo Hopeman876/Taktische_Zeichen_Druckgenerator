@@ -17,6 +17,8 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
       Checkboxen und Mehrfachauswahl; „Änderung speichern“ mit Rückfrage bei ungespeicherten Änderungen
 - [x] Einstellungen und Logs neben der EXE (Fallback `%APPDATA%`), Log-Datei mit 30 Tagen Aufbewahrung
 - [x] Prüfung fehlender Schriften in Vorlagen (Vorschau, Vorab-Prüfung im Export-Dialog, Bericht)
+- [x] Maßblatt als erste Seite jedes Exports, zoombar in den Einstellungen; Dateigrößen (inkl. Beschnitt) im Größen-Tab
+- [x] Automatische Session-Datei (`*.tzdg.json`) im Ausgabeordner jedes Exports
 - [x] Hinweis-Bericht `Hinweise.txt` im Ausgabeordner (u.a. zu lange Texte)
 - [x] Max. Grafikgröße für alle Zeichen (Einstellungen) mit Abweichung pro Zeichen
 - [x] Live-Vorschau im Einstellungsdialog, mm-Anzeige für Inhaltsbereich und S1-Aufteilung
@@ -31,6 +33,8 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
 - [x] Release per „Run workflow“ mit Versionseingabe: Tag und Release entstehen im Workflow (Entwurf → Dateien → veröffentlichen), Vorabversion bei Bindestrich
 - [x] Knopf „Ausgabeordner“, Schriftgröße wächst mit der Zeichenhöhe (abschaltbar), max. 1000 mm,
       PNG-Hintergrund weiß/transparent, vollständige Lizenztexte im Paket, Windows-Build nur manuell
+- [x] Spiele Memory und Quiz: Zeichenauswahl mit Anzahl-Rückfragen, korrigierbare Namen, mehrseitige
+      Druckbögen (Karten 50 mm einstellbar), Seitenvorschau mit Vergrößerung, CLI `tzdg spiel`
 - [x] Alte Python-Version entfernt (liegt in der Git-Historie, letzter Stand: Commit `5499f7a`)
 
 ## Als Nächstes (für Funktionsgleichheit mit v0.8.x)
