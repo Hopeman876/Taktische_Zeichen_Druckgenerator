@@ -182,7 +182,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Nur die Versionsdateien (Cargo.lock wurde beim Bauen nachgezogen)
-          git add Cargo.toml Cargo.lock CLAUDE.md app/package.json app/package-lock.json app/src-tauri/tauri.conf.json
+          git add Cargo.toml Cargo.lock CLAUDE.md README.md app/package.json app/package-lock.json app/src-tauri/tauri.conf.json
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) { Write-Host "Version im Repository ist bereits $($env:VERSION)"; exit 0 }
           git commit -m "Chore: Version $($env:VERSION) nach Release uebernehmen"
