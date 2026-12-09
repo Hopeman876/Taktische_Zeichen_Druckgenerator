@@ -1,6 +1,6 @@
 # Taktische Zeichen Druckgenerator - AI Guide
 
-**Version:** v2.0.1 (Rust/Tauri rewrite) | **Updated:** 2026-12-09
+**Version:** v2.0.0 (Rust/Tauri rewrite) | **Updated:** 2026-12-09
 
 ## What Is This Project?
 
