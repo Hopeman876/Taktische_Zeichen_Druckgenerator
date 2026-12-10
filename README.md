@@ -16,6 +16,11 @@
   Kostenlos und quelloffen für Feuerwehr, THW, Rettungsdienst und alle anderen Hilfsorganisationen.
 </p>
 
+> [!IMPORTANT]
+> **Die taktischen Zeichen sind nicht im Download enthalten.** Das Programm beschriftet deine eigenen
+> Vorlagen. Woher du eine kostenlose Sammlung bekommst, steht unter
+> [Vorlagen sind nicht im Download enthalten](#wichtig-vorlagen-sind-nicht-im-download-enthalten).
+
 <p align="center">
   <img src="docs/bilder/beispiele_s2.png" alt="Beispiele: MzKW mit OV und Stärke, GKW I mit Rufname, Bergungsgruppe mit Schreiblinie, HLF mit Ort und Stärke" width="900">
 </p>
@@ -45,6 +50,27 @@ Katastrophenschutz** entwickelt und ist **kostenlos** (GPL v3).
 <p align="center">
   <img src="docs/bilder/app_hauptansicht.png" alt="Hauptfenster mit Kategorien, Vorlagen, Auftrag und Vorschau" width="900">
 </p>
+
+## Wichtig: Vorlagen sind nicht im Download enthalten
+
+Das Programm bringt **keine eigenen Zeichen** mit – du verwendest deine eigene Sammlung. Nach dem
+Download ist der Vorlagenordner deshalb leer. Eine sehr umfangreiche, frei nutzbare Sammlung stellt
+**Jonas Köritz** bereit:
+[github.com/jonas-koeritz/Taktische-Zeichen](https://github.com/jonas-koeritz/Taktische-Zeichen)
+(die fertigen Zeichen sind gemeinfrei, CC0 1.0). Alle Beispielbilder auf dieser Seite sind damit
+erstellt.
+
+**So kommen die Zeichen ins Programm:** Sammlung herunterladen und die Grafiken in den Ordner
+**`Taktische_Zeichen_Grafikvorlagen`** neben der EXE legen (jeder Unterordner wird zu einer Kategorie) –
+oder in der App über **„Vorlagenordner…“** einen anderen Ordner wählen.
+
+> **Tipp:** Die Zeichen dieser Sammlung verwenden die Schrift **Roboto Slab**. Installiere sie
+> (kostenlos, z.B. über Google Fonts) oder lege die TTF-Datei in den Ordner `fonts` neben der EXE.
+> Fehlt sie, warnt das Programm und verwendet eine Ersatzschrift – Beschriftungen wie „MTW“ wirken
+> dann größer als vorgesehen.
+
+Unterstützt werden **SVG**, **PNG** und **JPG**. Für den Druck sind SVG-Vorlagen ideal; bei
+PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe zu gering ist.
 
 ## Was kann es?
 
@@ -129,27 +155,13 @@ Schreiblinien.
    - **`…-setup.exe`** (Installer, nur bei einem Teil der Versionen dabei): nötig, wenn das Programm
      nicht startet, weil auf dem Rechner Microsoft WebView2 fehlt – der Installer richtet es mit ein
 2. Deine Vorlagen in den Ordner **`Taktische_Zeichen_Grafikvorlagen`** neben der EXE legen
-   (jeder Unterordner wird zu einer Kategorie) – oder in der App einen anderen Ordner wählen
+   (jeder Unterordner wird zu einer Kategorie) – oder in der App einen anderen Ordner wählen.
+   Die Zeichen sind **nicht** im Download enthalten, siehe
+   [Vorlagen sind nicht im Download enthalten](#wichtig-vorlagen-sind-nicht-im-download-enthalten)
 3. Beim ersten Start führt dich eine kurze **Einführungstour** durch das Programm; du findest sie
    jederzeit im **?-Menü**
 
 **Systemvoraussetzungen:** Windows 10 oder 11 (64 Bit). Alles Weitere ist enthalten.
-
-## Taktische Zeichen als Vorlagen
-
-Das Programm bringt keine eigenen Zeichen mit – du verwendest deine eigene Sammlung. Eine sehr
-umfangreiche, frei nutzbare Sammlung stellt **Jonas Köritz** bereit:
-[github.com/jonas-koeritz/Taktische-Zeichen](https://github.com/jonas-koeritz/Taktische-Zeichen)
-(die fertigen Zeichen sind gemeinfrei, CC0 1.0). Alle Beispielbilder auf dieser Seite sind damit
-erstellt.
-
-> **Tipp:** Die Zeichen dieser Sammlung verwenden die Schrift **Roboto Slab**. Installiere sie
-> (kostenlos, z.B. über Google Fonts) oder lege die TTF-Datei in den Ordner `fonts` neben der EXE.
-> Fehlt sie, warnt das Programm und verwendet eine Ersatzschrift – Beschriftungen wie „MTW“ wirken
-> dann größer als vorgesehen.
-
-Unterstützt werden **SVG**, **PNG** und **JPG**. Für den Druck sind SVG-Vorlagen ideal; bei
-PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe zu gering ist.
 
 ## Häufige Fragen
 

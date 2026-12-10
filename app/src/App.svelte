@@ -202,7 +202,7 @@
         >
           Ausgabeordner
         </button>
-        <button onclick={() => (dialog = "spiel")} title="Memory und Quiz zum Ausbilden drucken">Spiele…</button>
+        <button onclick={() => (dialog = "spiel")} title="Memory und Quiz zum Ausbilden drucken" data-tour="spiele">Spiele…</button>
         <button onclick={() => (dialog = "einstellungen")} data-tour="einstellungen">Einstellungen</button>
         <button class="primary" onclick={exportOeffnen} disabled={store.posten.length === 0} data-tour="export">
           Exportieren ({store.anzahlZeichen})

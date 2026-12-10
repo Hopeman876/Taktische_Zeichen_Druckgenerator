@@ -11,7 +11,7 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
     ziel: null,
     titel: "Willkommen!",
     text:
-      "Diese kurze Tour zeigt dir in einer Minute, wie du taktische Zeichen für den Druck vorbereitest. " +
+      "Diese kurze Tour zeigt dir in wenigen Minuten, wie du taktische Zeichen für den Druck vorbereitest. " +
       "Du kannst sie jederzeit über das ?-Menü erneut starten.",
   },
   {
@@ -52,10 +52,12 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
   },
   {
     ziel: "einstellungen",
-    titel: "6. Einstellungen",
+    titel: "6. Größe festlegen",
     text:
-      "Zeichengröße, Ränder, Schrift, Aufteilung des Doppelschilds und die maximale Grafikgröße – mit " +
-      "Live-Vorschau.",
+      "In den Einstellungen (Reiter „Größe & Layout“) legst du Höhe und Breite der Zeichen fest – getrennt " +
+      "für S2 und S1 – sowie Beschnittzugabe und Sicherheitsabstand für die Druckerei. Darunter siehst du " +
+      "die Dateigröße inklusive Beschnitt und das fertige Endformat. Auch Schrift, Aufteilung des " +
+      "Doppelschilds und die maximale Grafikgröße stellst du hier ein – mit Live-Vorschau.",
   },
   {
     ziel: "export",
@@ -63,6 +65,23 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
     text:
       "Erzeugt PDF-Einzelzeichen (für Druckereien), einen PDF-Schnittbogen auf A4 oder PNG-Dateien. " +
       "Hinweise zum Export werden zusätzlich in „Hinweise.txt“ im Ausgabeordner gespeichert.",
+  },
+  {
+    ziel: "export",
+    titel: "8. Maßblatt zur Kontrolle",
+    text:
+      "Die erste Seite jedes Exports ist ein Maßblatt: ein Zeichen in Originalgröße mit Beschnitt-, Schnitt- " +
+      "und Sicherheitslinien, Bemaßung und einem 100-mm-Kontrollmaß. Damit prüfst du nach dem Drucken, ob " +
+      "die Größe stimmt, und klärst sie schnell mit der Druckerei. In den Einstellungen gibt es dieselbe " +
+      "Ansicht zoombar (Knopf unter der Live-Vorschau).",
+  },
+  {
+    ziel: "spiele",
+    titel: "9. Spiele für die Ausbildung",
+    text:
+      "Hier druckst du ein Memory (je Zeichen eine Grafik- und eine Namenskarte) oder ein Quiz im " +
+      "„Schiffe versenken“-Stil mit Lösungsseite. Zeichen aus dem Katalog wählen, Anzahl vorgeben, Namen " +
+      "bei Bedarf korrigieren und die Druckbögen in der Vorschau prüfen.",
   },
   {
     ziel: "hilfe",
