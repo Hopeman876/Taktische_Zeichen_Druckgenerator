@@ -4,6 +4,7 @@
   import { api, fehlerText } from "../lib/api";
   import { spiel, vorlagenSchluessel } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
+  import { filtereVorlagen, SUCHE_VERZOEGERUNG_MS } from "../lib/suche";
   import type {
     DruckConfig,
     ExportBericht,
@@ -14,6 +15,8 @@
     VorlageInfo,
   } from "../lib/types";
   import Miniatur from "./Miniatur.svelte";
+  import VirtuellesRaster from "./VirtuellesRaster.svelte";
+  import ZufallDialog from "./ZufallDialog.svelte";
 
   let { schliessen }: { schliessen: () => void } = $props();
 
@@ -23,13 +26,26 @@
   const VORSCHAU_VERZOEGERUNG_MS = 300;
   const MINIATUR_PX = 96;
   const AUSWAHL_MINIATUR_PX = 36; // muss zur Breite von .mini-klein passen
+  const KACHEL_MIN_PX = 104;
+  /** Hoehe einer Kachel ueber das quadratische Bild hinaus: Polster, Abstand, zwei Namenszeilen. */
+  const KACHEL_ZUSATZ_PX = 34;
+  /** Abstand zum Listenrand, ab dem beim Ziehen gescrollt wird, und Schrittweite (px). */
+  const ZIEH_RAND_PX = 28;
+  const ZIEH_SCROLL_PX = 12;
 
   // ---------------------------------------------------------------------------------------------
   // Auswahl der Zeichen
   // ---------------------------------------------------------------------------------------------
 
   let kategoriePfad = $state("");
+  /** Inhalt des Suchfelds (sofort sichtbar) und der verzoegert uebernommene Suchtext. */
+  let eingabe = $state("");
   let suche = $state("");
+  $effect(() => {
+    const e = eingabe;
+    const t = setTimeout(() => (suche = e), SUCHE_VERZOEGERUNG_MS);
+    return () => clearTimeout(t);
+  });
 
   /** Kategorien als flache Liste fuer das Auswahlfeld (eingerueckt nach Tiefe). */
   function flach(k: Kategorie, tiefe = 0): { pfad: string; label: string }[] {
@@ -42,11 +58,8 @@
   }
 
   const kategorien = $derived(store.katalog ? flach(store.katalog) : []);
-  const vorlagen = $derived.by(() => {
-    const alle = sammle(findeKategorie(store.katalog, kategoriePfad));
-    const s = suche.trim().toLowerCase();
-    return s ? alle.filter((v) => v.name.toLowerCase().includes(s)) : alle;
-  });
+  const alle = $derived(sammle(findeKategorie(store.katalog, kategoriePfad)));
+  const vorlagen = $derived(filtereVorlagen(alle, suche));
 
   /** Klick auf ein Zeichen: entfernen oder hinzufuegen (ggf. nach Rueckfrage zur Anzahl). */
   async function umschalten(v: VorlageInfo): Promise<void> {
@@ -75,6 +88,54 @@
 
   async function auswahlLeeren(): Promise<void> {
     if (await store.bestaetigen("Auswahl leeren", "Alle gewählten Zeichen entfernen?", "Leeren")) spiel.leeren();
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Reihenfolge der Auswahl: Mischen, Ziehen am Griff, Pfeile (auch Alt + Pfeiltaste)
+  // ---------------------------------------------------------------------------------------------
+
+  let zufallOffen = $state(false);
+  let auswahlListe: HTMLDivElement | undefined = $state();
+  /** Position des gerade gezogenen Eintrags (null = es wird nicht gezogen). */
+  let ziehIndex = $state<number | null>(null);
+
+  function ziehStart(e: PointerEvent, i: number): void {
+    if (exportLaeuft || e.button !== 0) return;
+    e.preventDefault();
+    ziehIndex = i;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+
+  /** Verschiebt den gezogenen Eintrag auf die Zeile unter dem Zeiger; scrollt am Listenrand. */
+  function ziehBewegen(e: PointerEvent): void {
+    if (ziehIndex === null || !auswahlListe) return;
+    const rahmen = auswahlListe.getBoundingClientRect();
+    if (e.clientY < rahmen.top + ZIEH_RAND_PX) auswahlListe.scrollTop -= ZIEH_SCROLL_PX;
+    else if (e.clientY > rahmen.bottom - ZIEH_RAND_PX) auswahlListe.scrollTop += ZIEH_SCROLL_PX;
+    const zeilen = [...auswahlListe.querySelectorAll<HTMLElement>(".eintrag")];
+    if (zeilen.length === 0) return;
+    let ziel = e.clientY < zeilen[0].getBoundingClientRect().top ? 0 : zeilen.length - 1;
+    for (let j = 0; j < zeilen.length; j++) {
+      if (e.clientY <= zeilen[j].getBoundingClientRect().bottom) {
+        ziel = j;
+        break;
+      }
+    }
+    if (ziel !== ziehIndex) {
+      spiel.verschieben(ziehIndex, ziel);
+      ziehIndex = ziel;
+    }
+  }
+
+  function ziehEnde(): void {
+    ziehIndex = null;
+  }
+
+  /** Alt + Pfeil hoch/runter verschiebt den Eintrag um einen Platz. */
+  function tasteZeile(e: KeyboardEvent, i: number): void {
+    if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    spiel.verschieben(i, e.key === "ArrowUp" ? i - 1 : i + 1);
   }
 
   function artWechseln(art: Spielart): void {
@@ -261,7 +322,7 @@
 
 <svelte:window
   onkeydown={(e) => {
-    if (e.key !== "Escape" || store.rueckfrage) return;
+    if (e.key !== "Escape" || store.rueckfrage || zufallOffen) return;
     if (gross) gross = false;
     else zu();
   }}
@@ -318,27 +379,39 @@
           <select bind:value={kategoriePfad} aria-label="Kategorie">
             {#each kategorien as k (k.pfad)}<option value={k.pfad}>{k.label}</option>{/each}
           </select>
-          <input type="text" placeholder="Suchen…" bind:value={suche} aria-label="Vorlagen durchsuchen" />
+          <input
+            type="text"
+            placeholder="Suchen…"
+            bind:value={eingabe}
+            onkeydown={(e) => e.key === "Enter" && (suche = eingabe)}
+            aria-label="Vorlagen durchsuchen"
+          />
         </div>
-        <div class="liste">
+        <div class="liste raster-liste">
           {#if vorlagen.length === 0}
             <p class="muted leer">Keine Vorlagen gefunden.</p>
           {:else}
-            <div class="grid">
-              {#each vorlagen as v (vorlagenSchluessel(v))}
+            <VirtuellesRaster
+              eintraege={vorlagen}
+              schluessel={vorlagenSchluessel}
+              minBreite={KACHEL_MIN_PX}
+              zusatzHoehe={KACHEL_ZUSATZ_PX}
+            >
+              {#snippet kachel(v: VorlageInfo)}
+                {@const drin = spiel.enthaelt(v)}
                 <button
                   class="kachel"
-                  class:gewaehlt={spiel.enthaelt(v)}
+                  class:gewaehlt={drin}
                   onclick={() => umschalten(v)}
                   disabled={exportLaeuft}
-                  title={spiel.enthaelt(v) ? `${v.name} – Klick entfernt das Zeichen` : `${v.name} – Klick wählt das Zeichen`}
+                  title={drin ? `${v.name} – Klick entfernt das Zeichen` : `${v.name} – Klick wählt das Zeichen`}
                 >
                   <Miniatur vorlage={v} px={MINIATUR_PX} />
                   <span class="name">{v.name}</span>
-                  {#if spiel.enthaelt(v)}<span class="haken" aria-hidden="true">✓</span>{/if}
+                  {#if drin}<span class="haken" aria-hidden="true">✓</span>{/if}
                 </button>
-              {/each}
-            </div>
+              {/snippet}
+            </VirtuellesRaster>
           {/if}
         </div>
       </section>
@@ -348,14 +421,41 @@
           <strong>Auswahl</strong>
           <span class="muted">{spiel.auswahl.length}</span>
           <span class="spacer"></span>
+          <button
+            onclick={() => (zufallOffen = true)}
+            disabled={exportLaeuft || !store.katalog}
+            title="Zeichen zufällig aus ausgewählten Ordnern wählen"
+          >
+            Zufällig…
+          </button>
+          <button
+            onclick={() => spiel.mischen()}
+            disabled={spiel.auswahl.length < 2 || exportLaeuft}
+            title="Reihenfolge zufällig mischen (bestimmt die Plätze auf den Bögen)"
+          >
+            Mischen
+          </button>
           <button onclick={auswahlLeeren} disabled={spiel.auswahl.length === 0 || exportLaeuft}>Leeren</button>
         </div>
-        <div class="liste">
+        <div class="liste" bind:this={auswahlListe}>
           {#if spiel.auswahl.length === 0}
             <p class="muted leer">Wähle links die Zeichen aus. Der Name auf der Karte lässt sich hier korrigieren.</p>
           {:else}
             {#each spiel.auswahl as z, i (vorlagenSchluessel(z.info))}
-              <div class="eintrag">
+              <div class="eintrag" class:gezogen={ziehIndex === i}>
+                <button
+                  class="ghost icon griff"
+                  onpointerdown={(e) => ziehStart(e, i)}
+                  onpointermove={ziehBewegen}
+                  onpointerup={ziehEnde}
+                  onpointercancel={ziehEnde}
+                  onkeydown={(e) => tasteZeile(e, i)}
+                  disabled={exportLaeuft}
+                  title="Ziehen zum Verschieben (oder Alt + Pfeil hoch/runter)"
+                  aria-label="{z.info.name} verschieben"
+                >
+                  ⠿
+                </button>
                 <span class="nr muted">{i + 1}</span>
                 <span class="mini-klein"><Miniatur vorlage={z.info} px={AUSWAHL_MINIATUR_PX} /></span>
                 <input
@@ -365,7 +465,26 @@
                   title="Name auf der Karte (leer = Dateiname)"
                   aria-label="Name auf der Karte für {z.info.name}"
                   disabled={exportLaeuft}
+                  onkeydown={(e) => tasteZeile(e, i)}
                 />
+                <span class="pfeile">
+                  <button
+                    class="ghost icon"
+                    onclick={() => spiel.verschieben(i, i - 1)}
+                    disabled={i === 0 || exportLaeuft}
+                    aria-label="{z.info.name} nach oben"
+                  >
+                    ▲
+                  </button>
+                  <button
+                    class="ghost icon"
+                    onclick={() => spiel.verschieben(i, i + 1)}
+                    disabled={i === spiel.auswahl.length - 1 || exportLaeuft}
+                    aria-label="{z.info.name} nach unten"
+                  >
+                    ▼
+                  </button>
+                </span>
                 <button class="ghost icon" onclick={() => spiel.entfernen(z.info)} disabled={exportLaeuft} aria-label="{z.info.name} entfernen">✕</button>
               </div>
             {/each}
@@ -433,6 +552,10 @@
     </footer>
   </div>
 </div>
+
+{#if zufallOffen}
+  <ZufallDialog schliessen={() => (zufallOffen = false)} />
+{/if}
 
 {#if gross}
   <div class="gross" role="presentation" onclick={(e) => e.target === e.currentTarget && (gross = false)}>
@@ -540,7 +663,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(260px, 1fr) minmax(240px, 300px) minmax(300px, 1fr);
+    grid-template-columns: minmax(260px, 1fr) minmax(260px, 340px) minmax(300px, 1fr);
     gap: 1px;
     background: var(--border);
   }
@@ -557,6 +680,10 @@
     gap: 8px;
     padding: 8px 10px;
     border-bottom: 1px solid var(--border);
+  }
+  .auswahl .leiste {
+    flex-wrap: wrap;
+    row-gap: 6px;
   }
   .leiste select {
     flex: 1;
@@ -578,13 +705,17 @@
     font-size: 12px;
     margin: 6px 0;
   }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-    gap: 8px;
+  .raster-liste {
+    padding: 0;
+    overflow: hidden;
+  }
+  .raster-liste .leer {
+    padding: 16px;
   }
   .kachel {
     position: relative;
+    height: 100%;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -629,6 +760,26 @@
   .eintrag input {
     flex: 1;
     min-width: 0;
+  }
+  .eintrag.gezogen {
+    opacity: 0.6;
+  }
+  .griff {
+    cursor: grab;
+    touch-action: none;
+    padding: 2px 3px;
+  }
+  .eintrag.gezogen .griff {
+    cursor: grabbing;
+  }
+  .pfeile {
+    display: flex;
+    flex-direction: column;
+  }
+  .pfeile button {
+    font-size: 9px;
+    line-height: 1;
+    padding: 1px 4px;
   }
   .mini-klein {
     flex: none;

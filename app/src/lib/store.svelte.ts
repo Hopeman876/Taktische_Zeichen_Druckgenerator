@@ -68,7 +68,8 @@ function normiereText(t: string | null): string | null {
 class Store {
   info = $state<AppInfo | null>(null);
   einstellungen = $state<AppEinstellungen | null>(null);
-  katalog = $state<Kategorie | null>(null);
+  /** Nur lesend genutzt: $state.raw erspart Proxys fuer Tausende Vorlagen. */
+  katalog = $state.raw<Kategorie | null>(null);
   katalogFehler = $state<string | null>(null);
   /** Hinweis zum Vorlagenordner (z.B. leer), keine Fehlermeldung. */
   katalogHinweis = $state<string | null>(null);

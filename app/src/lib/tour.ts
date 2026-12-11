@@ -81,7 +81,9 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
     text:
       "Hier druckst du ein Memory (je Zeichen eine Grafik- und eine Namenskarte) oder ein Quiz im " +
       "„Schiffe versenken“-Stil mit Lösungsseite. Zeichen aus dem Katalog wählen, Anzahl vorgeben, Namen " +
-      "bei Bedarf korrigieren und die Druckbögen in der Vorschau prüfen.",
+      "bei Bedarf korrigieren und die Druckbögen in der Vorschau prüfen. " +
+      "Mit „Zufällig…“ wählt das Programm Zeichen aus angekreuzten Ordnern; „Mischen“ und Ziehen " +
+      "ändern die Reihenfolge.",
   },
   {
     ziel: "hilfe",
