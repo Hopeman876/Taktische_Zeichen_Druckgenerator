@@ -114,6 +114,9 @@ PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe zu g
   Sitzungsdatei `*.tzdg-spiel.json` ab (auch per `tzdg spiel` einlesbar)
 - Zeichen aus dem Katalog wählen, Anzahl vorgeben (mit Hinweis bei zu wenigen oder zu vielen Zeichen),
   Namen auf den Karten korrigieren und die Druckbögen vor dem Drucken in der **Vorschau** prüfen
+- **Zufällig auswählen:** Ordner ankreuzen, Anzahl vorgeben – rein zufällig oder gleichmäßig über die
+  Ordner verteilt, als Ersatz oder Ergänzung der bisherigen Auswahl
+- Reihenfolge der Karten **mischen** oder per Ziehen bzw. ▲▼ (Alt + Pfeiltaste) verschieben
 - Kartengröße (Standard 50 mm, 20 Karten je A4-Seite) und Seitenrand sind einstellbar
 
 **Einzel- und Doppelschilder**

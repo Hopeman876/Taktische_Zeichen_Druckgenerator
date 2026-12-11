@@ -35,6 +35,9 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
       PNG-Hintergrund weiß/transparent, vollständige Lizenztexte im Paket, Windows-Build nur manuell
 - [x] Spiele Memory und Quiz: Zeichenauswahl mit Anzahl-Rückfragen, korrigierbare Namen, mehrseitige
       Druckbögen (Karten 50 mm einstellbar), Seitenvorschau mit Vergrößerung, CLI `tzdg spiel`
+- [x] Spiele: Zufallsauswahl aus angekreuzten Ordnern (rein zufällig oder gleichmäßig, ersetzen oder
+      ergänzen), Auswahl mischen und per Ziehen oder Pfeilen umsortieren
+- [x] Schnelle Suche bei Tausenden Vorlagen: verzögertes Filtern, nur sichtbare Kacheln im DOM
 - [x] Alte Python-Version entfernt (liegt in der Git-Historie, letzter Stand: Commit `5499f7a`)
 
 ## Als Nächstes (für Funktionsgleichheit mit v0.8.x)
