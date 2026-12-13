@@ -4,7 +4,10 @@
   import { onDestroy } from "svelte";
   import {
     fehlerText,
+    findeReihe,
     folgen,
+    istLokal,
+    kopieren,
     leitungApi,
     MODI,
     teilnahmeLink,
@@ -131,7 +134,7 @@
     api.lesen,
     (a) => {
       ansicht = a;
-      if (qr === null) void qrLaden(a.teilnahme);
+      if (qr === null) void qrLaden(teilnahmeLink(a.teilnahme, a.app_url));
       neueMeldungen(a);
       // Meldungen einer beendeten oder neuen Runde nicht mehr offen halten
       if (!a.runde?.laeuft && offen.length > 0) {
@@ -156,9 +159,9 @@
     })
     .catch((e) => (meldung = fehlerText(e)));
 
-  async function qrLaden(teilnahme: string): Promise<void> {
+  async function qrLaden(link: string): Promise<void> {
     try {
-      qr = (await api.qr(teilnahmeLink(teilnahme))).svg;
+      qr = (await api.qr(link)).svg;
     } catch (e) {
       meldung = fehlerText(e);
     }
@@ -177,16 +180,20 @@
     }
   }
 
+  /** Anzeigedauer von „Kopiert ✓“. */
+  const KOPIERT_MS = 2000;
+
   async function linkKopieren(): Promise<void> {
-    if (!ansicht) return;
-    try {
-      await navigator.clipboard.writeText(teilnahmeLink(ansicht.teilnahme));
+    if (!link) return;
+    if (await kopieren(link)) {
       kopiert = true;
-      setTimeout(() => (kopiert = false), 2000);
-    } catch {
+      setTimeout(() => (kopiert = false), KOPIERT_MS);
+    } else {
       meldung = "Kopieren nicht möglich – bitte den Link markieren und kopieren.";
     }
   }
+
+
 
   function umschalten(nr: number): void {
     const a = auswahl ?? [];
@@ -201,12 +208,31 @@
   const namen = $derived(Object.fromEntries(zeichen.map((z) => [z.nr, z])));
   const letzte = $derived(runde && runde.gezogen.length > 0 ? namen[runde.gezogen[runde.gezogen.length - 1]] : null);
   const rest = $derived(runde ? runde.zeichen.length - runde.gezogen.length : 0);
+  const link = $derived(ansicht ? teilnahmeLink(ansicht.teilnahme, ansicht.app_url) : null);
+  const linkLokal = $derived(link !== null && istLokal(link));
   const wartende = $derived(ansicht?.teilnehmer.filter((t) => !t.karte).length ?? 0);
   const aktuelleMeldung = $derived(offen[0] ?? null);
   const meldungsKarte = $derived(
     aktuelleMeldung ? (ansicht?.teilnehmer.find((t) => t.id === aktuelleMeldung.teilnehmer) ?? null) : null,
   );
   const gezogenSet = $derived(new Set(runde?.gezogen ?? []));
+  /** Gueltige Meldung: die vollstaendig markierte und gezogene Reihe. Sonst: eine gezogene,
+   *  aber nicht vollstaendig markierte Reihe (falls es eine gibt). */
+  const gewinnReihe = $derived(
+    meldungsKarte && runde
+      ? findeReihe(
+          meldungsKarte.felder,
+          runde.groesse,
+          (i) => meldungsKarte.markierte.includes(i) && gezogenSet.has(meldungsKarte.felder[i] ?? -1),
+        )
+      : null,
+  );
+  const verpassteReihe = $derived(
+    meldungsKarte && runde && !gewinnReihe
+      ? findeReihe(meldungsKarte.felder, runde.groesse, (i) => gezogenSet.has(meldungsKarte.felder[i] ?? -1))
+      : null,
+  );
+  const hervorgehoben = $derived(new Set((gewinnReihe ?? verpassteReihe)?.felder ?? []));
 </script>
 
 <main class="seite">
@@ -254,8 +280,21 @@
       <section class="box teilnahme">
         <h2>Teilnahme-Link</h2>
         {#if qr}<div class="qr" aria-label="QR-Code des Teilnahme-Links">{@html qr}</div>{/if}
-        <code class="link">{teilnahmeLink(ansicht.teilnahme)}</code>
+        <textarea
+          class="link"
+          readonly
+          rows="3"
+          value={link}
+          aria-label="Teilnahme-Link"
+          onfocus={(e) => e.currentTarget.select()}
+        ></textarea>
         <button onclick={linkKopieren}>{kopiert ? "Kopiert ✓" : "Link kopieren"}</button>
+        {#if linkLokal}
+          <p class="hinweis">
+            Der Link enthält eine Adresse aus dem lokalen Netz und funktioniert nur im selben WLAN. Für Teilnehmer
+            von außen in der Konfiguration <code>APP_URL</code> auf die öffentliche Adresse setzen.
+          </p>
+        {/if}
       </section>
 
       <section class="box">
@@ -275,9 +314,19 @@
                 {#if !t.karte}
                   <span class="marke">{rundeLaeuft ? "ab nächster Runde" : "wartet"}</span>
                 {:else}
-                  <span class="muted">{t.treffer} von {t.felder_anzahl} gezogen · {t.markiert} markiert</span>
+                  <span class="muted" title="Zeichen der Karte, die schon gezogen wurden · davon richtig markiert">
+                    {t.treffer} von {t.felder_anzahl} gezogen · {t.richtig} von {t.treffer} richtig markiert
+                  </span>
                   {#if t.falsch > 0}<span class="marke warn">{t.falsch} falsch markiert</span>{/if}
-                  {#if t.gewonnen}<span class="marke ok" title="Volle Reihe aus gezogenen Zeichen – ob markiert, zeigt die Meldung">Bingo möglich</span>{/if}
+                  {#if t.bingo_markiert}
+                    <span class="marke ok" title="Eine Reihe ist vollständig richtig markiert – ein Bingo-Ruf wäre gültig">
+                      Bingo markiert
+                    </span>
+                  {:else if t.gewonnen}
+                    <span class="marke warn" title="Eine Reihe ist vollständig gezogen, aber nicht vollständig markiert">
+                      Reihe gezogen, nicht markiert
+                    </span>
+                  {/if}
                 {/if}
                 <span class="spacer"></span>
                 <button
@@ -392,19 +441,29 @@
           {aktuelleMeldung.gueltig ? "Gültig ✓" : "Nicht gültig ✗"}
           <span class="muted">nach {aktuelleMeldung.nach_ziehung} Ziehungen</span>
         </p>
-        {#if !aktuelleMeldung.gueltig}
+        {#if gewinnReihe}
+          <p class="reihe ok">Gewinnreihe: {gewinnReihe.name}</p>
+        {:else if verpassteReihe}
+          <p class="reihe warn">
+            Keine Reihe ist vollständig markiert. {verpassteReihe.name} ist vollständig gezogen, aber nicht vollständig
+            markiert.
+          </p>
+        {:else if !aktuelleMeldung.gueltig}
           <p class="muted">Keine Reihe ist vollständig markiert und gezogen.</p>
         {/if}
         {#if meldungsKarte && meldungsKarte.felder.length > 0 && runde}
-          <div class="kontrolle" style:grid-template-columns="repeat({runde.groesse}, 1fr)">
+          <div class="kontrolle" style:grid-template-columns="repeat({runde.groesse}, minmax(0, 1fr))">
             {#each meldungsKarte.felder as f, i (i)}
               {#if f === null}
-                <div class="kfeld joker">JOKER</div>
+                <div class="kfeld joker" class:reihe-feld={hervorgehoben.has(i)}>JOKER</div>
               {:else}
                 <div
                   class="kfeld"
                   class:gezogen={gezogenSet.has(f)}
                   class:markiert={meldungsKarte.markierte.includes(i)}
+                  class:uebersehen={gezogenSet.has(f) && !meldungsKarte.markierte.includes(i)}
+                  class:falsch={!gezogenSet.has(f) && meldungsKarte.markierte.includes(i)}
+                  class:reihe-feld={hervorgehoben.has(i)}
                   title={namen[f]?.name ?? ""}
                 >
                   {#if namen[f]}<img src={namen[f].bild} alt={namen[f].name ?? ""} />{/if}
@@ -413,7 +472,9 @@
             {/each}
           </div>
           <p class="legende muted">
-            <span class="probe gezogen"></span> gezogen · <span class="probe markiert"></span> markiert
+            <span class="probe gezogen"></span> gezogen · <span class="probe markiert"></span> markiert ·
+            <span class="probe uebersehen"></span> gezogen, nicht markiert · <span class="probe falsch"></span> markiert, nicht
+            gezogen
           </p>
         {/if}
         {#if offen.length > 1}<p class="muted">Weitere Meldungen: {offen.length - 1}</p>{/if}
@@ -481,6 +542,10 @@
     margin: 0 auto;
   }
   .link {
+    width: 100%;
+    resize: none;
+    border: 1px solid var(--border);
+    font-family: ui-monospace, monospace;
     overflow-wrap: anywhere;
     font-size: 12px;
     background: var(--panel-2);
@@ -663,6 +728,7 @@
   }
   .kontrolle {
     display: grid;
+    grid-auto-rows: auto;
     gap: 3px;
     background: var(--accent);
     padding: 3px;
@@ -670,21 +736,50 @@
   }
   .kfeld {
     aspect-ratio: 1;
+    min-width: 0;
     background: #fff;
     border-radius: 3px;
-    display: grid;
-    place-items: center;
     position: relative;
-    opacity: 0.45;
+    overflow: hidden;
+    opacity: 0.4;
   }
   .kfeld.gezogen {
     opacity: 1;
     background: #e7f6ec;
   }
+  /* Bild absolut in die Zelle einpassen: hohe Grafiken duerfen die Zeile nicht strecken */
   .kfeld img {
-    max-width: 90%;
-    max-height: 90%;
+    position: absolute;
+    inset: 6%;
+    width: 88%;
+    height: 88%;
     object-fit: contain;
+  }
+  .kfeld.uebersehen {
+    outline: 4px dashed var(--warn);
+    outline-offset: -4px;
+  }
+  /* Gewinnreihe bzw. verpasste Reihe: kraeftiger Rahmen, alle anderen Felder blasser */
+  .kontrolle:has(.reihe-feld) .kfeld:not(.reihe-feld) {
+    filter: grayscale(0.8);
+  }
+  .kfeld.reihe-feld {
+    box-shadow: inset 0 0 0 5px var(--ok);
+    z-index: 1;
+  }
+  .reihe {
+    font-weight: 600;
+    margin: 0;
+  }
+  .reihe.ok {
+    color: var(--ok);
+  }
+  .reihe.warn {
+    color: var(--warn);
+  }
+  .kfeld.falsch {
+    opacity: 1;
+    background: var(--danger-soft);
   }
   .kfeld.markiert::after {
     content: "";
@@ -694,6 +789,8 @@
     border-radius: 50%;
   }
   .kfeld.joker {
+    display: grid;
+    place-items: center;
     opacity: 1;
     background: var(--accent-soft);
     color: var(--accent);
@@ -717,6 +814,13 @@
   .probe.markiert {
     border: 2px solid var(--danger);
     border-radius: 50%;
+  }
+  .probe.uebersehen {
+    border: 2px dashed var(--warn);
+  }
+  .probe.falsch {
+    background: var(--danger-soft);
+    border: 1px solid var(--danger);
   }
   .meldung-fenster .knoepfe {
     display: flex;

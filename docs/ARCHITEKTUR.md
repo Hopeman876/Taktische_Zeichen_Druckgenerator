@@ -198,6 +198,9 @@ Releases alle zwei Wochen, Dependabot für cargo, npm, Docker und Actions.
 Eine **Spielsitzung** hat einen Leitungs-Link und einen gemeinsamen Teilnahme-Link; darin
 werden nacheinander **Runden** gespielt (Festlegungen: `docs/PLAN-WEB-BINGO.md`, Phase 3).
 
+- **Links:** Teilnahme-Link und QR-Code nutzen `APP_URL` (öffentliche Adresse hinter dem
+  Reverse-Proxy), sonst die aufgerufene Adresse; bei einer Adresse aus dem lokalen Netz warnt
+  die Leitungsseite. Kopieren funktioniert auch über `http://` (Ersatzweg ohne Clipboard-API).
 - **Tokens:** 256 Bit Zufall, in der Datenbank nur als SHA-256-Hash. Im Browser stehen sie nur
   im URL-Fragment (`/bingo#l=…`, `/bingo#t=…`) und gehen als Header (`x-bingo-leitung`,
   `x-bingo-teilnahme`) an den Server – so landen sie weder in Logs noch in Referrern, und die
@@ -215,10 +218,11 @@ werden nacheinander **Runden** gespielt (Festlegungen: `docs/PLAN-WEB-BINGO.md`,
   *was* gezogen wurde – anders als ein Ablehnen nicht gezogener Felder). Ein Bingo ist gültig,
   wenn eine Reihe, Spalte oder Diagonale vollständig markiert ist und alle markierten Zeichen
   darin gezogen sind (`gueltiges_bingo`, geprüft je Feld mit `BingoKarte::gewonnen`). Die
-  Leitung sieht je Teilnehmer Treffer (ohne Joker), Markierungen, falsch markierte Felder und
-  „Bingo möglich“ (volle Reihe aus gezogenen Zeichen, unabhängig von Markierungen).
+  Leitung sieht je Teilnehmer Treffer (ohne Joker), richtig und falsch markierte Felder sowie
+  „Bingo markiert“ (ein Ruf wäre gültig) bzw. „Reihe gezogen, nicht markiert“.
 - **Meldungen:** Jede neue Meldung öffnet bei der Leitung ein Fenster (über der
-  Beamer-Ansicht) mit der Karte des Teilnehmers, dazu Signalton (Web Audio, nach dem ersten
+  Beamer-Ansicht) mit der Karte des Teilnehmers und hervorgehobener Gewinnreihe (bzw. der
+  gezogenen, aber nicht markierten Reihe), dazu Signalton (Web Audio, nach dem ersten
   Klick freigeschaltet) und blinkender Seitentitel.
 - **Gleiche Namen:** Beim Anlegen bekommen gleichnamige Zeichen den Ordnernamen angehängt,
   notfalls eine Nummer; der Spiele-Dialog markiert doppelte Namen schon vorher.

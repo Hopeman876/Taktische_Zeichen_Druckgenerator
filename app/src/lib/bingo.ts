@@ -28,10 +28,14 @@ export interface TeilnehmerZeile {
   /** Felder mit Zeichen (ohne Joker). */
   felder_anzahl: number;
   markiert: number;
+  /** Markiert und gezogen. */
+  richtig: number;
   /** Markiert, aber nicht gezogen. */
   falsch: number;
   /** Volle Reihe aus gezogenen Zeichen (auch ohne Markierung). */
   gewonnen: boolean;
+  /** Eine volle Reihe ist richtig markiert: ein Bingo-Ruf waere gueltig. */
+  bingo_markiert: boolean;
   felder: (number | null)[];
   markierte: number[];
 }
@@ -61,6 +65,8 @@ export interface LeitungAnsicht {
   runde: RundenAnsicht | null;
   meldungen: MeldungZeile[];
   max_teilnehmer: number;
+  /** Oeffentliche Adresse aus `APP_URL`, sonst null (dann gilt die aufgerufene Adresse). */
+  app_url: string | null;
 }
 
 export type SpielerStatus = "wartend" | "aktiv" | "uebernahme";
@@ -145,8 +151,76 @@ export function leitungsLink(token: string): string {
   return `${location.origin}/bingo#l=${token}`;
 }
 
-export function teilnahmeLink(token: string): string {
-  return `${location.origin}/bingo#t=${token}`;
+/** Eine Reihe der Karte: Feld-Indizes und Bezeichnung fuer die Anzeige. */
+export interface KartenReihe {
+  felder: number[];
+  name: string;
+}
+
+/** Alle Reihen, Spalten und Diagonalen einer Karte mit `groesse` x `groesse` Feldern. */
+export function reihen(groesse: number): KartenReihe[] {
+  const r: KartenReihe[] = [];
+  const bereich = [...Array(groesse).keys()];
+  for (const z of bereich) r.push({ felder: bereich.map((s) => z * groesse + s), name: `Reihe ${z + 1}` });
+  for (const s of bereich) r.push({ felder: bereich.map((z) => z * groesse + s), name: `Spalte ${s + 1}` });
+  r.push({ felder: bereich.map((i) => i * groesse + i), name: "Diagonale ↘ (links oben nach rechts unten)" });
+  r.push({ felder: bereich.map((i) => i * groesse + (groesse - 1 - i)), name: "Diagonale ↙ (rechts oben nach links unten)" });
+  return r;
+}
+
+/**
+ * Erste Reihe, deren Felder alle `ok` sind (der Joker zaehlt immer). Fuer die Anzeige im
+ * Meldungs-Fenster; die verbindliche Pruefung macht der Server.
+ */
+export function findeReihe(felder: (number | null)[], groesse: number, ok: (feld: number) => boolean): KartenReihe | null {
+  return reihen(groesse).find((r) => r.felder.every((f) => felder[f] === null || ok(f))) ?? null;
+}
+
+/** Teilnahme-Link; `basis` = oeffentliche Adresse (APP_URL), sonst die aufgerufene Adresse. */
+export function teilnahmeLink(token: string, basis: string | null = null): string {
+  return `${basis ?? location.origin}/bingo#t=${token}`;
+}
+
+/** Private Netze und localhost: von aussen (Mobilfunk) nicht erreichbar. */
+const LOKALE_ADRESSE = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$|[^.]+$|.*\.local$)/;
+
+/** Zeigt die Adresse auf ein lokales Netz (nur im WLAN erreichbar)? */
+export function istLokal(adresse: string): boolean {
+  try {
+    return LOKALE_ADRESSE.test(new URL(adresse).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Text in die Zwischenablage. `navigator.clipboard` gibt es nur ueber HTTPS (und localhost);
+ * im LAN ueber http:// hilft der aeltere Weg ueber ein unsichtbares Textfeld.
+ */
+export async function kopieren(text: string): Promise<boolean> {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // weiter mit dem Ersatzweg
+    }
+  }
+  const feld = document.createElement("textarea");
+  feld.value = text;
+  feld.setAttribute("readonly", "");
+  feld.style.position = "fixed";
+  feld.style.opacity = "0";
+  document.body.appendChild(feld);
+  feld.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  feld.remove();
+  return ok;
 }
 
 /** Spielsitzung anlegen (braucht die Anmeldung mit Zugangscode); liefert das Leitungs-Token. */

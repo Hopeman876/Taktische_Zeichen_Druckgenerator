@@ -24,6 +24,9 @@ services:
     environment:
       # Gemeinsamer Zugangscode für alle Nutzer (mind. 8 Zeichen).
       ZUGANG_CODE: "${ZUGANG_CODE:?Bitte ZUGANG_CODE setzen (mind. 8 Zeichen), z. B. mit openssl rand -base64 12}"
+      # Öffentliche Adresse, z. B. https://zeichen.example.org – für Bingo-Links und QR-Codes.
+      # Leer: Links nutzen die Adresse, unter der die Seite gerade aufgerufen wird.
+      APP_URL: ${APP_URL:-}
       APP_NAME: ${APP_NAME:-Taktische Zeichen Druckgenerator}
       TZ: ${APP_TIMEZONE:-Europe/Berlin}
       SESSION_MAX_AGE_HOURS: ${SESSION_MAX_AGE_HOURS:-48}

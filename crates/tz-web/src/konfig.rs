@@ -28,6 +28,9 @@ pub struct Konfig {
     pub cookie_secure: bool,
     /// Client-Adresse aus `X-Forwarded-For` lesen (nur hinter dem eigenen Reverse-Proxy).
     pub proxy_vertrauen: bool,
+    /// Oeffentliche Adresse (z. B. `https://bingo.example.org`) fuer Links und QR-Codes.
+    /// Ohne Angabe gilt die Adresse, unter der die Seite gerade aufgerufen wurde.
+    pub app_url: Option<String>,
 }
 
 fn text(name: &str) -> Option<String> {
@@ -51,6 +54,17 @@ fn zahl<T: std::str::FromStr>(name: &str, standard: T) -> Result<T, String> {
     match text(name) {
         None => Ok(standard),
         Some(v) => v.parse().map_err(|_| format!("{name}: \"{v}\" ist keine gueltige Zahl")),
+    }
+}
+
+/// `APP_URL`: muss mit http:// oder https:// beginnen; ein abschliessender `/` wird entfernt.
+fn app_url() -> Result<Option<String>, String> {
+    match text("APP_URL") {
+        None => Ok(None),
+        Some(u) if u.starts_with("https://") || u.starts_with("http://") => {
+            Ok(Some(u.trim_end_matches('/').to_string()))
+        }
+        Some(u) => Err(format!("APP_URL: \"{u}\" muss mit https:// (oder http://) beginnen")),
     }
 }
 
@@ -83,6 +97,7 @@ impl Konfig {
             sitzung_stunden: zahl("SESSION_MAX_AGE_HOURS", STANDARD_SITZUNG_STUNDEN)?.max(1),
             cookie_secure: schalter("COOKIE_SECURE", true)?,
             proxy_vertrauen: schalter("PROXY_VERTRAUEN", false)?,
+            app_url: app_url()?,
         })
     }
 

@@ -327,10 +327,14 @@ struct TeilnehmerZeile {
     /// Felder mit Zeichen (ohne Joker).
     felder_anzahl: usize,
     markiert: usize,
+    /// Markiert und gezogen.
+    richtig: usize,
     /// Markiert, aber nicht gezogen.
     falsch: usize,
     /// Volle Reihe aus gezogenen Zeichen (auch wenn nicht markiert).
     gewonnen: bool,
+    /// Eine volle Reihe ist richtig markiert: ein Bingo-Ruf waere gueltig.
+    bingo_markiert: bool,
     /// Karte fuer die Kontrolle im Meldungs-Fenster.
     felder: Vec<Option<usize>>,
     markierte: Vec<usize>,
@@ -365,6 +369,8 @@ pub struct LeitungAnsicht {
     runde: Option<RundenAnsicht>,
     meldungen: Vec<MeldungZeile>,
     max_teilnehmer: usize,
+    /// Oeffentliche Adresse fuer den Teilnahme-Link (`APP_URL`), sonst `null`.
+    app_url: Option<String>,
 }
 
 fn leitung_ansicht(z: &Geteilt, s: &Sitzung, token: &str, stand: u64) -> Result<LeitungAnsicht, String> {
@@ -385,8 +391,10 @@ fn leitung_ansicht(z: &Geteilt, s: &Sitzung, token: &str, stand: u64) -> Result<
                     treffer: k.map_or(0, |k| treffer(k, &gezogen)),
                     felder_anzahl: k.map_or(0, |k| k.felder.iter().flatten().count()),
                     markiert: k.map_or(0, |k| k.markiert.len()),
+                    richtig: k.map_or(0, |k| k.markiert.len().saturating_sub(falsch_markiert(k, &gezogen))),
                     falsch: k.map_or(0, |k| falsch_markiert(k, &gezogen)),
                     gewonnen: k.is_some_and(|k| gewonnen(k, groesse, &gezogen)),
+                    bingo_markiert: k.is_some_and(|k| gueltiges_bingo(k, groesse, &gezogen)),
                     felder: k.map(|k| k.felder.clone()).unwrap_or_default(),
                     markierte: k.map(|k| k.markiert.clone()).unwrap_or_default(),
                     id: t.id,
@@ -430,6 +438,7 @@ fn leitung_ansicht(z: &Geteilt, s: &Sitzung, token: &str, stand: u64) -> Result<
         }),
         meldungen,
         max_teilnehmer: MAX_TEILNEHMER,
+        app_url: z.konfig.app_url.clone(),
     })
 }
 

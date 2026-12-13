@@ -147,7 +147,7 @@
     {#if letzte}
       <div class="letzte" aria-live="polite">Gezogen: <strong>{letzte.name}</strong></div>
     {/if}
-    <div class="raster" style:grid-template-columns="repeat({runde.groesse}, 1fr)">
+    <div class="raster" style:grid-template-columns="repeat({runde.groesse}, minmax(0, 1fr))">
       {#each runde.felder as f, i (i)}
         {#if f === null}
           <div class="zelle joker">JOKER</div>
@@ -260,18 +260,20 @@
   }
   .zelle {
     aspect-ratio: 1;
+    min-width: 0;
     background: #fff;
     border: none;
     border-radius: 4px;
-    padding: 4px;
-    display: grid;
-    place-items: center;
+    padding: 0;
     position: relative;
-    min-width: 0;
+    overflow: hidden;
   }
+  /* Bild absolut in die Zelle einpassen: hohe Grafiken duerfen die Zeile nicht strecken */
   .zelle img {
-    max-width: 100%;
-    max-height: 100%;
+    position: absolute;
+    inset: 5%;
+    width: 90%;
+    height: 90%;
     object-fit: contain;
   }
   .zelle.markiert::after {
@@ -287,6 +289,8 @@
     opacity: 1;
   }
   .joker {
+    display: grid;
+    place-items: center;
     background: var(--accent-soft);
     color: var(--accent);
     font-weight: 700;

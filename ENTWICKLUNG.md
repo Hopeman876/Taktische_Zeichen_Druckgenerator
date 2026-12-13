@@ -83,6 +83,7 @@ ZUGANG_CODE=testcode123 COOKIE_SECURE=false PORT=18946 STATIC_DIR=app/dist \
 | `SCHRIFTEN_DIR` | `/app/schriften` | zusätzliche Schriften |
 | `STATIC_DIR` | `/app/static` | gebaute Oberfläche |
 | `APP_NAME` | Taktische Zeichen Druckgenerator | Titel im Browser |
+| `APP_URL` | – (aufgerufene Adresse) | öffentliche Adresse für Bingo-Links und QR-Codes, z. B. `https://zeichen.example.org` |
 | `SESSION_MAX_AGE_HOURS` | `48` | Gültigkeit der Anmeldung |
 | `COOKIE_SECURE` | `true` | Cookie nur über HTTPS (`false` nur zum Testen) |
 | `PROXY_VERTRAUEN` | `false` | Client-Adresse aus `X-Forwarded-For` (Sperre nach Fehlversuchen) |

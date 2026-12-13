@@ -195,6 +195,10 @@ async fn starten() -> Result<(), String> {
     if !konfig.vorlagen.is_dir() {
         log::warn!("Vorlagenordner {} fehlt (VORLAGEN_DIR einbinden)", konfig.vorlagen.display());
     }
+    match &konfig.app_url {
+        Some(u) => log::info!("Oeffentliche Adresse (Links, QR-Codes): {u}"),
+        None => log::info!("APP_URL nicht gesetzt: Links nutzen die aufgerufene Adresse"),
+    }
     if !konfig.cookie_secure {
         log::warn!("COOKIE_SECURE=false: Sitzungs-Cookie auch ohne HTTPS (nur fuer Tests im LAN)");
     }
@@ -272,6 +276,7 @@ mod tests {
             sitzung_stunden: 1,
             cookie_secure: false,
             proxy_vertrauen: false,
+            app_url: None,
         };
         std::fs::create_dir_all(konfig.exporte()).unwrap();
         let db = Db::oeffnen(&konfig.datenbank()).unwrap();
@@ -505,6 +510,9 @@ mod tests {
         assert_eq!(le["meldungen"].as_array().unwrap().len(), 3);
         assert_eq!(le["teilnehmer"][0]["treffer"], 8, "Joker zählt nicht");
         assert_eq!(le["teilnehmer"][0]["falsch"], 0);
+        assert_eq!(le["teilnehmer"][0]["richtig"], 3);
+        assert_eq!(le["teilnehmer"][0]["bingo_markiert"], true);
+        assert!(le["app_url"].is_null());
         assert_eq!(le["teilnehmer"][0]["gewonnen"], true);
         assert_eq!(le["teilnehmer"][0]["uebernahme"], true);
 

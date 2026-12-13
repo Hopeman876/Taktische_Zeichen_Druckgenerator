@@ -192,8 +192,10 @@ ZIP); der Vorlagenordner kommt von der NAS und wird nur gelesen.
 3. Das Image liegt privat auf GHCR: In Dockhand die Registry `ghcr.io` mit einem GitHub-Token
    (Recht `read:packages`) hinterlegen.
 4. Stack starten. Erreichbar ist die App auf Port **18946** (`HOST_PORT`). Für den Zugriff aus dem
-   Internet einen Reverse-Proxy mit HTTPS davorschalten; ohne HTTPS (nur zum Testen im LAN)
-   `COOKIE_SECURE=false` setzen.
+   Internet einen Reverse-Proxy mit HTTPS davorschalten und **`APP_URL`** auf die öffentliche
+   Adresse setzen (z. B. `https://zeichen.example.org`) – sonst enthalten Bingo-Links und
+   QR-Codes die Adresse, unter der die Seite gerade aufgerufen wurde, im LAN also die lokale
+   IP der NAS. Ohne HTTPS (nur zum Testen im LAN) `COOKIE_SECURE=false` setzen.
 
 Alle, die den Zugangscode kennen, arbeiten mit denselben Einstellungen. Exporte bleiben 24 Stunden
 zum Herunterladen auf dem Server und werden danach gelöscht. Für **Online-Bingo** müssen die
