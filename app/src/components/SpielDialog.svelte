@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { open } from "@tauri-apps/plugin-dialog";
   import { onDestroy } from "svelte";
-  import { api, fehlerText } from "../lib/api";
+  import { api, fehlerText, istWeb } from "../lib/api";
+  import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
   import { spiel, vorlagenSchluessel } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
   import { filtereVorlagen, SUCHE_VERZOEGERUNG_MS } from "../lib/suche";
@@ -279,8 +279,8 @@
   onDestroy(() => abmelden?.());
 
   async function zielWaehlen(): Promise<void> {
-    const o = await open({ directory: true, defaultPath: store.ausgabeOrdner, title: "Ausgabeordner wählen" });
-    if (typeof o === "string" && store.einstellungen) {
+    const o = await ordnerWaehlen("Ausgabeordner wählen", store.ausgabeOrdner);
+    if (o && store.einstellungen) {
       store.einstellungen.ausgabe_ordner = o;
       store.speichern();
     }
@@ -595,11 +595,13 @@
     </div>
 
     <footer>
-      <div class="ziel">
-        <span class="muted">Ziel:</span>
-        <code title={store.ausgabeOrdner}>{store.ausgabeOrdner}</code>
-        <button onclick={zielWaehlen} disabled={exportLaeuft}>Ändern…</button>
-      </div>
+      {#if !istWeb}
+        <div class="ziel">
+          <span class="muted">Ziel:</span>
+          <code title={store.ausgabeOrdner}>{store.ausgabeOrdner}</code>
+          <button onclick={zielWaehlen} disabled={exportLaeuft}>Ändern…</button>
+        </div>
+      {/if}
       {#if exportLaeuft}
         <div class="fortschritt">
           <progress max={fortschritt?.gesamt ?? 1} value={fortschritt?.fertig ?? 0}></progress>
@@ -611,8 +613,8 @@
       {#if bericht}
         <div class="ergebnis">
           <strong>Fertig:</strong> {bericht.anzahl_seiten} Seiten in {(bericht.dauer_ms / 1000).toFixed(1)} s
-          <button onclick={() => api.pfadOeffnen(bericht!.dateien[0])}>PDF öffnen</button>
-          <button onclick={() => api.pfadOeffnen(bericht!.ordner)}>Ordner öffnen</button>
+          <button onclick={() => exportOeffnen(bericht!.dateien[0])}>{istWeb ? "PDF herunterladen" : "PDF öffnen"}</button>
+          <button onclick={() => exportOeffnen(bericht!.ordner)}>{istWeb ? "Alles als ZIP" : "Ordner öffnen"}</button>
           {#if bericht.session_datei}
             <span class="muted">Session gespeichert: {bericht.session_datei.split(/[\\/]/).pop()}</span>
           {/if}
@@ -976,5 +978,31 @@
     max-height: none;
     max-width: none;
     cursor: zoom-out;
+  }
+  @media (max-width: 760px) {
+    .dialog {
+      width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+    }
+    .segment {
+      flex-wrap: wrap;
+    }
+    .segment button,
+    .segment button:first-child,
+    .segment button:last-child {
+      border-radius: var(--radius);
+      margin-left: 0;
+    }
+    .inhalt {
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-rows: minmax(70dvh, auto);
+      overflow: auto;
+    }
+    .beschreibung {
+      min-width: 0;
+      flex-basis: 100%;
+    }
   }
 </style>

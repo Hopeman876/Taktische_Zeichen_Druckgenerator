@@ -41,6 +41,8 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
       (reproduzierbar), Ziehkarten, Kontrollliste, Gewinnprüfung im Kern (Grundlage für Online-Bingo)
 - [x] Schnelle Suche bei Tausenden Vorlagen: verzögertes Filtern, nur sichtbare Kacheln im DOM
 - [x] Alte Python-Version entfernt (liegt in der Git-Historie, letzter Stand: Commit `5499f7a`)
+- [x] Web-Version im Docker-Container: gleicher Funktionsumfang im Browser (Downloads statt
+      Ausgabeordner), gemeinsamer Zugangscode, Telefon-Ansicht, Image auf GHCR
 
 ## Als Nächstes (für Funktionsgleichheit mit v0.8.x)
 
@@ -63,4 +65,4 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
 - [ ] Ablage des Installers in der Release-Struktur klären (nur bei Bedarf ausführen, z.B. wegen WebView2)
 - [ ] Code-Signing: vorerst nicht (kostenpflichtig) – EXE/Installer bleiben unsigniert
 - [ ] Auto-Update über das Tauri-Updater-Plugin
-- [ ] Web-Version im Docker-Container und Online-Bingo mit Links je Mitspieler (Plan: `docs/PLAN-WEB-BINGO.md`)
+- [ ] Online-Bingo: ein Link je Spielsitzung, Warteraum mit temporären Namen, mehrere Runden (Plan: `docs/PLAN-WEB-BINGO.md`, Phase 3)

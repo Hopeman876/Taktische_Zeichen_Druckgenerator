@@ -171,6 +171,35 @@ Schreiblinien.
 
 **Systemvoraussetzungen:** Windows 10 oder 11 (64 Bit). Alles Weitere ist enthalten.
 
+## Web-Version im Browser (Docker)
+
+Der Druckgenerator läuft auch als **Container**, z.B. auf einer Synology-NAS mit **Dockhand**.
+Bedient wird er dann im Browser – am PC wie in der Desktop-App, am Telefon mit Reitern für
+Ordner, Vorlagen, Auftrag und Vorschau. Exporte und Spiele werden **heruntergeladen** (PDF bzw.
+ZIP); der Vorlagenordner kommt von der NAS und wird nur gelesen.
+
+**Einrichten:**
+
+1. Datenordner auf der NAS anlegen und dem Dienstkonto geben (per SSH):
+   `mkdir -p /volume1/docker/taktische-zeichen-druckgenerator-web/data && chown -R 1000:1000 /volume1/docker/taktische-zeichen-druckgenerator-web/data`
+2. In Dockhand einen neuen Stack mit der [`docker-compose.yml`](docker-compose.yml) anlegen und die
+   Variablen aus [`.env.example`](.env.example) setzen. Pflicht sind:
+   - **`ZUGANG_CODE`** – gemeinsamer Code für die Anmeldung (mind. 8 Zeichen), z.B. mit
+     `openssl rand -base64 12` erzeugen
+   - **`DATA_DIR`** – der Datenordner aus Schritt 1
+   - **`VORLAGEN_DIR`** – dein Ordner mit den Grafikvorlagen (Unterordner = Kategorien)
+   - optional **`SCHRIFTEN_DIR`** – Ordner mit Schriften der Vorlagen (z.B. Roboto Slab als TTF)
+3. Das Image liegt privat auf GHCR: In Dockhand die Registry `ghcr.io` mit einem GitHub-Token
+   (Recht `read:packages`) hinterlegen.
+4. Stack starten. Erreichbar ist die App auf Port **18946** (`HOST_PORT`). Für den Zugriff aus dem
+   Internet einen Reverse-Proxy mit HTTPS davorschalten; ohne HTTPS (nur zum Testen im LAN)
+   `COOKIE_SECURE=false` setzen.
+
+Alle, die den Zugangscode kennen, arbeiten mit denselben Einstellungen. Exporte bleiben 24 Stunden
+zum Herunterladen auf dem Server und werden danach gelöscht. Updates: Das Image `:latest` wird zu
+jedem Release und alle zwei Wochen mit Sicherheitsupdates neu gebaut – in Dockhand den Stack neu
+laden. Alte Images sammeln sich dabei an und sollten gelegentlich aufgeräumt werden.
+
 ## Häufige Fragen
 
 **Wird ein weißer Hintergrund mitgedruckt?**

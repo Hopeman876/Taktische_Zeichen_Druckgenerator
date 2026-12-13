@@ -1,0 +1,21 @@
+# Nur was der Image-Bau braucht; Build-Ergebnisse und lokale Daten bleiben draussen.
+.git
+.github
+target
+**/node_modules
+app/dist
+app/portable
+app/src-tauri/target
+app/src-tauri/gen
+app/src-tauri/LIZENZEN-DRITTANBIETER.txt
+docs/bilder
+Taktische_Zeichen_Grafikvorlagen
+Taktische_Zeichen_Ausgabe
+.env
+.env.*
+!.env.example
+*.md
+!THIRD-PARTY-LICENSES.md
+docker-compose.yml
+Dockerfile
+.dockerignore

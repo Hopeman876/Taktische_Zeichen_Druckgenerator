@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["crates/tz-core", "crates/tz-cli", "app/src-tauri"]
+members = ["crates/tz-core", "crates/tz-cli", "crates/tz-befehle", "crates/tz-web", "app/src-tauri"]
 # Die Tauri-App braucht WebView-Bibliotheken des Betriebssystems. Damit
 # `cargo test` ueberall laeuft, baut der Standard-Aufruf nur Kern + CLI.
-default-members = ["crates/tz-core", "crates/tz-cli", "app/src-tauri"]
+default-members = ["crates/tz-core", "crates/tz-cli", "crates/tz-befehle", "crates/tz-web", "app/src-tauri"]
 
 [workspace.package]
 version = "2.0.0"
@@ -13,6 +13,7 @@ authors = ["Ramon Hoffmann"]
 
 [workspace.dependencies]
 tz-core = { path = "crates/tz-core" }
+tz-befehle = { path = "crates/tz-befehle" }
 # svg2pdf 0.13 ist an usvg/resvg 0.45 gebunden - Versionen gemeinsam anheben!
 svg2pdf = "0.13"
 usvg = "0.45"

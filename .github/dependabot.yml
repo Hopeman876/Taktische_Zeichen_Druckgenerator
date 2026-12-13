@@ -1,0 +1,58 @@
+# Dependabot schlaegt Updates der fest eingetragenen Abhaengigkeiten als Pull Request vor.
+# Der zweiwoechentliche Image-Neubau (docker-publish.yml) holt nur Updates des Betriebssystems
+# im Image; Rust- und npm-Bibliotheken kommen nur hierueber (oder von Hand) ins Image und in
+# die Desktop-App.
+#
+# PRs gehen gegen den Entwicklungszweig (Branch-Fluss siehe ENTWICKLUNG.md).
+# Sicherheitsupdates kommen sofort und unabhaengig vom Takt, sobald in den Repo-Einstellungen
+# "Dependabot alerts" und "Dependabot security updates" aktiv sind.
+version: 2
+updates:
+  # Rust-Workspace (Kern, CLI, Web-Server, Desktop-App). svg2pdf/usvg/resvg nur gemeinsam
+  # anheben (siehe Cargo.toml) - deshalb ein Sammel-PR.
+  - package-ecosystem: cargo
+    directory: "/"
+    target-branch: development
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      rust:
+        patterns: ["*"]
+
+  # Oberflaeche (Svelte, Vite, Tauri-API)
+  - package-ecosystem: npm
+    directory: "/app"
+    target-branch: development
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      npm:
+        patterns: ["*"]
+
+  # Basis-Images im Dockerfile (Node, Rust, Debian)
+  - package-ecosystem: docker
+    directory: "/"
+    target-branch: development
+    schedule:
+      interval: monthly
+    groups:
+      docker:
+        patterns: ["*"]
+
+  # Versionen der GitHub Actions in den Workflows
+  - package-ecosystem: github-actions
+    directory: "/"
+    target-branch: development
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

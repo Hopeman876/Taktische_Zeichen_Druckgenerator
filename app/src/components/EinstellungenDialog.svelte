@@ -284,12 +284,14 @@
     </div>
     <footer>
       <button onclick={zuruecksetzen}>Werkseinstellungen</button>
-      <button
-        onclick={() => api.pfadOeffnen(store.info?.daten_ordner ?? "")}
-        title="Ordner mit settings.json und Logs: {store.info?.daten_ordner ?? ''}"
-      >
-        Daten- und Log-Ordner
-      </button>
+      {#if store.info?.plattform !== "web"}
+        <button
+          onclick={() => api.pfadOeffnen(store.info?.daten_ordner ?? "")}
+          title="Ordner mit settings.json und Logs: {store.info?.daten_ordner ?? ''}"
+        >
+          Daten- und Log-Ordner
+        </button>
+      {/if}
       <button
         onclick={() => {
           if (store.einstellungen && store.info) {
@@ -435,5 +437,35 @@
   }
   .feld input[type="text"] {
     width: 180px;
+  }
+  @media (max-width: 760px) {
+    .dialog {
+      width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+    }
+    footer {
+      flex-wrap: wrap;
+    }
+    .koerper {
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-rows: auto;
+      overflow: auto;
+    }
+    .inhalt,
+    .live {
+      overflow: visible;
+    }
+    .live {
+      border-left: none;
+      border-top: 1px solid var(--border);
+    }
+    nav {
+      flex-wrap: wrap;
+    }
+    .spalten {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>

@@ -240,6 +240,8 @@ export interface AppInfo {
   programm: string;
   autoren: string;
   lizenz: string;
+  /** Desktop-App oder Browser (Web-Server im Container). */
+  plattform: "desktop" | "web";
   modi: ModusInfo[];
   spiele: SpielInfo[];
   blanko: Kategorie;

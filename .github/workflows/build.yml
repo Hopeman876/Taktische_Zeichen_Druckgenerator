@@ -9,6 +9,9 @@ name: Test, Build und Release
 #     Der Installer (NSIS) wird nur mit dem Haken "installer" gebaut; sonst entsteht nur die EXE
 #     samt portabler ZIP. Ohne Version (Testbau) laeuft ein schnelleres Release-Profil.
 #     Danach wird die Version im Repository nachgefuehrt (Commit auf den gewaehlten Branch).
+#     Zum veroeffentlichten Release entsteht ausserdem das Docker-Image der Web-Version
+#     (docker-publish.yml, Tags :<version> und :latest). Bei einem Entwurf: nach dem
+#     Veroeffentlichen docker-publish.yml manuell mit "Letztes Release neu bauen" starten.
 on:
   push:
     branches: ["**"]
@@ -50,9 +53,9 @@ jobs:
       - name: Format pruefen
         run: cargo fmt --all --check
       - name: Clippy
-        run: cargo clippy -p tz-core -p tz-cli --all-targets -- -D warnings
+        run: cargo clippy -p tz-core -p tz-cli -p tz-befehle -p tz-web --all-targets -- -D warnings
       - name: Tests
-        run: cargo test -p tz-core -p tz-cli
+        run: cargo test -p tz-core -p tz-cli -p tz-befehle -p tz-web
 
   frontend:
     name: Oberflaeche pruefen
@@ -193,3 +196,15 @@ jobs:
           git push origin "HEAD:${{ github.ref_name }}"
           if ($LASTEXITCODE -ne 0) { throw "Push der Version nach ${{ github.ref_name }} fehlgeschlagen (Branch geschuetzt?)" }
           Write-Host "Version $($env:VERSION) in ${{ github.ref_name }} nachgefuehrt"
+
+  docker:
+    name: Docker-Image der Web-Version zum Release
+    needs: windows
+    # Nur bei veroeffentlichtem Release: erst dann gibt es den Tag v<version>
+    if: github.event_name == 'workflow_dispatch' && inputs.version != '' && !inputs.entwurf
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker-publish.yml
+    with:
+      release_tag: v${{ inputs.version }}

@@ -190,3 +190,15 @@ h2 {
   width: 90px;
   text-align: right;
 }
+
+/* Telefon (Grenze wie SCHMAL_MEDIA in App.svelte): Kopfzeilen umbrechen statt ueberlaufen */
+@media (max-width: 760px) {
+  .panel-head {
+    flex-wrap: wrap;
+  }
+  .panel-head input[type="search"],
+  .panel-head input[type="text"] {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+}

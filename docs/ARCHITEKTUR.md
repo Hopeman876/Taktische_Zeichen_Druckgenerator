@@ -4,8 +4,12 @@
 
 ```
 Svelte-Oberfläche (app/src)          Zustand: lib/store.svelte.ts, Typen: lib/types.ts
-        │  invoke() / Events          (keine Fachlogik, keine Modus-Labels im Code)
+        │  lib/api.ts: invoke() (App)  (keine Fachlogik, keine Modus-Labels im Code)
+        │  oder fetch()/SSE (Browser)
 Tauri-Kommandos (app/src-tauri)       Einstellungen, Dateidialoge, Threads, Fortschritt
+  bzw. Web-Server (crates/tz-web)     Anmeldung, Downloads, Pfadprüfung, Aufräumen
+        │
+tz-befehle (crates/tz-befehle)        gemeinsame Befehle beider Hüllen (Vorschau, Spiele, Einstellungen)
         │
 tz-core (crates/tz-core)              gesamte Fachlogik, ohne GUI, testbar
   ├── config.rs     DruckConfig = Werkseinstellungen + Validierung (ersetzt DEFAULT_* + RuntimeConfig)
@@ -150,3 +154,41 @@ Export-Reihenfolge und die Nummerierung in `Hinweise.txt`.
   Nach jedem Export legt der Export-Dialog sie automatisch als `<Ordnername>.tzdg.json` im
   Ausgabeordner ab (UI-Seite, weil Name und Kategorie der Posten nur dort bekannt sind)
 - Die Modus-Namen sind identisch zur Python-Version (`ov_staerke`, `ohne_text`, …)
+
+## Web-Version (Docker)
+
+Ein Container mit dem Rust-Server `tz-web` (axum), der die gebaute Oberfläche ausliefert und
+dieselben Befehle wie die Desktop-App unter `POST /api/befehl/<name>` anbietet. Die
+Oberfläche ist für beide Hüllen dieselbe; Unterschiede kapseln `lib/api.ts` (Transport) und
+`lib/plattform.ts` (Dateien: Dialoge in der App, Download/Upload im Browser).
+
+| Was | Wo im Container | Variable |
+|---|---|---|
+| Datenbank (Sitzungen) | `/app/data/tzdg-web.db` | `DATA_DIR` |
+| Einstellungen | `/app/data/settings.json` | `DATA_DIR` |
+| Exporte (24 h, dann gelöscht) | `/app/data/exporte/<zufällig>/` | `DATA_DIR` |
+| Vorlagen (nur lesend) | `/app/vorlagen` | `VORLAGEN_DIR` |
+| Zusätzliche Schriften | `/app/schriften` | `SCHRIFTEN_DIR` |
+
+**Technikentscheidungen** (Abweichungen vom Webapp-Baukasten, der Node/Python und Vue vorsieht)
+- **Rust statt Node/Python:** Der Rendering-Kern ist Rust; ein eigener Server-Stack hätte ihn
+  nachbauen oder über eine Brücke ansprechen müssen. So bleiben Desktop und Web eine Codebasis.
+- **Svelte 5 statt Vue + Design-Paket:** Die bestehende Oberfläche wird unverändert
+  weiterverwendet; ein Neubau hätte zwei Oberflächen erzeugt.
+- **Keine Benutzerkonten:** Ein gemeinsamer Zugangscode (`ZUGANG_CODE`) schützt die
+  Instanz. Nach der Anmeldung gilt ein Sitzungs-Cookie (`HttpOnly`, `SameSite=Lax`,
+  `Secure`); in SQLite steht nur der SHA-256-Hash des Tokens. Nach 10 Fehlversuchen in
+  15 Minuten wird die Adresse gesperrt, jeder Fehlversuch wartet 0,5 s.
+- **Einstellungen sind gemeinsam** für alle Nutzer der Instanz (eine Datei im Datenordner).
+- **Pfadprüfung:** Jeder Pfad aus dem Browser muss im Vorlagenordner (bzw. beim Download im
+  Exportordner) liegen (`canonicalize` + Präfix). Ordner wählen und Dateien öffnen gibt es
+  im Browser nicht.
+- **CSP** ohne Fremdquellen; `style-src 'unsafe-inline'` ist nötig, weil Svelte Stile
+  als `style`-Attribute setzt (Rasterbreiten, Zoom), `img-src data:` für Vorschaubilder.
+- **Telefon:** Unter 760 px Breite zeigt die Oberfläche die Bereiche als Reiter
+  (Ordner, Vorlagen, Auftrag, Vorschau); Dialoge füllen den Bildschirm.
+
+**Betrieb:** Multi-Stage-Dockerfile (Node → Rust → `debian:trixie-slim`), Nutzer 1000:1000,
+tini als PID 1, Build-Probe `tz-web selbsttest`, Healthcheck `tz-web health` (alle 2 Minuten),
+erste Logzeile mit Version und Build-Datum. Image auf GHCR, Trivy-Scan, Neubau des letzten
+Releases alle zwei Wochen, Dependabot für cargo, npm, Docker und Actions.

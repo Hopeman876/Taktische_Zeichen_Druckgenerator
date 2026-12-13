@@ -25,11 +25,14 @@ ins PDF geschrieben. Rasterbilder entstehen nur beim PNG-Export und für die Vor
 .
 ├── crates/
 │   ├── tz-core/      Rendering-Kern (reines Rust, ohne GUI, vollständig getestet)
-│   └── tz-cli/       Kommandozeile `tzdg` (Tests, Automatisierung, Batch)
+│   ├── tz-cli/       Kommandozeile `tzdg` (Tests, Automatisierung, Batch)
+│   ├── tz-befehle/   Befehle, die Desktop-App und Web-Server gemeinsam nutzen
+│   └── tz-web/       Web-Server der Docker-Version (axum, SQLite für Sitzungen)
 ├── app/
-│   ├── src/          Oberfläche (Svelte 5 + TypeScript)
+│   ├── src/          Oberfläche (Svelte 5 + TypeScript), läuft in der App und im Browser
 │   ├── src-tauri/    Desktop-Hülle (Tauri 2), dünne Schicht über tz-core
 │   └── scripts/      Build-Hilfen (z.B. Lizenztexte erzeugen)
+├── Dockerfile, docker-compose.yml, .env.example   Web-Version im Container
 └── docs/             Architektur, Roadmap, Bilder für die README
 ```
 
@@ -43,7 +46,7 @@ Voraussetzungen: Rust (stable), Node.js in der Version aus [`app/.node-version`]
 (`libwebkit2gtk-4.1-dev`, `librsvg2-dev`).
 
 ```bash
-cargo test                      # Kern + CLI testen (ohne GUI-Abhängigkeiten)
+cargo test -p tz-core -p tz-cli -p tz-befehle -p tz-web   # ohne GUI-Abhängigkeiten
 
 cd app
 npm install
@@ -52,8 +55,51 @@ npx tauri build                 # Release-Build (Windows: NSIS-Installer)
 ```
 
 Vor jedem Commit müssen grün sein: `cargo fmt --all --check`,
-`cargo clippy -p tz-core -p tz-cli --all-targets -- -D warnings`, `cargo test` und in `app/`
-`npm run check`.
+`cargo clippy -p tz-core -p tz-cli -p tz-befehle -p tz-web --all-targets -- -D warnings`,
+`cargo test -p tz-core -p tz-cli -p tz-befehle -p tz-web` und in `app/` `npm run check`.
+
+## Web-Version (Docker)
+
+Dieselbe Oberfläche läuft auch im Browser. `app/src/lib/api.ts` erkennt, ob sie in der
+Desktop-App läuft (`invoke` über Tauri) oder im Browser (`POST /api/befehl/<name>` an
+`tz-web`, gleiche Namen und Argumente). Fortschritt kommt im Browser per Server-Sent Events
+(`/api/fortschritt`), Exporte werden heruntergeladen (`/api/download`, Ordner als ZIP).
+
+Lokal ohne Docker starten (Oberfläche vorher mit `npm run build` bauen):
+
+```bash
+cd app && npm run build && cd ..
+ZUGANG_CODE=testcode123 COOKIE_SECURE=false PORT=18946 STATIC_DIR=app/dist \
+  VORLAGEN_DIR=/pfad/zu/vorlagen DATA_DIR=/tmp/tzdg-daten cargo run -p tz-web
+# Browser: http://localhost:18946
+```
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `ZUGANG_CODE` / `ZUGANG_CODE_FILE` | – (Pflicht) | gemeinsamer Zugangscode, mind. 8 Zeichen (oder Datei mit dem Code) |
+| `PORT` | `8080` | Port im Container |
+| `DATA_DIR` | `/app/data` | Datenbank `tzdg-web.db`, Einstellungen, `exporte/` (nach 24 h gelöscht) |
+| `VORLAGEN_DIR` | `/app/vorlagen` | Vorlagenordner (nur lesend) |
+| `SCHRIFTEN_DIR` | `/app/schriften` | zusätzliche Schriften |
+| `STATIC_DIR` | `/app/static` | gebaute Oberfläche |
+| `APP_NAME` | Taktische Zeichen Druckgenerator | Titel im Browser |
+| `SESSION_MAX_AGE_HOURS` | `48` | Gültigkeit der Anmeldung |
+| `COOKIE_SECURE` | `true` | Cookie nur über HTTPS (`false` nur zum Testen) |
+| `PROXY_VERTRAUEN` | `false` | Client-Adresse aus `X-Forwarded-For` (Sperre nach Fehlversuchen) |
+| `TZ` | `Europe/Berlin` (Image) | Zeitzone für Ordnernamen und Logs |
+
+Unterbefehle: `tz-web health` (Healthcheck, Exit-Code 0/1) und `tz-web selbsttest`
+(SQLite, Schriften, PDF, Zeitzone; läuft als Build-Probe im Dockerfile).
+
+**Image bauen:** `docker build -t taktische-zeichen-druckgenerator-web:local .` – in
+Cloud-Umgebungen ohne Docker prüft das der Workflow
+[`docker-publish.yml`](.github/workflows/docker-publish.yml): Er baut bei jedem Push auf
+`development` und `claude/**` (Tag = Zweigname), zu jedem veröffentlichten Release
+(`:<version>` und `:latest`, aufgerufen aus `build.yml`) und alle zwei Wochen das letzte
+Release neu (Sicherheitsupdates der Basis). Danach prüft Trivy das Image auf behebbare
+Schwachstellen ([docs/schwachstellen.md](docs/schwachstellen.md)).
+
+**Betrieb:** siehe README, Abschnitt „Web-Version im Browser“.
 
 ## Kommandozeile `tzdg`
 
@@ -164,6 +210,9 @@ Entwurf anschließend selbst unter „Releases“.
 `app/scripts/lizenzen.mjs` erzeugt vor jedem `tauri build` die Datei `LIZENZEN-DRITTANBIETER.txt` mit
 den Lizenztexten aller in der Windows-Anwendung enthaltenen Komponenten (Rust-Abhängigkeiten laut
 `cargo metadata` + Laufzeit-Pakete der Oberfläche). Sie wird Installer und portabler ZIP beigelegt.
+Für das Docker-Image erzeugt das Dockerfile dieselbe Liste für den Web-Server
+(`--paket tz-web --plattform <Linux-Ziel> --ziel <Datei>`); sie liegt unter
+`/LIZENZEN-DRITTANBIETER.txt` und ist im „Über“-Dialog verlinkt.
 Übersicht: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 
 ## Dateien neben der EXE (portable Nutzung)

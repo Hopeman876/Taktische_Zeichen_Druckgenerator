@@ -1,6 +1,6 @@
 # Plan: Web-Version (Docker) und Bingo
 
-Stand: 2026-12-13 · Status: **Entwurf, noch nicht freigegeben**
+Stand: 2026-12-13 · Status: **freigegeben**; Phase 1 und 2 umgesetzt, Phase 3 offen
 
 Kennzeichnung: **[fest]** = von dir vorgegeben · **[Standard]** = aus dem Webapp-Baukasten
 bzw. den Projektregeln · **[offen]** = noch zu klären (Fragen am Ende des Chats).
@@ -10,17 +10,23 @@ bzw. den Projektregeln · **[offen]** = noch zu klären (Fragen am Ende des Chat
 - Bingo gedruckt **und** online, Feldgröße einstellbar (Standard 5×5 + Joker), Spielerkarte =
   Grafik, Ziehkarte = Name.
 - Online-Modus je Runde einstellbar: **vor Ort** oder **verteilt**.
-- Keine Benutzerkonten: **gemeinsamer Zugangscode** für Druckgenerator und „Runde anlegen“,
-  Bingo-Mitspieler nur über ihren **geheimen Link**.
+- Keine Benutzerkonten: **gemeinsamer Zugangscode** für Druckgenerator und „Spielsitzung
+  anlegen“. Bingo-Teilnehmer über **einen gemeinsamen Link** mit temporärem Namen; die Karten
+  entstehen erst, wenn die Leitung bestätigt, dass alle da sind. **Mehrere Runden unter
+  demselben Link.**
 - Erreichbarkeit: **Internet über Reverse-Proxy (HTTPS)**.
-- Frontend: **Svelte 5 bleibt** (Abweichung vom Baukasten, Begründung in `PROJECT.md`).
-- Online-Runden werden **beim Beenden gelöscht**, ohne Aktivität spätestens nach **7 Tagen**.
+- Frontend: **Svelte 5 bleibt** (Abweichung vom Baukasten, Begründung in `docs/ARCHITEKTUR.md`, Abschnitt Web-Version).
+- Online-Spielsitzungen werden **beim Beenden gelöscht**, ohne Aktivität spätestens nach **7 Tagen**.
+- Betrieb: **eine Instanz** (kein paralleler Testbetrieb). Der Vorlagenordner liegt bereits auf der NAS und wird
+  über eine **Variable** eingebunden (`VORLAGEN_DIR`, schreibgeschützt). Port über `HOST_PORT`.
+- Optionale Bausteine (Datensicherung, Offline/PWA, Einführungstour): **keine**.
+- Image `ghcr.io/hopeman876/taktische-zeichen-druckgenerator-web`, Standard-Port nach außen **18946**.
 - Druck-Bingo: 5×5 eine Karte je A4, 3×3/4×4 zwei Karten je A4. Web-Exporte nur als Download.
 
 ## Ziele
 
 1. **Bingo als drittes Spiel**, gedruckt (Desktop-App, CLI, Web) und online mit
-   individuellem Link je Mitspieler. [fest]
+   einem gemeinsamen Link je Spielsitzung und individuellen Karten. [fest]
 2. **Web-Version im Docker-Container** mit der vollen Oberfläche, Betrieb mit Dockhand auf der
    Synology. Die Desktop-App bleibt bestehen. [fest]
 3. **Keine Benutzerkonten.** [fest] Lösung siehe Abschnitt „Zugriff ohne Konten“.
@@ -64,7 +70,15 @@ bzw. den Projektregeln · **[offen]** = noch zu klären (Fragen am Ende des Chat
 
 ## Phase 2 - Web-Version im Container
 
-**Architektur** (Abweichungen vom Baukasten-Stack begründet in `PROJECT.md`)
+**Umgesetzt (2026-12-13):** `crates/tz-befehle` (gemeinsame Befehle), `crates/tz-web`
+(axum, SQLite-Sitzungen, Zugangscode, SSE, Downloads), Umschaltung in `app/src/lib/api.ts` und
+`lib/plattform.ts`, Telefon-Ansicht mit Reitern, Dockerfile mit Build-Probe, Compose,
+`.env.example`, `docker-publish.yml` (auch aus dem Release in `build.yml` aufgerufen),
+Dependabot. Abweichung: Der Windows-Release-Workflow ruft am Ende den Image-Bau auf, weil ein
+vom Workflow angelegter Tag keine weiteren Workflows startet. Statt `PROJECT.md` stehen die
+Festlegungen in `docs/ARCHITEKTUR.md`.
+
+**Architektur** (Abweichungen vom Baukasten-Stack begründet in `docs/ARCHITEKTUR.md`)
 - Neues Crate **`crates/tz-web`** (Rust, axum): Es bietet dieselben Befehle wie
   `app/src-tauri` als `POST /api/<befehl>` an und liefert das gebaute Svelte-Frontend aus.
   Ein Container, kein separater Webserver. [Standard]
@@ -93,70 +107,85 @@ bzw. den Projektregeln · **[offen]** = noch zu klären (Fragen am Ende des Chat
   eigenes Skript bzw. Unterbefehl des Server-Binaries (`tz-web health`), Intervall 2 Minuten.
 - Image auf GHCR, Trivy-Scan, Neubau alle zwei Wochen, Dependabot (cargo, npm, docker,
   actions). Der bestehende Windows-Release-Workflow bleibt unverändert.
-- PC und Telefon: Der Druckgenerator ist für den PC gedacht und am Telefon nur eingeschränkt
-  sinnvoll. Online-Bingo ist für Telefone gebaut. [offen: Umfang der Mobilbedienung]
+- PC und Telefon: Der Druckgenerator ist für den PC gedacht; am Telefon zeigt er die Bereiche
+  als Reiter. Online-Bingo ist für Telefone gebaut.
 
 ## Phase 3 - Online-Bingo
 
+Festgelegt am 2026-12-13: **ein gemeinsamer Link** je Spielsitzung, temporäre Namen, Start
+der Karten erst nach Bestätigung der Leitung, **mehrere Runden unter demselben Link**. [fest]
+
+**Begriffe:** Eine **Spielsitzung** hat einen Teilnahme-Link und einen Leitungs-Link. In ihr
+werden nacheinander mehrere **Runden** gespielt; jede Runde hat eigene Karten und Ziehungen.
+
 **Ablauf**
-1. **Runde anlegen:** Zeichen auswählen (Katalog oder gespeicherter Spiel-Auftrag),
-   Feldgröße, Joker, Anzahl Mitspieler, optional Namen der Mitspieler, **Modus „vor Ort“ oder
-   „verteilt“**. [fest: einstellbar]
-2. Die Spielleitung erhält **einen Leitungs-Link** und **je Mitspieler einen eigenen Link**,
-   jeweils auch als QR-Code. Die Übersicht lässt sich drucken bzw. als PDF herunterladen
-   (Ausschneide-Zettel mit QR-Code je Mitspieler).
-3. **Mitspieler** öffnen ihren Link und sehen ihre Karte (Grafiken). Ein Tippen markiert ein
-   Feld. Die Markierung wird gespeichert, damit nach dem Neuladen nichts verloren ist.
-4. **Spielleitung** zieht per Knopf. Der Server lost aus und speichert die Reihenfolge.
-   - *vor Ort:* Der Name erscheint groß bei der Spielleitung, z.B. für einen Beamer. Auf den
-     Handys steht nur die Karte.
-   - *verteilt:* Der gezogene Name und die Liste der bisher gezogenen erscheinen zusätzlich
-     auf allen Handys.
+1. **Spielsitzung anlegen** (nur mit Zugangscode): Zeichen auswählen (Katalog oder
+   gespeicherter Spiel-Auftrag), Feldgröße, Joker, **Modus „vor Ort“ oder „verteilt“**.
+   Die Leitung erhält den **Teilnahme-Link** (auch als QR-Code, groß anzeigbar, z.B. für den
+   Beamer) und den **Leitungs-Link**.
+2. **Beitreten:** Teilnehmer öffnen den Teilnahme-Link und geben einen **temporären Namen**
+   ein (eindeutig in der Sitzung). Das Gerät bekommt ein Sitzungs-Cookie; danach warten sie im
+   **Warteraum**.
+3. **Leitung bestätigt:** Sie sieht die Namen live, kann Einträge entfernen (Tippfehler,
+   Unbekannte) und bestätigt „Alle sind da“. Erst dann werden die **individuellen Karten**
+   ausgelost (Startwert je Runde, keine doppelten Karten) und die Runde beginnt.
+4. **Spielen:** Teilnehmer sehen ihre Karte (Grafiken), ein Tippen markiert ein Feld; die
+   Markierung wird gespeichert. Die Leitung zieht per Knopf, der Server lost aus.
+   - *vor Ort:* Der Name erscheint groß bei der Leitung; auf den Handys steht nur die Karte.
+   - *verteilt:* Der gezogene Name und die bisherigen Ziehungen erscheinen auch auf den Handys.
 5. **„Bingo!“-Knopf:** Der Server prüft gegen die gezogenen Zeichen, nicht gegen die
-   Markierungen. Die Spielleitung sieht Meldungen und Fortschritt je Mitspieler live (SSE).
-   Ob nach dem ersten Bingo weitergespielt wird, entscheidet die Spielleitung.
-6. **Ende:** Die Runde wird geschlossen, die Links zeigen danach nur noch das Ergebnis.
-   Beim Beenden werden Runde, Karten, Ziehungen und Links gelöscht. [fest]
-   Für nie beendete Runden: Löschen nach 7 Tagen ohne Aktivität. [fest]
+   Markierungen. Die Leitung sieht Meldungen und Fortschritt je Teilnehmer live (SSE) und
+   entscheidet, ob weitergespielt wird.
+6. **Nächste Runde:** Die Leitung beendet die Runde und startet eine neue – gleicher Link,
+   gleiche Teilnehmer, neue Karten. Feldgröße, Joker und Zeichenauswahl lassen sich zwischen
+   den Runden ändern. [fest] Wer während einer Runde beitritt, wartet im Warteraum und
+   spielt ab der nächsten Runde mit. [fest]
+7. **Ende der Sitzung:** Die Leitung beendet die Sitzung; dann werden Sitzung, Teilnehmer,
+   Runden, Karten und Ziehungen gelöscht und der Link ist ungültig. [fest]
+   Ohne Aktivität: Löschen nach 7 Tagen. [fest]
+
+**Wiederkommen und Gerätewechsel** [fest]: Nach Neuladen oder Schließen des Browsers
+erkennt das Cookie den Teilnehmer, er sieht seine Karte wieder. Auf einem anderen Gerät
+gibt er denselben Namen ein; das wird erst gültig, wenn die Leitung die Übernahme bestätigt
+(sonst könnte jeder mit dem Link fremde Karten übernehmen).
 
 **Datenmodell (SQLite)**
-`runde` (id, seed, feldgroesse, joker, modus, zeichen-JSON, status, angelegt, ablauf,
-leitung_token_hash) · `mitspieler` (id, runde_id, name, karte-JSON, token_hash, markierungen) ·
-`ziehung` (runde_id, nr, zeichen_index, zeitpunkt) · `meldung` (runde_id, mitspieler_id,
+`sitzung` (id, modus, einstellungen-JSON, zeichen-JSON, status, angelegt, letzte_aktivitaet,
+teilnahme_token_hash, leitung_token_hash) · `teilnehmer` (id, sitzung_id, name,
+geraet_token_hash, status wartend/aktiv/entfernt) · `runde` (id, sitzung_id, nr, startwert,
+feldgroesse, joker, status) · `karte` (runde_id, teilnehmer_id, felder-JSON, markierungen) ·
+`ziehung` (runde_id, nr, zeichen_index, zeitpunkt) · `meldung` (runde_id, teilnehmer_id,
 zeitpunkt, gueltig).
 
-**Grafiken für Online-Karten:** Sie werden beim Anlegen der Runde einmal als PNG bzw. SVG
-gerendert und im Datenordner abgelegt. Die Mitspieler-Endpunkte geben nur die Grafiken
-ihrer eigenen Runde heraus, nie den ganzen Vorlagenkatalog.
+**Grafiken für Online-Karten:** Sie werden beim Anlegen der Sitzung einmal als PNG bzw. SVG
+gerendert und im Datenordner abgelegt. Die Teilnehmer-Endpunkte geben nur die Grafiken
+ihrer eigenen Sitzung heraus, nie den ganzen Vorlagenkatalog.
 
 ## Zugriff ohne Konten
 
 Statt Benutzerkonten zwei Ebenen. Für die Teile der Baukasten-MUSS-Regel „Serverseitige
-Sessions/Login“, die nicht passen, ist das eine bewusste Abweichung. Sie wird in
-`PROJECT.md` festgehalten. [fest: Zugangscode]
+Sessions/Login“, die nicht passen, ist das eine bewusste Abweichung (festgehalten in
+`docs/ARCHITEKTUR.md`). [fest: Zugangscode]
 
-1. **Druckgenerator und „Runde anlegen“** (gibt Zugriff auf alle Vorlagen und den Export).
-   Vorschlag:
-   - **Gemeinsamer Zugangscode** (`ZUGANG_CODE` bzw. `ZUGANG_CODE_FILE`). Wer ihn eingibt,
-     bekommt eine serverseitige Sitzung (Token-Hash in SQLite, HttpOnly-Cookie,
-     `SESSION_MAX_AGE_HOURS`). Es gibt keine Benutzernamen und keine Konten. Rate-Limit auf
-     die Eingabe.
-   - Da die App über das Internet erreichbar ist, ist `ZUGANG_CODE` in Compose ein
-     **Pflichtwert** (`:?`). Ohne Code startet der Container nicht.
-2. **Bingo-Runden über geheime Links** (Fähigkeits-Links):
-   - Je Link ein zufälliges Token mit mindestens 128 Bit. Die Datenbank speichert nur den
-     Hash, der Vergleich läuft in konstanter Zeit.
-   - Der **Leitungs-Link** darf ziehen, Meldungen sehen und die Runde beenden. Er wird nur
-     beim Anlegen einmal angezeigt (und ist in der Übersichts-PDF enthalten).
-   - Ein **Mitspieler-Link** darf nur die eigene Karte sehen und markieren und „Bingo“ melden.
-   - Jede Anfrage prüft, ob Token, Runde und Mitspieler zusammenpassen. So gibt es keinen
-     Zugriff über fremde IDs.
-   - Die Links werden mit der Runde ungültig. Für einen einzelnen Mitspieler kann die Leitung einen
-     neuen Link ausstellen, falls einer verloren geht oder weitergegeben wurde.
+1. **Druckgenerator und „Spielsitzung anlegen“** (Zugriff auf alle Vorlagen und den Export):
+   gemeinsamer Zugangscode (`ZUGANG_CODE` bzw. `ZUGANG_CODE_FILE`), serverseitige Sitzung
+   (Token-Hash in SQLite, HttpOnly-Cookie), Sperre nach Fehlversuchen. **Umgesetzt in Phase 2.**
+2. **Spielsitzungen über Links** (Fähigkeits-Links):
+   - Zufällige Tokens mit mindestens 128 Bit; die Datenbank speichert nur Hashes, der
+     Vergleich läuft in konstanter Zeit.
+   - Der **Leitungs-Link** darf Teilnehmer bestätigen und entfernen, Runden starten und
+     beenden, ziehen, Meldungen sehen und die Sitzung beenden.
+   - Der **Teilnahme-Link** erlaubt nur das Beitreten mit Namen. Alles Weitere hängt am
+     Geräte-Cookie des Teilnehmers: eigene Karte sehen und markieren, „Bingo“ melden.
+     Weil der Link geteilt wird, ist die Bestätigung durch die Leitung die eigentliche
+     Zugangskontrolle. Obergrenze für Teilnehmer je Sitzung (Vorschlag: 100) und
+     Rate-Limit auf das Beitreten.
+   - Jede Anfrage prüft, ob Cookie, Sitzung, Runde und Teilnehmer zusammenpassen. So gibt es
+     keinen Zugriff über fremde IDs.
    - `Referrer-Policy: no-referrer` und `Cache-Control: private, no-store` auf den
-     Bingo-Seiten, damit die Tokens nicht über Referrer oder Caches nach außen gelangen.
-   - Mitspieler-Seiten brauchen keinen Zugangscode und sind über den Reverse-Proxy
-     von außen erreichbar. [fest]
+     Bingo-Seiten.
+   - Teilnehmer-Seiten brauchen keinen Zugangscode und sind über den Reverse-Proxy von
+     außen erreichbar. [fest]
 
 ## Phase 4 - Dokumentation
 

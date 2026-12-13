@@ -15,9 +15,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tz-core.workspace = true
+tz-befehle.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-base64.workspace = true
 log.workspace = true
 chrono.workspace = true
 tauri = { version = "2", features = [] }
