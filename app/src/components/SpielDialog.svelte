@@ -332,7 +332,7 @@
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="spiel-titel">
     <header>
       <h3 id="spiel-titel">Spiele</h3>
-      <div class="segment" role="group" aria-label="Spielart">
+      <div class="segment" role="group" aria-label="Spielart" data-tour="spiel-art">
         {#each store.info?.spiele ?? [] as s (s.id)}
           <button class:aktiv={spiel.art === s.id} onclick={() => artWechseln(s.id)} disabled={exportLaeuft}>
             {s.label}
@@ -343,7 +343,7 @@
       <button class="ghost" onclick={zu} disabled={exportLaeuft} aria-label="Schließen">✕</button>
     </header>
 
-    <div class="kopf">
+    <div class="kopf" data-tour="spiel-anzahl">
       <span class="muted beschreibung">{store.info?.spiele.find((s) => s.id === spiel.art)?.beschreibung}</span>
       <label class="anzahl">
         <span>Anzahl Zeichen</span>
@@ -374,7 +374,7 @@
     </div>
 
     <div class="inhalt">
-      <section class="spalte waehlen">
+      <section class="spalte waehlen" data-tour="spiel-waehlen">
         <div class="leiste">
           <select bind:value={kategoriePfad} aria-label="Kategorie">
             {#each kategorien as k (k.pfad)}<option value={k.pfad}>{k.label}</option>{/each}
@@ -416,26 +416,28 @@
         </div>
       </section>
 
-      <section class="spalte auswahl">
+      <section class="spalte auswahl" data-tour="spiel-auswahl">
         <div class="leiste">
           <strong>Auswahl</strong>
           <span class="muted">{spiel.auswahl.length}</span>
           <span class="spacer"></span>
-          <button
-            onclick={() => (zufallOffen = true)}
-            disabled={exportLaeuft || !store.katalog}
-            title="Zeichen zufällig aus ausgewählten Ordnern wählen"
-          >
-            Zufällig…
-          </button>
-          <button
-            onclick={() => spiel.mischen()}
-            disabled={spiel.auswahl.length < 2 || exportLaeuft}
-            title="Reihenfolge zufällig mischen (bestimmt die Plätze auf den Bögen)"
-          >
-            Mischen
-          </button>
-          <button onclick={auswahlLeeren} disabled={spiel.auswahl.length === 0 || exportLaeuft}>Leeren</button>
+          <span class="knoepfe" data-tour="spiel-zufall">
+            <button
+              onclick={() => (zufallOffen = true)}
+              disabled={exportLaeuft || !store.katalog}
+              title="Zeichen zufällig aus ausgewählten Ordnern wählen"
+            >
+              Zufällig…
+            </button>
+            <button
+              onclick={() => spiel.mischen()}
+              disabled={spiel.auswahl.length < 2 || exportLaeuft}
+              title="Reihenfolge zufällig mischen (bestimmt die Plätze auf den Bögen)"
+            >
+              Mischen
+            </button>
+            <button onclick={auswahlLeeren} disabled={spiel.auswahl.length === 0 || exportLaeuft}>Leeren</button>
+          </span>
         </div>
         <div class="liste" bind:this={auswahlListe}>
           {#if spiel.auswahl.length === 0}
@@ -492,7 +494,7 @@
         </div>
       </section>
 
-      <section class="spalte vorschau">
+      <section class="spalte vorschau" data-tour="spiel-vorschau">
         <div class="leiste">
           <button onclick={() => (seite = Math.max(0, seite - 1))} disabled={seite <= 0} aria-label="Vorherige Seite">‹</button>
           <span class="seitenname">{aktuelleSeite || "Vorschau"}</span>
@@ -546,7 +548,12 @@
       {/if}
       <span class="spacer"></span>
       <button onclick={zu} disabled={exportLaeuft}>Schließen</button>
-      <button class="primary" onclick={drucken} disabled={exportLaeuft || spiel.auswahl.length === 0}>
+      <button
+        class="primary"
+        onclick={drucken}
+        disabled={exportLaeuft || spiel.auswahl.length === 0}
+        data-tour="spiel-drucken"
+      >
         Drucken (PDF erstellen)
       </button>
     </footer>
@@ -680,6 +687,10 @@
     gap: 8px;
     padding: 8px 10px;
     border-bottom: 1px solid var(--border);
+  }
+  .knoepfe {
+    display: flex;
+    gap: 6px;
   }
   .auswahl .leiste {
     flex-wrap: wrap;

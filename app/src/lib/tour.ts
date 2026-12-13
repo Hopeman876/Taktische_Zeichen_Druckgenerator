@@ -1,9 +1,13 @@
 // Schritte der Einfuehrungstour. `ziel` = Wert des Attributs data-tour im Layout.
 
+/** Dialog, den die Tour fuer einen Schritt oeffnet (und danach wieder schliesst). */
+export type TourDialog = "spiel";
+
 export interface TourSchritt {
   ziel: string | null;
   titel: string;
   text: string;
+  dialog?: TourDialog;
 }
 
 export const TOUR_SCHRITTE: TourSchritt[] = [
@@ -79,11 +83,65 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
     ziel: "spiele",
     titel: "9. Spiele für die Ausbildung",
     text:
-      "Hier druckst du ein Memory (je Zeichen eine Grafik- und eine Namenskarte) oder ein Quiz im " +
-      "„Schiffe versenken“-Stil mit Lösungsseite. Zeichen aus dem Katalog wählen, Anzahl vorgeben, Namen " +
-      "bei Bedarf korrigieren und die Druckbögen in der Vorschau prüfen. " +
-      "Mit „Zufällig…“ wählt das Programm Zeichen aus angekreuzten Ordnern; „Mischen“ und Ziehen " +
-      "ändern die Reihenfolge.",
+      "Neben Schildern druckst du hier Lernspiele für die Ausbildung. Im nächsten Schritt öffnet die Tour " +
+      "den Spiele-Dialog und zeigt dir, wie er funktioniert.",
+  },
+  {
+    ziel: "spiel-art",
+    dialog: "spiel",
+    titel: "Spiele: Memory oder Quiz",
+    text:
+      "Memory: je Zeichen zwei Karten zum Ausschneiden – eine mit der Grafik, eine mit dem Namen. " +
+      "Quiz: A4 quer im „Schiffe versenken“-Stil (A1, B2 …) mit einer gleich angeordneten Lösungsseite.",
+  },
+  {
+    ziel: "spiel-anzahl",
+    dialog: "spiel",
+    titel: "Spiele: Anzahl Zeichen",
+    text:
+      "Gib vor, wie viele Zeichen das Spiel haben soll. Rechts siehst du, wie viele schon gewählt sind und " +
+      "wie viele noch fehlen. Beim Quiz legst du zusätzlich die Spalten fest; die Zeilen ergeben sich daraus.",
+  },
+  {
+    ziel: "spiel-waehlen",
+    dialog: "spiel",
+    titel: "Spiele: Zeichen wählen",
+    text:
+      "Kategorie wählen oder suchen und die gewünschten Zeichen anklicken – gewählte Zeichen bekommen einen " +
+      "Haken. Ein zweiter Klick entfernt sie wieder.",
+  },
+  {
+    ziel: "spiel-auswahl",
+    dialog: "spiel",
+    titel: "Spiele: Auswahl und Reihenfolge",
+    text:
+      "Die gewählten Zeichen in Druckreihenfolge. Den Namen auf der Karte kannst du hier korrigieren. " +
+      "Am Griff ⠿ ziehen oder mit ▲▼ (Alt + Pfeiltaste) verschieben, ✕ entfernt ein Zeichen.",
+  },
+  {
+    ziel: "spiel-zufall",
+    dialog: "spiel",
+    titel: "Spiele: Zufällig und Mischen",
+    text:
+      "„Zufällig…“ wählt Zeichen aus Ordnern, die du ankreuzt – rein zufällig oder gleichmäßig über die " +
+      "Ordner verteilt, als Ergänzung oder Ersatz der Auswahl. „Mischen“ bringt die Auswahl in eine " +
+      "zufällige Reihenfolge, „Leeren“ entfernt alle Zeichen.",
+  },
+  {
+    ziel: "spiel-vorschau",
+    dialog: "spiel",
+    titel: "Spiele: Vorschau der Druckbögen",
+    text:
+      "So werden die Bögen gedruckt – mit den Pfeilen blätterst du durch die Seiten, ein Klick vergrößert " +
+      "eine Seite. Hinweise, z.B. zu langen Namen, stehen darunter.",
+  },
+  {
+    ziel: "spiel-drucken",
+    dialog: "spiel",
+    titel: "Spiele: Drucken",
+    text:
+      "Erstellt ein PDF im Ausgabeordner. Dazu wird eine Sitzungsdatei gespeichert, mit der sich das " +
+      "Spiel später genauso wieder erzeugen lässt.",
   },
   {
     ziel: "hilfe",

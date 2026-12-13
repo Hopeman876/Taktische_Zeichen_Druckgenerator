@@ -15,6 +15,7 @@
   import Vorschau from "./components/Vorschau.svelte";
   import { api, fehlerText } from "./lib/api";
   import { store } from "./lib/store.svelte";
+  import type { TourDialog } from "./lib/tour";
   import type { Layout, Session } from "./lib/types";
 
   const SESSION_FILTER = [{ name: "Druckgenerator-Session", extensions: ["tzdg.json", "json"] }];
@@ -37,6 +38,21 @@
     splash = false;
     // Einfuehrungstour beim ersten Start
     if (store.einstellungen && !store.einstellungen.tour_gesehen) tour = { ersterStart: true };
+  }
+
+  /** Hat die Tour den aktuellen Dialog geoeffnet? Nur dann schliesst sie ihn auch wieder. */
+  let dialogVonTour = false;
+
+  function tourDialog(d: TourDialog | null): void {
+    if (d) {
+      if (dialog !== d) {
+        dialog = d;
+        dialogVonTour = true;
+      }
+    } else if (dialogVonTour) {
+      dialog = null;
+      dialogVonTour = false;
+    }
   }
 
   function tourEnde(nichtMehrZeigen: boolean): void {
@@ -285,7 +301,7 @@
 {/if}
 
 {#if tour && !splash}
-  <Tour ersterStart={tour.ersterStart} ende={tourEnde} />
+  <Tour ersterStart={tour.ersterStart} ende={tourEnde} dialogSetzen={tourDialog} />
 {/if}
 
 <Rueckfrage />
