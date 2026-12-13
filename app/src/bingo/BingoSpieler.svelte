@@ -10,11 +10,12 @@
   let bilder = $state<Record<number, string>>({});
   let beendet = $state(false);
   let verbindung = $state<string | null>(null);
-  let meldung = $state<string | null>(null);
+  /** Hinweis zur letzten eigenen Aktion; gilt nur fuer die Runde, in der er entstand. */
+  let hinweis = $state<{ text: string; runde: number | null } | null>(null);
   let name = $state("");
   let laeuft = $state(false);
 
-  const stopp = folgen(
+  const verfolgung = folgen(
     api.lesen,
     (a) => {
       ansicht = a;
@@ -23,7 +24,7 @@
     () => (beendet = true),
     (f) => (verbindung = f),
   );
-  onDestroy(stopp);
+  onDestroy(verfolgung.stopp);
 
   async function bilderLaden(): Promise<void> {
     try {
@@ -34,15 +35,21 @@
     }
   }
 
+  function zeigen(text: string): void {
+    hinweis = { text, runde: ansicht?.runde?.nr ?? null };
+  }
+
   async function beitreten(e: SubmitEvent): Promise<void> {
     e.preventDefault();
     if (laeuft) return;
     laeuft = true;
-    meldung = null;
+    hinweis = null;
     try {
       await api.beitreten(name);
+      // Sofort den Warteraum zeigen, nicht erst mit der naechsten Aktualisierung
+      verfolgung.neuLaden();
     } catch (err) {
-      meldung = fehlerText(err);
+      zeigen(fehlerText(err));
     } finally {
       laeuft = false;
     }
@@ -51,24 +58,35 @@
   async function markieren(feld: number): Promise<void> {
     const r = ansicht?.runde;
     if (!r || !r.laeuft) return;
+    const entfernen = r.markiert.includes(feld);
+    if (!entfernen && r.markiert.length >= r.anzahl_gezogen) {
+      zeigen(
+        r.anzahl_gezogen === 0
+          ? "Es wurde noch kein Zeichen gezogen."
+          : `Es wurden erst ${r.anzahl_gezogen} Zeichen gezogen – du kannst nicht mehr Felder markieren. Prüfe deine Markierungen.`,
+      );
+      return;
+    }
+    hinweis = null;
     // Sofort anzeigen; der Server bestaetigt mit der naechsten Aktualisierung
-    r.markiert = r.markiert.includes(feld) ? r.markiert.filter((f) => f !== feld) : [...r.markiert, feld];
+    r.markiert = entfernen ? r.markiert.filter((f) => f !== feld) : [...r.markiert, feld];
     try {
       await api.markieren(feld);
     } catch (err) {
-      meldung = fehlerText(err);
+      zeigen(fehlerText(err));
+      verfolgung.neuLaden();
     }
   }
 
   async function bingo(): Promise<void> {
     if (laeuft) return;
     laeuft = true;
-    meldung = null;
+    hinweis = null;
     try {
-      const r = await api.bingo();
-      meldung = r.gueltig ? "BINGO! Die Spielleitung sieht deine Meldung." : "Leider noch kein Bingo – es fehlt noch ein gezogenes Zeichen.";
+      await api.bingo();
+      verfolgung.neuLaden();
     } catch (err) {
-      meldung = fehlerText(err);
+      zeigen(fehlerText(err));
     } finally {
       laeuft = false;
     }
@@ -76,6 +94,8 @@
 
   const runde = $derived(ansicht?.runde ?? null);
   const letzte = $derived(runde?.gezogen?.length ? runde.gezogen[runde.gezogen.length - 1] : null);
+  /** Hinweise aus einer frueheren Runde nicht mehr zeigen. */
+  const aktuellerHinweis = $derived(hinweis && hinweis.runde === (runde?.nr ?? null) ? hinweis.text : null);
 </script>
 
 <main class="seite">
@@ -109,8 +129,8 @@
       </p>
     </section>
   {:else if !runde}
-    <section class="karte-box">
-      <h2>Du bist dabei!</h2>
+    <section class="karte-box dabei">
+      <h2>Du bist dabei, {ansicht.ich.name}!</h2>
       {#if ansicht.runde_laeuft}
         <p>Die Runde läuft bereits. Du spielst ab der nächsten Runde mit.</p>
       {:else}
@@ -121,7 +141,7 @@
   {:else}
     <div class="status">
       <span>Runde {runde.nr}</span>
-      <span class="muted">{runde.anzahl_gezogen} gezogen</span>
+      <span class="muted">{runde.anzahl_gezogen} gezogen · {runde.markiert.length} markiert</span>
       {#if !runde.laeuft}<strong>Runde beendet</strong>{/if}
     </div>
     {#if letzte}
@@ -130,10 +150,10 @@
     <div class="raster" style:grid-template-columns="repeat({runde.groesse}, 1fr)">
       {#each runde.felder as f, i (i)}
         {#if f === null}
-          <div class="feld joker">JOKER</div>
+          <div class="zelle joker">JOKER</div>
         {:else}
           <button
-            class="feld"
+            class="zelle"
             class:markiert={runde.markiert.includes(i)}
             onclick={() => markieren(i)}
             disabled={!runde.laeuft}
@@ -145,7 +165,15 @@
         {/if}
       {/each}
     </div>
-    {#if meldung}<div class="hinweis" class:ok={meldung.startsWith("BINGO")}>{meldung}</div>{/if}
+    {#if runde.meldung === true}
+      <div class="hinweis ok">BINGO! Die Spielleitung sieht deine Meldung.</div>
+    {:else if runde.meldung === false}
+      <div class="hinweis">
+        Leider kein gültiges Bingo: Eine Reihe, Spalte oder Diagonale muss vollständig markiert sein, und alle
+        markierten Zeichen darin müssen gezogen sein.
+      </div>
+    {/if}
+    {#if aktuellerHinweis}<div class="hinweis fehler">{aktuellerHinweis}</div>{/if}
     {#if runde.laeuft}
       <button class="primary gross bingo" onclick={bingo} disabled={laeuft}>Bingo!</button>
     {/if}
@@ -158,7 +186,7 @@
       </details>
     {/if}
   {/if}
-  {#if meldung && !runde}<div class="hinweis fehler">{meldung}</div>{/if}
+  {#if aktuellerHinweis && !runde}<div class="hinweis fehler">{aktuellerHinweis}</div>{/if}
 </main>
 
 <style>
@@ -194,6 +222,13 @@
     flex-direction: column;
     gap: 10px;
   }
+  .dabei {
+    border-color: var(--ok);
+    border-width: 2px;
+  }
+  .dabei h2 {
+    color: var(--ok);
+  }
   .karte-box p {
     margin: 0;
   }
@@ -223,7 +258,7 @@
     padding: 4px;
     border-radius: 8px;
   }
-  .feld {
+  .zelle {
     aspect-ratio: 1;
     background: #fff;
     border: none;
@@ -234,12 +269,12 @@
     position: relative;
     min-width: 0;
   }
-  .feld img {
+  .zelle img {
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
   }
-  .feld.markiert::after {
+  .zelle.markiert::after {
     content: "";
     position: absolute;
     inset: 6%;
@@ -247,7 +282,7 @@
     border-radius: 50%;
     pointer-events: none;
   }
-  .feld:disabled {
+  .zelle:disabled {
     cursor: default;
     opacity: 1;
   }
@@ -269,5 +304,9 @@
   details ol {
     margin: 6px 0 0;
     padding-left: 22px;
+  }
+  /* Zeilenumbrueche im Quelltext nicht anzeigen (global: white-space: pre-line) */
+  .hinweis {
+    white-space: normal;
   }
 </style>

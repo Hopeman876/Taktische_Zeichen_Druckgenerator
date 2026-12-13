@@ -45,7 +45,9 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
       Ausgabeordner), gemeinsamer Zugangscode, Telefon-Ansicht, Image auf GHCR
 - [x] Online-Bingo (Web-Version): ein Teilnahme-Link mit QR-Code, Warteraum mit temporären
       Namen, Start nach Bestätigung der Leitung, mehrere Runden, Modus vor Ort/verteilt,
-      Beamer-Ansicht, Geräte-Übernahme nur mit Zustimmung
+      Beamer-Ansicht, Geräte-Übernahme nur mit Zustimmung; Meldungs-Fenster mit Karte und
+      Signalton, Markieren höchstens so oft wie gezogen
+- [x] Katalog blendet Synology-Systemdateien aus (`@eaDir`, `SYNOFILE_THUMB_*`, `#recycle`)
 
 ## Als Nächstes (für Funktionsgleichheit mit v0.8.x)
 

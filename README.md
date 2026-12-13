@@ -209,13 +209,18 @@ In der Web-Version lässt sich Bingo auch **ohne Ausdruck** spielen:
 1. Im Dialog **„Spiele…“** Bingo wählen, die Zeichen auswählen, den Modus festlegen
    (**Vor Ort**: gezogene Zeichen nur bei der Spielleitung, z. B. am Beamer · **Verteilt**: auch
    auf allen Handys) und **„Online spielen…“** klicken. Es öffnet sich die Seite der
-   Spielleitung – sie ist dein Leitungs-Link, also als Lesezeichen speichern.
+   Spielleitung – sie ist dein Leitungs-Link, also als Lesezeichen speichern. Tragen zwei Zeichen
+   denselben Namen (z. B. aus verschiedenen Ordnern), warnt der Dialog; online wird der
+   Ordnername angehängt.
 2. Die Teilnehmer öffnen den **gemeinsamen Teilnahme-Link** (oder scannen den QR-Code) und
    geben einen Namen ein. Konten oder den Zugangscode brauchen sie nicht.
 3. Sind alle da, startet die Spielleitung die Runde (Feld 3 × 3 bis 5 × 5, Joker, Auswahl der
    Zeichen). Erst dann bekommt jeder seine **eigene Karte**.
 4. Die Spielleitung zieht per Knopf, die Teilnehmer tippen ihre Felder an und melden
-   **„Bingo!“**. Der Server prüft die Meldung gegen die gezogenen Zeichen.
+   **„Bingo!“**. Markieren lassen sich höchstens so viele Felder, wie Zeichen gezogen wurden.
+   Gültig ist ein Bingo, wenn eine Reihe, Spalte oder Diagonale vollständig markiert ist und alle
+   markierten Zeichen darin gezogen sind – das prüft der Server. Die Spielleitung bekommt jede
+   Meldung als Fenster mit Signalton und der Karte des Teilnehmers zur Kontrolle.
 5. Unter demselben Link lassen sich **beliebig viele Runden** spielen. Wer während einer Runde
    dazukommt, spielt ab der nächsten mit. Wechselt jemand das Gerät, bestätigt die Spielleitung
    die Übernahme seines Namens.

@@ -56,6 +56,7 @@ pub struct Karte {
 /// „Bingo!“-Meldung eines Teilnehmers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Meldung {
+    pub id: i64,
     pub teilnehmer_id: i64,
     pub name: String,
     /// Anzahl gezogener Zeichen zum Zeitpunkt der Meldung.
@@ -387,7 +388,7 @@ impl Db {
     pub fn meldungen(&self, runde: i64) -> DbErgebnis<Vec<Meldung>> {
         self.mit(|c| {
             let mut st = c.prepare(
-                "SELECT m.teilnehmer_id, t.name, m.nach_ziehung, m.gueltig FROM bingo_meldung m
+                "SELECT m.teilnehmer_id, t.name, m.nach_ziehung, m.gueltig, m.id FROM bingo_meldung m
                  JOIN bingo_teilnehmer t ON t.id = m.teilnehmer_id WHERE m.runde_id = ?1 ORDER BY m.id",
             )?;
             let liste = st
@@ -397,6 +398,7 @@ impl Db {
                         name: r.get(1)?,
                         nach_ziehung: zahl(r.get(2)?),
                         gueltig: r.get::<_, i64>(3)? != 0,
+                        id: r.get(4)?,
                     })
                 })?
                 .collect();

@@ -209,9 +209,19 @@ werden nacheinander **Runden** gespielt (Festlegungen: `docs/PLAN-WEB-BINGO.md`,
   den Zugang. Falsche Teilnahme-Tokens zählen als Fehlversuche (Sperre wie beim Zugangscode).
 - **Runden:** Beim Start werden alle Teilnehmer aufgenommen und die Karten mit
   `tz_core::bingo::lose_karten` ausgelost (Startwert aus der Zufallsquelle). Die
-  Zugreihenfolge wird beim Start gemischt und gespeichert; „Ziehen“ zählt nur weiter. Die
-  Gewinnprüfung (`BingoKarte::gewonnen`) läuft gegen die gezogenen Zeichen, nicht gegen die
-  Markierungen. Je Sitzung bleibt nur die aktuelle Runde gespeichert.
+  Zugreihenfolge wird beim Start gemischt und gespeichert; „Ziehen“ zählt nur weiter. Je
+  Sitzung bleibt nur die aktuelle Runde gespeichert.
+- **Markieren und Gewinnen:** Höchstens so viele Markierungen wie Ziehungen (verrät nicht,
+  *was* gezogen wurde – anders als ein Ablehnen nicht gezogener Felder). Ein Bingo ist gültig,
+  wenn eine Reihe, Spalte oder Diagonale vollständig markiert ist und alle markierten Zeichen
+  darin gezogen sind (`gueltiges_bingo`, geprüft je Feld mit `BingoKarte::gewonnen`). Die
+  Leitung sieht je Teilnehmer Treffer (ohne Joker), Markierungen, falsch markierte Felder und
+  „Bingo möglich“ (volle Reihe aus gezogenen Zeichen, unabhängig von Markierungen).
+- **Meldungen:** Jede neue Meldung öffnet bei der Leitung ein Fenster (über der
+  Beamer-Ansicht) mit der Karte des Teilnehmers, dazu Signalton (Web Audio, nach dem ersten
+  Klick freigeschaltet) und blinkender Seitentitel.
+- **Gleiche Namen:** Beim Anlegen bekommen gleichnamige Zeichen den Ordnernamen angehängt,
+  notfalls eine Nummer; der Spiele-Dialog markiert doppelte Namen schon vorher.
 - **Zeichen:** Beim Anlegen einmal als PNG (256 px, Data-URL) in `bingo_zeichen` gespeichert.
   Teilnehmer bekommen die Bilder **ohne Namen** (die Namen zu erkennen ist das Spiel); im
   Modus „verteilt“ nur die Namen der bereits gezogenen Zeichen. Je Runde wählt die Leitung

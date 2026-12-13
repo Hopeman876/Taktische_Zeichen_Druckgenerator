@@ -122,6 +122,12 @@ die Zeichen einer Runde sind eine **Teilmenge der beim Anlegen gewählten Zeiche
 = neue Spielsitzung); Bilder liegen als Data-URL in SQLite statt als Dateien; keine
 Übersichts-PDF mit Einzel-Links (es gibt nur noch einen Link).
 
+**Nach dem ersten Test (2026-12-13):** gleiche Namen werden unterschieden, der Joker zählt
+nicht als Treffer, Markierungen höchstens so viele wie Ziehungen, Bingo nur mit vollständig
+markierter und gezogener Reihe, Leitung sieht falsch markierte Felder, Meldungen als Fenster mit
+Karte, Signalton und blinkendem Titel, Meldungen gelten je Runde, Warteraum erscheint sofort,
+Synology-Dateien (`@eaDir`, `SYNOFILE_THUMB_*`, `#recycle`) fehlen im Katalog.
+
 **Begriffe:** Eine **Spielsitzung** hat einen Teilnahme-Link und einen Leitungs-Link. In ihr
 werden nacheinander mehrere **Runden** gespielt; jede Runde hat eigene Karten und Ziehungen.
 
@@ -140,8 +146,8 @@ werden nacheinander mehrere **Runden** gespielt; jede Runde hat eigene Karten un
    Markierung wird gespeichert. Die Leitung zieht per Knopf, der Server lost aus.
    - *vor Ort:* Der Name erscheint groß bei der Leitung; auf den Handys steht nur die Karte.
    - *verteilt:* Der gezogene Name und die bisherigen Ziehungen erscheinen auch auf den Handys.
-5. **„Bingo!“-Knopf:** Der Server prüft gegen die gezogenen Zeichen, nicht gegen die
-   Markierungen. Die Leitung sieht Meldungen und Fortschritt je Teilnehmer live (SSE) und
+5. **„Bingo!“-Knopf:** Gültig, wenn eine Reihe vollständig markiert ist und alle markierten
+   Zeichen darin gezogen sind (Markierungen höchstens so viele wie Ziehungen). Die Leitung sieht Meldungen und Fortschritt je Teilnehmer live (SSE) und
    entscheidet, ob weitergespielt wird.
 6. **Nächste Runde:** Die Leitung beendet die Runde und startet eine neue – gleicher Link,
    gleiche Teilnehmer, neue Karten. Feldgröße, Joker und Zeichenauswahl lassen sich zwischen

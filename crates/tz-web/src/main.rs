@@ -474,9 +474,9 @@ mod tests {
 
         let r =
             mit_header(&app, "POST", "/api/bingo/spieler/markieren", t, Some(&anna), r#"{"feld":0}"#).await;
-        assert_eq!(r.status(), StatusCode::OK);
+        assert_eq!(r.status(), StatusCode::CONFLICT, "nicht mehr Markierungen als Ziehungen");
         let r = mit_header(&app, "POST", "/api/bingo/spieler/bingo", t, Some(&anna), "").await;
-        assert_eq!(json(r).await["gueltig"], false, "nichts gezogen = kein Bingo, egal was markiert ist");
+        assert_eq!(json(r).await["gueltig"], false, "nichts gezogen = kein Bingo");
 
         for _ in 0..9 {
             let r = mit_header(&app, "POST", "/api/bingo/leitung/aktion", l, None, r#"{"aktion":"ziehen"}"#)
@@ -487,12 +487,24 @@ mod tests {
             mit_header(&app, "POST", "/api/bingo/leitung/aktion", l, None, r#"{"aktion":"ziehen"}"#).await;
         assert_eq!(r.status(), StatusCode::CONFLICT, "alle gezogen");
         let r = mit_header(&app, "POST", "/api/bingo/spieler/bingo", t, Some(&anna), "").await;
-        assert_eq!(json(r).await["gueltig"], true);
+        assert_eq!(json(r).await["gueltig"], false, "alles gezogen, aber nichts markiert");
+        let r =
+            mit_header(&app, "POST", "/api/bingo/spieler/markieren", t, Some(&anna), r#"{"feld":4}"#).await;
+        assert_eq!(r.status(), StatusCode::BAD_REQUEST, "Joker lässt sich nicht markieren");
+        for feld in [0, 1, 2] {
+            let body = format!(r#"{{"feld":{feld}}}"#);
+            let r = mit_header(&app, "POST", "/api/bingo/spieler/markieren", t, Some(&anna), &body).await;
+            assert_eq!(r.status(), StatusCode::OK);
+        }
+        let r = mit_header(&app, "POST", "/api/bingo/spieler/bingo", t, Some(&anna), "").await;
+        assert_eq!(json(r).await["gueltig"], true, "erste Reihe markiert und gezogen");
 
         let sp = json(mit_header(&app, "GET", "/api/bingo/spieler", t, Some(&anna), "").await).await;
         assert_eq!(sp["runde"]["gezogen"].as_array().unwrap().len(), 9, "verteilt: Ziehungen mit Namen");
         let le = json(mit_header(&app, "GET", "/api/bingo/leitung", l, None, "").await).await;
-        assert_eq!(le["meldungen"].as_array().unwrap().len(), 2);
+        assert_eq!(le["meldungen"].as_array().unwrap().len(), 3);
+        assert_eq!(le["teilnehmer"][0]["treffer"], 8, "Joker zählt nicht");
+        assert_eq!(le["teilnehmer"][0]["falsch"], 0);
         assert_eq!(le["teilnehmer"][0]["gewonnen"], true);
         assert_eq!(le["teilnehmer"][0]["uebernahme"], true);
 

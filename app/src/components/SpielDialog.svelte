@@ -368,6 +368,16 @@
     }
   }
 
+  // Gleiche Namen auf Karten sind nicht unterscheidbar (z. B. nach Zufallsauswahl aus mehreren Ordnern)
+  const kartenNamen = $derived(
+    spiel.auswahl.map((z, i) => (z.name.trim() || vorschau?.namen[i] || z.info.name.replace(/_/g, " ")).toLowerCase()),
+  );
+  const doppelt = $derived.by(() => {
+    const anzahl = new Map<string, number>();
+    for (const n of kartenNamen) anzahl.set(n, (anzahl.get(n) ?? 0) + 1);
+    return new Set(kartenNamen.flatMap((n, i) => ((anzahl.get(n) ?? 0) > 1 ? [i] : [])));
+  });
+
   const aktuelleSeite = $derived(vorschau?.seiten[seite] ?? "");
   const statusText = $derived(
     spiel.status === "zu_wenig"
@@ -539,6 +549,12 @@
             <button onclick={auswahlLeeren} disabled={spiel.auswahl.length === 0 || exportLaeuft}>Leeren</button>
           </span>
         </div>
+        {#if doppelt.size > 0}
+          <div class="hinweis doppelt-hinweis">
+            {doppelt.size} Zeichen haben denselben Namen (rot markiert) und sind auf den Karten nicht zu unterscheiden.
+            Bitte umbenennen.
+          </div>
+        {/if}
         <div class="liste" bind:this={auswahlListe}>
           {#if spiel.auswahl.length === 0}
             <p class="muted leer">Wähle links die Zeichen aus. Der Name auf der Karte lässt sich hier korrigieren.</p>
@@ -562,6 +578,7 @@
                 <span class="mini-klein"><Miniatur vorlage={z.info} px={AUSWAHL_MINIATUR_PX} /></span>
                 <input
                   type="text"
+                  class:doppelt={doppelt.has(i)}
                   bind:value={z.name}
                   placeholder={vorschau?.namen[i] ?? z.info.name}
                   title="Name auf der Karte (leer = Dateiname)"
@@ -1050,5 +1067,13 @@
   .online {
     display: flex;
     gap: 4px;
+  }
+  input.doppelt {
+    border-color: var(--danger);
+    background: var(--danger-soft);
+  }
+  .doppelt-hinweis {
+    margin: 6px 10px 0;
+    font-size: 12px;
   }
 </style>

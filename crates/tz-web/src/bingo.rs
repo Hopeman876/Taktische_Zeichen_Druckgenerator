@@ -8,7 +8,8 @@
 //!   danach ein Geraete-Cookie. Ein zweites Geraet mit demselben Namen braucht die Zustimmung
 //!   der Leitung. Wer waehrend einer Runde beitritt, spielt ab der naechsten mit.
 //! - **Live**: `GET` mit `?stand=n` wartet bis zu [`WARTEN`] auf eine Aenderung (Long-Polling).
-//! - Die Gewinnpruefung laeuft gegen die gezogenen Zeichen, nicht gegen die Markierungen.
+//! - Markieren: nie mehr Felder als Ziehungen. Ein Bingo ist gueltig, wenn eine Reihe
+//!   vollstaendig markiert ist und alle markierten Zeichen dieser Reihe gezogen sind.
 
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
@@ -174,8 +175,57 @@ fn geaendert(z: &Geteilt, sitzung: &str) {
     z.bingo.melden(sitzung);
 }
 
+/// Koennte die Karte gewinnen (volle Reihe aus gezogenen Zeichen, Markierungen egal)?
 fn gewonnen(karte: &Karte, groesse: usize, gezogen: &HashSet<usize>) -> bool {
     BingoKarte { felder: karte.felder.clone() }.gewonnen(groesse, |i| gezogen.contains(&i))
+}
+
+/// Gueltiges Bingo: eine Reihe, Spalte oder Diagonale ist vollstaendig markiert, und alle
+/// markierten Zeichen dieser Reihe sind gezogen (der Joker zaehlt immer).
+fn gueltiges_bingo(karte: &Karte, groesse: usize, gezogen: &HashSet<usize>) -> bool {
+    // Felder durchnummerieren: geprueft wird je Feld, nicht je Zeichen
+    let felder = karte.felder.iter().enumerate().map(|(i, f)| f.map(|_| i)).collect();
+    BingoKarte { felder }.gewonnen(groesse, |feld| {
+        karte.markiert.contains(&feld)
+            && karte.felder.get(feld).copied().flatten().is_some_and(|z| gezogen.contains(&z))
+    })
+}
+
+/// Felder mit einem bereits gezogenen Zeichen (ohne Joker).
+fn treffer(karte: &Karte, gezogen: &HashSet<usize>) -> usize {
+    karte.felder.iter().flatten().filter(|z| gezogen.contains(z)).count()
+}
+
+/// Markierte Felder, deren Zeichen (noch) nicht gezogen ist.
+fn falsch_markiert(karte: &Karte, gezogen: &HashSet<usize>) -> usize {
+    karte
+        .markiert
+        .iter()
+        .filter(|&&f| karte.felder.get(f).copied().flatten().is_none_or(|z| !gezogen.contains(&z)))
+        .count()
+}
+
+/// Gleiche Namen unterscheiden: zuerst mit dem Ordnernamen, notfalls mit einer Nummer.
+/// Sonst wuesste beim Ziehen niemand, welches Zeichen gemeint ist.
+fn eindeutige_namen(zeichen: &mut [(String, String, String)]) {
+    let schluessel = |n: &str| n.to_lowercase();
+    let mut anzahl: HashMap<String, usize> = HashMap::new();
+    for (name, _, _) in zeichen.iter() {
+        *anzahl.entry(schluessel(name)).or_default() += 1;
+    }
+    for (name, ordner, _) in zeichen.iter_mut() {
+        if anzahl[&schluessel(name)] > 1 && !ordner.is_empty() {
+            *name = format!("{name} ({ordner})");
+        }
+    }
+    let mut vergeben: HashMap<String, usize> = HashMap::new();
+    for (name, _, _) in zeichen.iter_mut() {
+        let n = vergeben.entry(schluessel(name)).or_default();
+        *n += 1;
+        if *n > 1 {
+            *name = format!("{name} ({n})");
+        }
+    }
 }
 
 fn zufallszahl() -> Ergebnis<u32> {
@@ -221,7 +271,7 @@ pub async fn anlegen(State(z): State<Geteilt>, Json(a): Json<NeueSitzung>) -> Er
         return Err(fehler(StatusCode::BAD_REQUEST, format!("Bitte 1 bis {MAX_ZEICHEN} Zeichen auswählen.")));
     }
     let z2 = z.clone();
-    let bilder = tokio::task::spawn_blocking(move || -> Result<Vec<(String, String)>, String> {
+    let bilder = tokio::task::spawn_blocking(move || -> Result<Vec<(String, String, String)>, String> {
         let fonts = z2.fonts();
         a.zeichen
             .iter()
@@ -230,14 +280,22 @@ pub async fn anlegen(State(z): State<Geteilt>, Json(a): Json<NeueSitzung>) -> Er
                     return Err("Blanko-Vorlagen eignen sich nicht für Bingo.".to_string());
                 };
                 let pfad = im_ordner(&z2.konfig.vorlagen, pfad)?;
+                let ordner = pfad
+                    .parent()
+                    .filter(|p| p.starts_with(&z2.konfig.vorlagen) && *p != z2.konfig.vorlagen.as_path())
+                    .and_then(|p| p.file_name())
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
                 let bild = tz_befehle::miniatur(&pfad, BILD_PX, &fonts, &z2.cache)?;
-                Ok((s.anzeigename(), bild))
+                Ok((s.anzeigename(), ordner, bild))
             })
             .collect()
     })
     .await;
-    let zeichen =
+    let mut zeichen =
         bilder.map_err(|e| intern(e.to_string()))?.map_err(|e| fehler(StatusCode::BAD_REQUEST, e))?;
+    eindeutige_namen(&mut zeichen);
+    let zeichen: Vec<(String, String)> = zeichen.into_iter().map(|(name, _, bild)| (name, bild)).collect();
     let leitung = neues_token().map_err(intern)?;
     let id = neues_token().map_err(intern)?[..ID_LAENGE].to_string();
     let sitzung = Sitzung { id, modus: a.modus };
@@ -264,10 +322,18 @@ struct TeilnehmerZeile {
     uebernahme: bool,
     /// Hat eine Karte in der laufenden Runde.
     karte: bool,
-    /// Felder, die gezogen sind (inkl. Joker).
+    /// Felder mit gezogenem Zeichen (ohne Joker).
     treffer: usize,
+    /// Felder mit Zeichen (ohne Joker).
+    felder_anzahl: usize,
     markiert: usize,
+    /// Markiert, aber nicht gezogen.
+    falsch: usize,
+    /// Volle Reihe aus gezogenen Zeichen (auch wenn nicht markiert).
     gewonnen: bool,
+    /// Karte fuer die Kontrolle im Meldungs-Fenster.
+    felder: Vec<Option<usize>>,
+    markierte: Vec<usize>,
 }
 
 #[derive(Serialize)]
@@ -283,6 +349,8 @@ struct RundenAnsicht {
 
 #[derive(Serialize)]
 struct MeldungZeile {
+    id: i64,
+    teilnehmer: i64,
     name: String,
     nach_ziehung: usize,
     gueltig: bool,
@@ -314,11 +382,13 @@ fn leitung_ansicht(z: &Geteilt, s: &Sitzung, token: &str, stand: u64) -> Result<
                 let k = karten.get(&t.id);
                 TeilnehmerZeile {
                     karte: k.is_some(),
-                    treffer: k.map_or(0, |k| {
-                        k.felder.iter().filter(|f| f.is_none_or(|i| gezogen.contains(&i))).count()
-                    }),
+                    treffer: k.map_or(0, |k| treffer(k, &gezogen)),
+                    felder_anzahl: k.map_or(0, |k| k.felder.iter().flatten().count()),
                     markiert: k.map_or(0, |k| k.markiert.len()),
+                    falsch: k.map_or(0, |k| falsch_markiert(k, &gezogen)),
                     gewonnen: k.is_some_and(|k| gewonnen(k, groesse, &gezogen)),
+                    felder: k.map(|k| k.felder.clone()).unwrap_or_default(),
+                    markierte: k.map(|k| k.markiert.clone()).unwrap_or_default(),
                     id: t.id,
                     name: t.name,
                     aktiv: t.aktiv,
@@ -330,7 +400,13 @@ fn leitung_ansicht(z: &Geteilt, s: &Sitzung, token: &str, stand: u64) -> Result<
         Some(r) => {
             z.db.meldungen(r.id)?
                 .into_iter()
-                .map(|m| MeldungZeile { name: m.name, nach_ziehung: m.nach_ziehung, gueltig: m.gueltig })
+                .map(|m| MeldungZeile {
+                    id: m.id,
+                    teilnehmer: m.teilnehmer_id,
+                    name: m.name,
+                    nach_ziehung: m.nach_ziehung,
+                    gueltig: m.gueltig,
+                })
                 .collect()
         }
         None => Vec::new(),
@@ -708,11 +784,20 @@ pub async fn markieren(
     let s = teilnahme(&z, &headers)?;
     let t = spieler(&z, &headers, &s)?;
     let (r, mut k) = meine_karte(&z, &s, &t)?;
-    if m.feld >= k.felder.len() {
-        return Err(fehler(StatusCode::BAD_REQUEST, "Unbekanntes Feld."));
+    if k.felder.get(m.feld).copied().flatten().is_none() {
+        return Err(fehler(StatusCode::BAD_REQUEST, "Dieses Feld lässt sich nicht markieren."));
     }
     if let Some(pos) = k.markiert.iter().position(|&f| f == m.feld) {
         k.markiert.remove(pos);
+    } else if k.markiert.len() >= r.gezogen {
+        // Nie mehr Markierungen als Ziehungen: verraet nichts darueber, WAS gezogen wurde
+        return Err(fehler(
+            StatusCode::CONFLICT,
+            format!(
+                "Es wurden erst {} Zeichen gezogen – du kannst nicht mehr Felder markieren. Prüfe deine Markierungen.",
+                r.gezogen
+            ),
+        ));
     } else {
         k.markiert.push(m.feld);
     }
@@ -727,7 +812,7 @@ pub async fn bingo_melden(State(z): State<Geteilt>, headers: HeaderMap) -> Ergeb
     let t = spieler(&z, &headers, &s)?;
     let (r, k) = meine_karte(&z, &s, &t)?;
     let gezogen: HashSet<usize> = r.gezogene().iter().copied().collect();
-    let gueltig = gewonnen(&k, r.groesse, &gezogen);
+    let gueltig = gueltiges_bingo(&k, r.groesse, &gezogen);
     z.db.meldung_anlegen(&r, t.id, gueltig, jetzt()).map_err(intern)?;
     log::info!("Bingo-Meldung in Runde {}: {}", r.nr, if gueltig { "gueltig" } else { "ungueltig" });
     geaendert(&z, &s.id);
@@ -749,6 +834,41 @@ mod tests {
         assert!(name_pruefen("   ").is_err());
         assert!(name_pruefen(&"x".repeat(MAX_NAME + 1)).is_err());
         assert!(name_pruefen("a\u{7}b").is_err());
+    }
+
+    fn karte(felder: Vec<Option<usize>>, markiert: Vec<usize>) -> Karte {
+        Karte { teilnehmer_id: 1, felder, markiert }
+    }
+
+    #[test]
+    fn bingo_braucht_markierte_und_gezogene_reihe() {
+        // 3 x 3 mit Joker in der Mitte; erste Reihe: Zeichen 0, 1, 2
+        let felder = vec![Some(0), Some(1), Some(2), Some(3), None, Some(4), Some(5), Some(6), Some(7)];
+        let gezogen: HashSet<usize> = [0, 1, 2].into();
+        assert!(!gueltiges_bingo(&karte(felder.clone(), vec![]), 3, &gezogen), "ohne Markierung kein Bingo");
+        assert!(gewonnen(&karte(felder.clone(), vec![]), 3, &gezogen), "Leitung sieht: Bingo möglich");
+        assert!(gueltiges_bingo(&karte(felder.clone(), vec![0, 1, 2]), 3, &gezogen));
+        let nur_zwei: HashSet<usize> = [0, 1].into();
+        assert!(!gueltiges_bingo(&karte(felder.clone(), vec![0, 1, 2]), 3, &nur_zwei), "falsch markiert");
+        // Diagonale ueber den Joker: Felder 0 und 8 markiert und gezogen
+        let diag: HashSet<usize> = [0, 7].into();
+        assert!(gueltiges_bingo(&karte(felder.clone(), vec![0, 8]), 3, &diag));
+        assert_eq!(
+            treffer(&karte(felder.clone(), vec![]), &HashSet::new()),
+            0,
+            "Joker zählt nicht als Treffer"
+        );
+        assert_eq!(falsch_markiert(&karte(felder, vec![0, 3]), &nur_zwei), 1);
+    }
+
+    #[test]
+    fn gleiche_namen_werden_unterschieden() {
+        let z = |n: &str, o: &str| (n.to_string(), o.to_string(), String::new());
+        let mut liste =
+            vec![z("Trupp", "FW"), z("trupp", "THW"), z("Zug", "FW"), z("Gruppe", "A"), z("Gruppe", "A")];
+        eindeutige_namen(&mut liste);
+        let namen: Vec<&str> = liste.iter().map(|(n, _, _)| n.as_str()).collect();
+        assert_eq!(namen, ["Trupp (FW)", "trupp (THW)", "Zug", "Gruppe (A)", "Gruppe (A) (2)"]);
     }
 
     #[test]

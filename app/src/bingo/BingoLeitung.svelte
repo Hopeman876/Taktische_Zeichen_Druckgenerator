@@ -12,6 +12,7 @@
     type BingoModus,
     type BingoZeichen,
     type LeitungAnsicht,
+    type MeldungZeile,
   } from "../lib/bingo";
 
   let { token }: { token: string } = $props();
@@ -36,16 +37,116 @@
   let joker = $state(true);
   let auswahl = $state<number[] | null>(null);
 
-  const stopp = folgen(
+  // ---------------------------------------------------------------------------------------------
+  // Bingo-Meldungen: Fenster, Signalton und blinkender Titel, damit keine Meldung untergeht
+  // ---------------------------------------------------------------------------------------------
+
+  const TITEL = "Bingo – Spielleitung";
+  const BLINKEN_MS = 1000;
+  const TON_HZ = [880, 1175];
+  const TON_DAUER_S = 0.18;
+  const TON_LAUTSTAERKE = 0.25;
+
+  /** Hoechste bereits angezeigte Meldungs-Nummer (`null` = noch nichts geladen). */
+  let gesehen: number | null = null;
+  let offen = $state<MeldungZeile[]>([]);
+  let blinker: ReturnType<typeof setInterval> | null = null;
+  let audio: AudioContext | null = null;
+
+  // Browser erlauben Ton erst nach einer Bedienung: beim ersten Klick freischalten
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      try {
+        audio ??= new AudioContext();
+        void audio.resume();
+      } catch {
+        // kein Audio verfuegbar
+      }
+    },
+    { once: true },
+  );
+
+  function signalton(): void {
+    try {
+      audio ??= new AudioContext();
+      void audio.resume();
+      const start = audio.currentTime;
+      TON_HZ.forEach((hz, i) => {
+        const osc = audio!.createOscillator();
+        const laut = audio!.createGain();
+        osc.frequency.value = hz;
+        laut.gain.value = TON_LAUTSTAERKE;
+        osc.connect(laut).connect(audio!.destination);
+        osc.start(start + i * TON_DAUER_S);
+        osc.stop(start + (i + 1) * TON_DAUER_S);
+      });
+    } catch {
+      // Ohne Audio (z. B. vom Browser blockiert) bleibt es beim Fenster
+    }
+  }
+
+  function titelBlinken(name: string): void {
+    if (blinker) clearInterval(blinker);
+    let an = false;
+    blinker = setInterval(() => {
+      an = !an;
+      document.title = an ? `BINGO! ${name}` : TITEL;
+    }, BLINKEN_MS);
+  }
+
+  function blinkenAus(): void {
+    if (blinker) clearInterval(blinker);
+    blinker = null;
+    document.title = TITEL;
+  }
+
+  function neueMeldungen(a: LeitungAnsicht): void {
+    const hoechste = Math.max(0, ...a.meldungen.map((m) => m.id));
+    if (gesehen === null) {
+      // Beim Oeffnen der Seite keine alten Meldungen als neu melden
+      gesehen = hoechste;
+      return;
+    }
+    const neu = a.meldungen.filter((m) => m.id > gesehen!);
+    gesehen = Math.max(gesehen, hoechste);
+    if (neu.length === 0) return;
+    offen = [...offen, ...neu];
+    signalton();
+    titelBlinken(neu[neu.length - 1].name);
+  }
+
+  function meldungSchliessen(): void {
+    offen = offen.slice(1);
+    if (offen.length === 0) blinkenAus();
+  }
+
+  async function ausMeldungBeenden(): Promise<void> {
+    offen = [];
+    blinkenAus();
+    await aktion({ aktion: "runde_beenden" });
+  }
+
+  const verfolgung = folgen(
     api.lesen,
     (a) => {
       ansicht = a;
       if (qr === null) void qrLaden(a.teilnahme);
+      neueMeldungen(a);
+      // Meldungen einer beendeten oder neuen Runde nicht mehr offen halten
+      if (!a.runde?.laeuft && offen.length > 0) {
+        offen = [];
+        blinkenAus();
+      }
     },
     () => (beendet = true),
     (f) => (verbindung = f),
   );
-  onDestroy(stopp);
+  onDestroy(() => {
+    verfolgung.stopp();
+    blinkenAus();
+    void audio?.close();
+  });
 
   api
     .zeichen()
@@ -101,6 +202,11 @@
   const letzte = $derived(runde && runde.gezogen.length > 0 ? namen[runde.gezogen[runde.gezogen.length - 1]] : null);
   const rest = $derived(runde ? runde.zeichen.length - runde.gezogen.length : 0);
   const wartende = $derived(ansicht?.teilnehmer.filter((t) => !t.karte).length ?? 0);
+  const aktuelleMeldung = $derived(offen[0] ?? null);
+  const meldungsKarte = $derived(
+    aktuelleMeldung ? (ansicht?.teilnehmer.find((t) => t.id === aktuelleMeldung.teilnehmer) ?? null) : null,
+  );
+  const gezogenSet = $derived(new Set(runde?.gezogen ?? []));
 </script>
 
 <main class="seite">
@@ -169,8 +275,9 @@
                 {#if !t.karte}
                   <span class="marke">{rundeLaeuft ? "ab nächster Runde" : "wartet"}</span>
                 {:else}
-                  <span class="muted">{t.treffer} Treffer · {t.markiert} markiert</span>
-                  {#if t.gewonnen}<span class="marke ok">Bingo möglich</span>{/if}
+                  <span class="muted">{t.treffer} von {t.felder_anzahl} gezogen · {t.markiert} markiert</span>
+                  {#if t.falsch > 0}<span class="marke warn">{t.falsch} falsch markiert</span>{/if}
+                  {#if t.gewonnen}<span class="marke ok" title="Volle Reihe aus gezogenen Zeichen – ob markiert, zeigt die Meldung">Bingo möglich</span>{/if}
                 {/if}
                 <span class="spacer"></span>
                 <button
@@ -276,6 +383,46 @@
         </div>
       </section>
     {/if}
+  {/if}
+  {#if aktuelleMeldung}
+    <div class="meldung-overlay" role="alertdialog" aria-modal="true" aria-labelledby="meldung-titel">
+      <div class="meldung-fenster" class:gueltig={aktuelleMeldung.gueltig}>
+        <h2 id="meldung-titel">BINGO! {aktuelleMeldung.name}</h2>
+        <p class="urteil">
+          {aktuelleMeldung.gueltig ? "Gültig ✓" : "Nicht gültig ✗"}
+          <span class="muted">nach {aktuelleMeldung.nach_ziehung} Ziehungen</span>
+        </p>
+        {#if !aktuelleMeldung.gueltig}
+          <p class="muted">Keine Reihe ist vollständig markiert und gezogen.</p>
+        {/if}
+        {#if meldungsKarte && meldungsKarte.felder.length > 0 && runde}
+          <div class="kontrolle" style:grid-template-columns="repeat({runde.groesse}, 1fr)">
+            {#each meldungsKarte.felder as f, i (i)}
+              {#if f === null}
+                <div class="kfeld joker">JOKER</div>
+              {:else}
+                <div
+                  class="kfeld"
+                  class:gezogen={gezogenSet.has(f)}
+                  class:markiert={meldungsKarte.markierte.includes(i)}
+                  title={namen[f]?.name ?? ""}
+                >
+                  {#if namen[f]}<img src={namen[f].bild} alt={namen[f].name ?? ""} />{/if}
+                </div>
+              {/if}
+            {/each}
+          </div>
+          <p class="legende muted">
+            <span class="probe gezogen"></span> gezogen · <span class="probe markiert"></span> markiert
+          </p>
+        {/if}
+        {#if offen.length > 1}<p class="muted">Weitere Meldungen: {offen.length - 1}</p>{/if}
+        <div class="knoepfe">
+          <button onclick={meldungSchliessen}>{offen.length > 1 ? "Nächste Meldung" : "Weiterspielen"}</button>
+          <button class="primary" onclick={ausMeldungBeenden}>Runde beenden</button>
+        </div>
+      </div>
+    </div>
   {/if}
 </main>
 
@@ -475,9 +622,119 @@
     padding-left: 22px;
     columns: 2;
   }
+  /* Bingo-Meldung: ueber allem, auch ueber der Beamer-Ansicht */
+  .meldung-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgba(10, 16, 24, 0.55);
+    display: grid;
+    place-items: center;
+    padding: 12px;
+  }
+  .meldung-fenster {
+    background: var(--panel);
+    border-radius: 12px;
+    border: 4px solid var(--danger);
+    box-shadow: var(--shadow);
+    padding: 20px;
+    width: min(560px, 100%);
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
+  }
+  .meldung-fenster.gueltig {
+    border-color: var(--ok);
+  }
+  .meldung-fenster h2 {
+    font-size: clamp(26px, 5vw, 40px);
+    color: var(--accent);
+  }
+  .urteil {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--danger);
+  }
+  .gueltig .urteil {
+    color: var(--ok);
+  }
+  .kontrolle {
+    display: grid;
+    gap: 3px;
+    background: var(--accent);
+    padding: 3px;
+    border-radius: 6px;
+  }
+  .kfeld {
+    aspect-ratio: 1;
+    background: #fff;
+    border-radius: 3px;
+    display: grid;
+    place-items: center;
+    position: relative;
+    opacity: 0.45;
+  }
+  .kfeld.gezogen {
+    opacity: 1;
+    background: #e7f6ec;
+  }
+  .kfeld img {
+    max-width: 90%;
+    max-height: 90%;
+    object-fit: contain;
+  }
+  .kfeld.markiert::after {
+    content: "";
+    position: absolute;
+    inset: 6%;
+    border: 4px solid var(--danger);
+    border-radius: 50%;
+  }
+  .kfeld.joker {
+    opacity: 1;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .legende {
+    font-size: 12px;
+  }
+  .probe {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    vertical-align: middle;
+    border-radius: 3px;
+  }
+  .probe.gezogen {
+    background: #e7f6ec;
+    border: 1px solid var(--ok);
+  }
+  .probe.markiert {
+    border: 2px solid var(--danger);
+    border-radius: 50%;
+  }
+  .meldung-fenster .knoepfe {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .meldung-fenster .knoepfe button {
+    font-size: 17px;
+    padding: 10px 18px;
+  }
   @media (max-width: 760px) {
     .spalten {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+  /* Zeilenumbrueche im Quelltext nicht anzeigen (global: white-space: pre-line) */
+  .hinweis {
+    white-space: normal;
   }
 </style>
