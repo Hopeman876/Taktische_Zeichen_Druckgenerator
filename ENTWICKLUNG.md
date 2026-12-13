@@ -63,7 +63,7 @@ cargo run -p tz-cli -- scan <vorlagenordner>     # Katalog als JSON
 cargo run -p tz-cli -- pruefen <vorlagenordner>  # alle Vorlagen laden: Lesefehler, fehlende Schriften
 cargo run -p tz-cli -- export auftrag.json       # Export laut Auftrag
 cargo run -p tz-cli -- vorschau zeichen.json vorschau.png 800
-cargo run -p tz-cli -- spiel spiel.json          # Memory/Quiz als PDF
+cargo run -p tz-cli -- spiel spiel.json          # Memory/Quiz/Bingo als PDF
 cargo run -p tz-cli -- spiel-vorschau spiel.json 1 seite.png 100   # Seite 1 des Spiels als PNG
 ```
 

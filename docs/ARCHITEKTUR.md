@@ -18,7 +18,8 @@ tz-core (crates/tz-core)              gesamte Fachlogik, ohne GUI, testbar
   │   ├── pdf.rs    svg2pdf-Chunks als Form-XObjects, Seiten mit pdf-writer
   │   ├── raster.rs PNG-Export, Vorschau, Miniaturen (resvg)
   │   └── bogen.rs  A4-Raster für Schnittbögen (Hoch-/Querformat automatisch)
-  ├── spiel.rs      Spiele Memory und Quiz: Kartenpaare, Seitenplan, PDF, Seitenvorschau
+  ├── spiel.rs      Spiele Memory, Quiz und Bingo: Karten, Seitenplan, PDF, Seitenvorschau
+  ├── bingo.rs      Bingo ohne Darstellung: Zufall mit Startwert, Auslosung der Karten, Gewinnprüfung
   └── job.rs        Export-Auftrag: parallel komponieren, Dateien schreiben, Bericht
 ```
 
@@ -70,9 +71,9 @@ die Grafiken so zwischen Kopien und Zeichen teilen.
   Das erste Zeichen des Auftrags wird mit eingezeichneten Linien (`schnittlinien: true`) in
   Originalgröße gesetzt, dazu Bemaßung, Legende und 100-mm-Kontrollmaß. A4 hoch, sonst quer, sonst
   so groß wie nötig. Dieselbe Seite liefert der Tauri-Befehl `massblatt_vorschau` (zoombar in der UI).
-  Spiele (Memory/Quiz) haben bewusst kein Maßblatt.
+  Spiele (Memory/Quiz/Bingo) haben bewusst kein Maßblatt.
 
-## Spiele (Memory, Quiz)
+## Spiele (Memory, Quiz, Bingo)
 
 `spiel.rs` baut auf denselben Kompositionen wie die Einzelzeichen auf. `spiel_config()` leitet aus der
 `DruckConfig` eine Karten-Konfiguration ab (S2, quadratisch `spiel.karte_mm`, ohne Beschnitt, Seitenrand
@@ -100,6 +101,17 @@ Zellbreite = (297 − 20 − 12) / Spalten, Zeilen je Seite begrenzt durch die S
 auf Folgeseiten mit fortlaufenden Zeilennummern weiter (`quiz_beschriftung_svg`). Standardanzahl:
 Memory 2 × Karten je Seite (40), Quiz Spalten × Zeilen je Seite (32). Jeder Export legt eine `SpielSession`
 (`*.tzdg-spiel.json`) ab.
+
+**Bingo** (`bingo.rs` + `spiel.rs`): `lose_karten` lost aus Startwert (`spiel.bingo_startwert`), Zeichenanzahl,
+Feldgröße (`spiel.bingo_feld`, 3–5) und Joker (`spiel.bingo_joker`, nur ungerade Größen) `spiel.bingo_karten`
+Spielerkarten aus. Der Zufallsgenerator ist bewusst ein eigener SplitMix64 statt einer Bibliothek: Derselbe
+Startwert muss auch in späteren Versionen dieselben Karten ergeben (Nachdruck, später Online-Bingo). Je Karte
+kommt kein Zeichen doppelt vor; gleiche Karten werden durch erneutes Losen vermieden, sonst gemeldet
+(`HinweisArt::SpielKarten`, Position 0 = Spiel als Ganzes). `BingoKarte::gewonnen` prüft Reihe, Spalte und
+Diagonalen (Joker zählt als getroffen). Seiten (`plane_bingo`): Spielerkarten → Ziehkarten (Textkarten wie Memory,
+mit Schnittkanten) → Kontrollliste (Raster und Karten wie die Quiz-Lösung, ohne Beschriftung). `bingo_seite`:
+5 × 5 einzeln auf A4 hoch (Felder 38 mm), 3 × 3 und 4 × 4 zu zweit auf A4 quer mit Schnittlinie; Titel, Joker,
+Feldrahmen und „Karte n von m · Startwert“ kommen als seitengroßes SVG (`spielerkarten_svg`).
 
 Oberfläche: `SpielDialog.svelte` (Zustand in `lib/spiel.svelte.ts`). Die Anzahl-Rückfragen (weniger/mehr
 Zeichen als angegeben) sind reine Bedienlogik; Karten, Seiten und Raster kommen aus `tz-core`.

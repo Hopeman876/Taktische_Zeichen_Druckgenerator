@@ -14,7 +14,7 @@ and PNG. The former Python/PyQt version (up to v0.8.x) lives in git history (las
 
 ```
 crates/tz-core/   Rendering core, no GUI, fully tested (start here for any print/layout logic)
-                  Games (Memory/Quiz): `spiel.rs`; UI: `SpielDialog.svelte`, `lib/spiel.svelte.ts`
+                  Games (Memory/Quiz/Bingo): `spiel.rs`, `bingo.rs`; UI: `SpielDialog.svelte`, `lib/spiel.svelte.ts`
 crates/tz-cli/    CLI `tzdg` (export from JSON job, preview, catalog)
 app/src/          UI (Svelte 5 runes): lib/store.svelte.ts (state), lib/api.ts, lib/types.ts
 app/src-tauri/    Thin Tauri command layer over tz-core (settings, dialogs, threads, progress)

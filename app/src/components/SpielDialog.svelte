@@ -155,7 +155,7 @@
   const QUIZ_SPALTEN_STANDARD = 8;
 
   $effect(() => {
-    // Standard der Spielart (Memory: mind. 2 volle Seitenbloecke, Quiz: 1 volle Seite) folgt den Einstellungen
+    // Standard der Spielart (Memory: mind. 2 volle Seitenbloecke, Quiz: 1 volle Seite, Bingo: 2 x Felder) folgt den Einstellungen
     const art = spiel.art;
     const config = $state.snapshot(store.config) as DruckConfig;
     api
@@ -165,6 +165,32 @@
       })
       .catch(() => {});
   });
+
+  /** Bingo: Feldgroessen, Grenzen der Spielerkarten und des Startwerts (der Kern prueft ebenfalls). */
+  const BINGO_FELDER = [3, 4, 5];
+  const BINGO_KARTEN_MAX = 500;
+  const STARTWERT_MAX = 999_999;
+
+  /** Ganzzahl in [min, max], sonst `ersatz`. */
+  function begrenzt(wert: unknown, min: number, max: number, ersatz: number): number {
+    const n = Math.round(Number(wert));
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : ersatz;
+  }
+
+  function bingoGeaendert(): void {
+    const c = store.config.spiel;
+    c.bingo_karten = begrenzt(c.bingo_karten, 1, BINGO_KARTEN_MAX, 1);
+    c.bingo_startwert = begrenzt(c.bingo_startwert, 0, STARTWERT_MAX, 1);
+    store.speichern();
+  }
+
+  /** Neuer zufaelliger Startwert: andere Karten. */
+  function neuWuerfeln(): void {
+    store.config.spiel.bingo_startwert = 1 + Math.floor(Math.random() * STARTWERT_MAX);
+    store.speichern();
+  }
+
+  const bingoJokerMoeglich = $derived(store.config.spiel.bingo_feld % 2 === 1);
 
   function spaltenGeaendert(): void {
     const c = store.config.spiel;
@@ -370,6 +396,48 @@
           />
         </label>
       {/if}
+      {#if spiel.art === "bingo"}
+        <label class="anzahl" title="Felder je Zeile und Spalte der Spielerkarten">
+          <span>Feld</span>
+          <select bind:value={store.config.spiel.bingo_feld} onchange={bingoGeaendert} disabled={exportLaeuft}>
+            {#each BINGO_FELDER as f (f)}<option value={f}>{f} × {f}</option>{/each}
+          </select>
+        </label>
+        <label class="anzahl" title={bingoJokerMoeglich ? "Mittleres Feld ist frei (zählt als getroffen)" : "Bei 4 × 4 gibt es keine Mitte"}>
+          <input
+            type="checkbox"
+            bind:checked={store.config.spiel.bingo_joker}
+            onchange={bingoGeaendert}
+            disabled={exportLaeuft || !bingoJokerMoeglich}
+          />
+          <span>Joker</span>
+        </label>
+        <label class="anzahl" title="Anzahl der Spielerkarten">
+          <span>Spielerkarten</span>
+          <input
+            type="number"
+            min="1"
+            max={BINGO_KARTEN_MAX}
+            step="1"
+            bind:value={store.config.spiel.bingo_karten}
+            onchange={bingoGeaendert}
+            disabled={exportLaeuft}
+          />
+        </label>
+        <label class="anzahl" title="Gleicher Startwert und gleiche Auswahl ergeben dieselben Karten (Nachdruck)">
+          <span>Startwert</span>
+          <input
+            type="number"
+            min="0"
+            max={STARTWERT_MAX}
+            step="1"
+            bind:value={store.config.spiel.bingo_startwert}
+            onchange={bingoGeaendert}
+            disabled={exportLaeuft}
+          />
+        </label>
+        <button onclick={neuWuerfeln} disabled={exportLaeuft} title="Neuen Startwert auslosen (andere Karten)">Neu würfeln</button>
+      {/if}
       <span class="status" class:warn={spiel.status !== "passt"}>{statusText}</span>
     </div>
 
@@ -509,11 +577,15 @@
               <img src={vorschau.bild} alt="Vorschau: {aktuelleSeite}" />
             </button>
             <p class="muted klein">
-              {vorschau.spalten} × {vorschau.zeilen} = {vorschau.pro_seite} Zeichen pro Seite · {vorschau.seiten.length} Seite(n) ·
-              Klick auf die Seite vergrößert sie
+              {#if spiel.art === "bingo"}
+                {store.config.spiel.bingo_karten} Spielerkarten mit {vorschau.spalten} × {vorschau.zeilen} Feldern ·
+              {:else}
+                {vorschau.spalten} × {vorschau.zeilen} = {vorschau.pro_seite} Zeichen pro Seite ·
+              {/if}
+              {vorschau.seiten.length} Seite(n) · Klick auf die Seite vergrößert sie
             </p>
             {#each vorschau.hinweise as h, i (i)}
-              <div class="hinweis">#{h.position} {h.zeichen}: {h.hinweis.text}</div>
+              <div class="hinweis">{#if h.position > 0}#{h.position} {h.zeichen}: {/if}{h.hinweis.text}</div>
             {/each}
           {:else}
             <p class="muted leer">Sobald Zeichen gewählt sind, erscheint hier die Vorschau der Druckbögen.</p>

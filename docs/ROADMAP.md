@@ -37,6 +37,8 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
       Druckbögen (Karten 50 mm einstellbar), Seitenvorschau mit Vergrößerung, CLI `tzdg spiel`
 - [x] Spiele: Zufallsauswahl aus angekreuzten Ordnern (rein zufällig oder gleichmäßig, ersetzen oder
       ergänzen), Auswahl mischen und per Ziehen oder Pfeilen umsortieren
+- [x] Spiel Bingo (Druck): Spielerkarten 3 × 3 bis 5 × 5 mit optionalem Joker, Auslosung per Startwert
+      (reproduzierbar), Ziehkarten, Kontrollliste, Gewinnprüfung im Kern (Grundlage für Online-Bingo)
 - [x] Schnelle Suche bei Tausenden Vorlagen: verzögertes Filtern, nur sichtbare Kacheln im DOM
 - [x] Alte Python-Version entfernt (liegt in der Git-Historie, letzter Stand: Commit `5499f7a`)
 
@@ -61,4 +63,4 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
 - [ ] Ablage des Installers in der Release-Struktur klären (nur bei Bedarf ausführen, z.B. wegen WebView2)
 - [ ] Code-Signing: vorerst nicht (kostenpflichtig) – EXE/Installer bleiben unsigniert
 - [ ] Auto-Update über das Tauri-Updater-Plugin
-- [ ] Optional: Web-Version (tz-core nach WebAssembly, ohne CMYK)
+- [ ] Web-Version im Docker-Container und Online-Bingo mit Links je Mitspieler (Plan: `docs/PLAN-WEB-BINGO.md`)

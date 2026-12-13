@@ -83,6 +83,8 @@ pub enum HinweisArt {
     GrafikKeinPlatz,
     RasterAufloesungNiedrig,
     SchriftInVorlageFehlt,
+    /// Spiel als Ganzes (z.B. Bingo: Karten ähneln sich oder sind doppelt).
+    SpielKarten,
 }
 
 /// Hinweis zur Komposition (fuer Bericht und Oberflaeche).

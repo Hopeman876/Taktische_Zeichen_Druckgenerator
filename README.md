@@ -110,7 +110,12 @@ PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe zu g
 - **Quiz:** A4 quer im „Schiffe versenken“-Stil (Standard 32 Zeichen = 8 Spalten A–H × 4 Zeilen, bis zu 12 Spalten)
   mit Spalten- und Zeilenbeschriftung; je Seite eine Quiz- und eine gleich angeordnete Lösungsseite,
   bei vielen Zeichen laufen die Zeilennummern auf den Folgeseiten weiter
-- Standardanzahl: Memory 40 Zeichen (mindestens 2 volle Bögen), Quiz 32; jeder Spiel-Export legt eine
+- **Bingo:** Spielerkarten mit ausgelosten Grafiken (3 × 3 bis 5 × 5, Standard 5 × 5 mit Joker in der Mitte),
+  Ziehkarten mit den Namen zum Ausschneiden und eine Kontrollliste für die Spielleitung; 5 × 5 liegt einzeln auf
+  A4 hoch, 3 × 3 und 4 × 4 zu zweit auf A4 quer. Gleicher **Startwert** ergibt dieselben Karten (Nachdruck),
+  „Neu würfeln“ lost neue aus
+- Standardanzahl: Memory 40 Zeichen (mindestens 2 volle Bögen), Quiz 32, Bingo doppelt so viele wie Felder
+  (5 × 5 mit Joker: 48); jeder Spiel-Export legt eine
   Sitzungsdatei `*.tzdg-spiel.json` ab (auch per `tzdg spiel` einlesbar)
 - Zeichen aus dem Katalog wählen, Anzahl vorgeben (mit Hinweis bei zu wenigen oder zu vielen Zeichen),
   Namen auf den Karten korrigieren und die Druckbögen vor dem Drucken in der **Vorschau** prüfen

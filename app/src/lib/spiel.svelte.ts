@@ -1,4 +1,4 @@
-// Zustand des Spiel-Dialogs (Memory, Quiz). Bleibt erhalten, wenn der Dialog geschlossen und
+// Zustand des Spiel-Dialogs (Memory, Quiz, Bingo). Bleibt erhalten, wenn der Dialog geschlossen und
 // wieder geoeffnet wird. Die Fachlogik (Karten, Seiten, Raster) liegt komplett in tz-core.
 
 import type { DruckConfig, Spielart, SpielAuftrag, SpielZeichen, VorlageInfo } from "./types";

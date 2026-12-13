@@ -13,7 +13,7 @@ export type GrafikPosition = "oben" | "mittig" | "unten";
 export type Layout = "s2" | "s1";
 export type BlankoArt = "leer" | "s1_leer" | "s1_linien" | "s1_linien_staerke";
 export type ExportFormat = "png" | "pdf_einzel" | "pdf_bogen";
-export type Spielart = "memory" | "quiz";
+export type Spielart = "memory" | "quiz" | "bingo";
 export type VorlageFormat = "svg" | "png" | "jpg" | "blanko";
 
 export type VorlageRef = { art: "datei"; pfad: string } | { art: "blanko"; blanko: BlankoArt };
@@ -83,6 +83,10 @@ export interface DruckConfig {
     karte_mm: number;
     rand_mm: number;
     quiz_spalten: number;
+    bingo_feld: number;
+    bingo_joker: boolean;
+    bingo_karten: number;
+    bingo_startwert: number;
   };
   grafik_max_mm: [number, number] | null;
 }
@@ -194,7 +198,7 @@ export interface SpielVorschauAntwort {
   zeilen: number;
 }
 
-/** Raster eines Spiels (Memory: Karten, Quiz: Zellen) plus vorgeschlagene Anzahl Zeichen. */
+/** Raster eines Spiels (Memory: Karten, Quiz: Zellen, Bingo: Feld einer Spielerkarte) plus vorgeschlagene Anzahl Zeichen. */
 export interface SpielRasterAntwort extends BogenLayout {
   standard_anzahl: number;
 }
