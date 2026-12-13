@@ -1,8 +1,17 @@
 <script lang="ts">
   // Einfuehrungstour: hebt nacheinander Bereiche hervor (data-tour="...") und erklaert sie.
-  import { TOUR_SCHRITTE } from "../lib/tour";
+  import { TOUR_SCHRITTE, type TourDialog } from "../lib/tour";
 
-  let { ende, ersterStart = false }: { ende: (nichtMehrZeigen: boolean) => void; ersterStart?: boolean } = $props();
+  let {
+    ende,
+    dialogSetzen,
+    ersterStart = false,
+  }: {
+    ende: (nichtMehrZeigen: boolean) => void;
+    /** Oeffnet den Dialog eines Schritts bzw. schliesst ihn (null), wenn der Schritt keinen braucht. */
+    dialogSetzen: (d: TourDialog | null) => void;
+    ersterStart?: boolean;
+  } = $props();
 
   const ABSTAND_PX = 12;
   const KARTE_BREITE_PX = 340;
@@ -41,11 +50,13 @@
   $effect(() => {
     void index;
     void karteEl;
-    // nach dem Rendern messen
-    requestAnimationFrame(messen);
+    dialogSetzen(schritt.dialog ?? null);
+    // nach dem Rendern messen (zwei Frames, damit ein gerade geoeffneter Dialog schon steht)
+    requestAnimationFrame(() => requestAnimationFrame(messen));
   });
 
   function beenden(): void {
+    dialogSetzen(null);
     ende(ersterStart ? nichtMehrZeigen : true);
   }
 
