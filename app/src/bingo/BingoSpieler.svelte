@@ -1,0 +1,273 @@
+<script lang="ts">
+  // Teilnehmer-Seite: beitreten mit Namen, warten, Karte spielen. Fuer das Handy gebaut.
+  import { onDestroy } from "svelte";
+  import { fehlerText, folgen, spielerApi, type SpielerAnsicht } from "../lib/bingo";
+
+  let { token }: { token: string } = $props();
+
+  const api = spielerApi(token);
+  let ansicht = $state<SpielerAnsicht | null>(null);
+  let bilder = $state<Record<number, string>>({});
+  let beendet = $state(false);
+  let verbindung = $state<string | null>(null);
+  let meldung = $state<string | null>(null);
+  let name = $state("");
+  let laeuft = $state(false);
+
+  const stopp = folgen(
+    api.lesen,
+    (a) => {
+      ansicht = a;
+      if (a.ich && a.ich.status !== "uebernahme" && Object.keys(bilder).length === 0) void bilderLaden();
+    },
+    () => (beendet = true),
+    (f) => (verbindung = f),
+  );
+  onDestroy(stopp);
+
+  async function bilderLaden(): Promise<void> {
+    try {
+      const liste = await api.bilder();
+      bilder = Object.fromEntries(liste.map((z) => [z.nr, z.bild]));
+    } catch {
+      // Bilder kommen mit der naechsten Aktualisierung erneut
+    }
+  }
+
+  async function beitreten(e: SubmitEvent): Promise<void> {
+    e.preventDefault();
+    if (laeuft) return;
+    laeuft = true;
+    meldung = null;
+    try {
+      await api.beitreten(name);
+    } catch (err) {
+      meldung = fehlerText(err);
+    } finally {
+      laeuft = false;
+    }
+  }
+
+  async function markieren(feld: number): Promise<void> {
+    const r = ansicht?.runde;
+    if (!r || !r.laeuft) return;
+    // Sofort anzeigen; der Server bestaetigt mit der naechsten Aktualisierung
+    r.markiert = r.markiert.includes(feld) ? r.markiert.filter((f) => f !== feld) : [...r.markiert, feld];
+    try {
+      await api.markieren(feld);
+    } catch (err) {
+      meldung = fehlerText(err);
+    }
+  }
+
+  async function bingo(): Promise<void> {
+    if (laeuft) return;
+    laeuft = true;
+    meldung = null;
+    try {
+      const r = await api.bingo();
+      meldung = r.gueltig ? "BINGO! Die Spielleitung sieht deine Meldung." : "Leider noch kein Bingo – es fehlt noch ein gezogenes Zeichen.";
+    } catch (err) {
+      meldung = fehlerText(err);
+    } finally {
+      laeuft = false;
+    }
+  }
+
+  const runde = $derived(ansicht?.runde ?? null);
+  const letzte = $derived(runde?.gezogen?.length ? runde.gezogen[runde.gezogen.length - 1] : null);
+</script>
+
+<main class="seite">
+  <header>
+    <h1>Bingo</h1>
+    {#if ansicht?.ich}<span class="muted">{ansicht.ich.name}</span>{/if}
+  </header>
+
+  {#if verbindung}<div class="hinweis fehler">Verbindung unterbrochen: {verbindung}</div>{/if}
+
+  {#if beendet}
+    <section class="karte-box">
+      <h2>Spiel beendet</h2>
+      <p>Die Spielleitung hat diese Spielsitzung beendet. Danke fürs Mitspielen!</p>
+    </section>
+  {:else if !ansicht}
+    <p class="muted">Lade …</p>
+  {:else if !ansicht.ich}
+    <form class="karte-box" onsubmit={beitreten}>
+      <h2>Mitspielen</h2>
+      <p class="muted">Gib einen Namen ein, unter dem dich die Spielleitung sieht. Er gilt nur für dieses Spiel.</p>
+      <input bind:value={name} maxlength="30" autocomplete="nickname" placeholder="Dein Name" aria-label="Dein Name" />
+      <button class="primary gross" type="submit" disabled={laeuft || name.trim() === ""}>Beitreten</button>
+    </form>
+  {:else if ansicht.ich.status === "uebernahme"}
+    <section class="karte-box">
+      <h2>Warte auf die Spielleitung</h2>
+      <p>
+        Den Namen „{ansicht.ich.name}“ gibt es schon. Die Spielleitung muss bestätigen, dass du es bist – dann
+        geht es auf diesem Gerät weiter.
+      </p>
+    </section>
+  {:else if !runde}
+    <section class="karte-box">
+      <h2>Du bist dabei!</h2>
+      {#if ansicht.runde_laeuft}
+        <p>Die Runde läuft bereits. Du spielst ab der nächsten Runde mit.</p>
+      {:else}
+        <p>Warte, bis die Spielleitung die Runde startet. Deine Karte erscheint dann hier.</p>
+      {/if}
+      <p class="muted">{ansicht.mitspieler} Mitspieler</p>
+    </section>
+  {:else}
+    <div class="status">
+      <span>Runde {runde.nr}</span>
+      <span class="muted">{runde.anzahl_gezogen} gezogen</span>
+      {#if !runde.laeuft}<strong>Runde beendet</strong>{/if}
+    </div>
+    {#if letzte}
+      <div class="letzte" aria-live="polite">Gezogen: <strong>{letzte.name}</strong></div>
+    {/if}
+    <div class="raster" style:grid-template-columns="repeat({runde.groesse}, 1fr)">
+      {#each runde.felder as f, i (i)}
+        {#if f === null}
+          <div class="feld joker">JOKER</div>
+        {:else}
+          <button
+            class="feld"
+            class:markiert={runde.markiert.includes(i)}
+            onclick={() => markieren(i)}
+            disabled={!runde.laeuft}
+            aria-pressed={runde.markiert.includes(i)}
+            aria-label="Feld {i + 1}"
+          >
+            {#if bilder[f]}<img src={bilder[f]} alt="" />{/if}
+          </button>
+        {/if}
+      {/each}
+    </div>
+    {#if meldung}<div class="hinweis" class:ok={meldung.startsWith("BINGO")}>{meldung}</div>{/if}
+    {#if runde.laeuft}
+      <button class="primary gross bingo" onclick={bingo} disabled={laeuft}>Bingo!</button>
+    {/if}
+    {#if runde.gezogen && runde.gezogen.length > 1}
+      <details>
+        <summary>Bisher gezogen ({runde.gezogen.length})</summary>
+        <ol>
+          {#each runde.gezogen as g (g.nr)}<li>{g.name}</li>{/each}
+        </ol>
+      </details>
+    {/if}
+  {/if}
+  {#if meldung && !runde}<div class="hinweis fehler">{meldung}</div>{/if}
+</main>
+
+<style>
+  .seite {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: max(12px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    color: var(--accent);
+  }
+  h2 {
+    margin: 0 0 6px;
+    font-size: 18px;
+  }
+  .karte-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .karte-box p {
+    margin: 0;
+  }
+  input {
+    font-size: 17px;
+    padding: 10px;
+  }
+  .gross {
+    font-size: 18px;
+    padding: 12px;
+  }
+  .status {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+  }
+  .letzte {
+    background: var(--accent-soft);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    font-size: 18px;
+  }
+  .raster {
+    display: grid;
+    gap: 4px;
+    background: var(--accent);
+    padding: 4px;
+    border-radius: 8px;
+  }
+  .feld {
+    aspect-ratio: 1;
+    background: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 4px;
+    display: grid;
+    place-items: center;
+    position: relative;
+    min-width: 0;
+  }
+  .feld img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+  .feld.markiert::after {
+    content: "";
+    position: absolute;
+    inset: 6%;
+    border: 5px solid var(--danger);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .feld:disabled {
+    cursor: default;
+    opacity: 1;
+  }
+  .joker {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .bingo {
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .hinweis.ok {
+    background: #e7f6ec;
+    color: var(--ok);
+    font-weight: 600;
+  }
+  details ol {
+    margin: 6px 0 0;
+    padding-left: 22px;
+  }
+</style>

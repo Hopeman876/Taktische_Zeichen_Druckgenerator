@@ -1,4 +1,4 @@
-//! SQLite-Datenbank: Sitzungen (spaeter auch die Online-Bingo-Runden).
+//! SQLite-Datenbank: Sitzungen des Druckgenerators und Online-Bingo (siehe `db_bingo.rs`).
 //!
 //! Gespeichert wird nur der SHA-256-Hash eines Sitzungs-Tokens, nie das Token selbst.
 //! Das Schema wird ueber `PRAGMA user_version` additiv fortgeschrieben.
@@ -9,12 +9,67 @@ use std::sync::{Arc, Mutex};
 use rusqlite::{params, Connection, OptionalExtension};
 
 /// Schritte des Schemas; Index + 1 = `user_version` nach dem Schritt. Nur anhaengen, nie aendern.
-const MIGRATIONEN: &[&str] = &["CREATE TABLE sitzung (
+const MIGRATIONEN: &[&str] = &[
+    "CREATE TABLE sitzung (
         token_hash TEXT PRIMARY KEY,
         angelegt   INTEGER NOT NULL,
         ablauf     INTEGER NOT NULL
     );
-    CREATE INDEX sitzung_ablauf ON sitzung(ablauf);"];
+    CREATE INDEX sitzung_ablauf ON sitzung(ablauf);",
+    // Online-Bingo: eine Spielsitzung mit Zeichen-Pool, Teilnehmern und mehreren Runden
+    "CREATE TABLE bingo_sitzung (
+        id             TEXT PRIMARY KEY,
+        leitung_hash   TEXT NOT NULL UNIQUE,
+        teilnahme_hash TEXT NOT NULL UNIQUE,
+        modus          TEXT NOT NULL,
+        angelegt       INTEGER NOT NULL,
+        aktiv          INTEGER NOT NULL
+    );
+    CREATE INDEX bingo_sitzung_aktiv ON bingo_sitzung(aktiv);
+    CREATE TABLE bingo_zeichen (
+        sitzung_id TEXT NOT NULL REFERENCES bingo_sitzung(id) ON DELETE CASCADE,
+        nr         INTEGER NOT NULL,
+        name       TEXT NOT NULL,
+        bild       TEXT NOT NULL,
+        PRIMARY KEY (sitzung_id, nr)
+    );
+    CREATE TABLE bingo_teilnehmer (
+        id              INTEGER PRIMARY KEY,
+        sitzung_id      TEXT NOT NULL REFERENCES bingo_sitzung(id) ON DELETE CASCADE,
+        name            TEXT NOT NULL COLLATE NOCASE,
+        geraet_hash     TEXT UNIQUE,
+        uebernahme_hash TEXT UNIQUE,
+        aktiv           INTEGER NOT NULL DEFAULT 0,
+        angelegt        INTEGER NOT NULL,
+        UNIQUE (sitzung_id, name)
+    );
+    CREATE TABLE bingo_runde (
+        id          INTEGER PRIMARY KEY,
+        sitzung_id  TEXT NOT NULL REFERENCES bingo_sitzung(id) ON DELETE CASCADE,
+        nr          INTEGER NOT NULL,
+        groesse     INTEGER NOT NULL,
+        joker       INTEGER NOT NULL,
+        reihenfolge TEXT NOT NULL,
+        gezogen     INTEGER NOT NULL DEFAULT 0,
+        laeuft      INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE INDEX bingo_runde_sitzung ON bingo_runde(sitzung_id, nr);
+    CREATE TABLE bingo_karte (
+        runde_id      INTEGER NOT NULL REFERENCES bingo_runde(id) ON DELETE CASCADE,
+        teilnehmer_id INTEGER NOT NULL REFERENCES bingo_teilnehmer(id) ON DELETE CASCADE,
+        felder        TEXT NOT NULL,
+        markiert      TEXT NOT NULL DEFAULT '[]',
+        PRIMARY KEY (runde_id, teilnehmer_id)
+    );
+    CREATE TABLE bingo_meldung (
+        id            INTEGER PRIMARY KEY,
+        runde_id      INTEGER NOT NULL REFERENCES bingo_runde(id) ON DELETE CASCADE,
+        teilnehmer_id INTEGER NOT NULL REFERENCES bingo_teilnehmer(id) ON DELETE CASCADE,
+        nach_ziehung  INTEGER NOT NULL,
+        gueltig       INTEGER NOT NULL,
+        zeitpunkt     INTEGER NOT NULL
+    );",
+];
 
 /// Gemeinsam genutzte Verbindung (Zugriffe sind kurz, ein Mutex genuegt).
 #[derive(Clone)]
@@ -22,7 +77,7 @@ pub struct Db(Arc<Mutex<Connection>>);
 
 pub type DbErgebnis<T> = Result<T, String>;
 
-fn fehler(e: impl std::fmt::Display) -> String {
+pub(crate) fn fehler(e: impl std::fmt::Display) -> String {
     format!("Datenbank: {e}")
 }
 
@@ -52,7 +107,7 @@ impl Db {
         Ok(Self(Arc::new(Mutex::new(verbindung))))
     }
 
-    fn mit<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> DbErgebnis<T> {
+    pub(crate) fn mit<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> DbErgebnis<T> {
         let verbindung = self.0.lock().map_err(|_| "Datenbank: Sperre verloren".to_string())?;
         f(&verbindung).map_err(fehler)
     }

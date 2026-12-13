@@ -7,6 +7,7 @@ use tokio::sync::broadcast;
 use tz_core::fonts::Fonts;
 use tz_core::job::GrafikCache;
 
+use crate::bingo::Staende;
 use crate::db::Db;
 use crate::konfig::Konfig;
 use crate::zugang::Fehlversuche;
@@ -24,6 +25,8 @@ pub struct Zustand {
     /// Fortschritt der Exporte als JSON (Server-Sent Events).
     pub fortschritt: broadcast::Sender<String>,
     pub fehlversuche: Fehlversuche,
+    /// Aenderungsstaende der Online-Bingo-Sitzungen (Live-Abfragen).
+    pub bingo: Staende,
 }
 
 pub type Geteilt = Arc<Zustand>;
@@ -38,6 +41,7 @@ impl Zustand {
             abbruch: Arc::new(AtomicBool::new(false)),
             fortschritt: broadcast::channel(FORTSCHRITT_PUFFER).0,
             fehlversuche: Fehlversuche::default(),
+            bingo: Staende::default(),
         }
     }
 

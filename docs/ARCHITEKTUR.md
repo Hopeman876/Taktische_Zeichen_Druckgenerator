@@ -164,7 +164,7 @@ Oberfläche ist für beide Hüllen dieselbe; Unterschiede kapseln `lib/api.ts` (
 
 | Was | Wo im Container | Variable |
 |---|---|---|
-| Datenbank (Sitzungen) | `/app/data/tzdg-web.db` | `DATA_DIR` |
+| Datenbank (Sitzungen, Online-Bingo) | `/app/data/tzdg-web.db` | `DATA_DIR` |
 | Einstellungen | `/app/data/settings.json` | `DATA_DIR` |
 | Exporte (24 h, dann gelöscht) | `/app/data/exporte/<zufällig>/` | `DATA_DIR` |
 | Vorlagen (nur lesend) | `/app/vorlagen` | `VORLAGEN_DIR` |
@@ -192,3 +192,32 @@ Oberfläche ist für beide Hüllen dieselbe; Unterschiede kapseln `lib/api.ts` (
 tini als PID 1, Build-Probe `tz-web selbsttest`, Healthcheck `tz-web health` (alle 2 Minuten),
 erste Logzeile mit Version und Build-Datum. Image auf GHCR, Trivy-Scan, Neubau des letzten
 Releases alle zwei Wochen, Dependabot für cargo, npm, Docker und Actions.
+
+### Online-Bingo (`crates/tz-web/src/bingo.rs`, `db_bingo.rs`, `app/src/bingo/`)
+
+Eine **Spielsitzung** hat einen Leitungs-Link und einen gemeinsamen Teilnahme-Link; darin
+werden nacheinander **Runden** gespielt (Festlegungen: `docs/PLAN-WEB-BINGO.md`, Phase 3).
+
+- **Tokens:** 256 Bit Zufall, in der Datenbank nur als SHA-256-Hash. Im Browser stehen sie nur
+  im URL-Fragment (`/bingo#l=…`, `/bingo#t=…`) und gehen als Header (`x-bingo-leitung`,
+  `x-bingo-teilnahme`) an den Server – so landen sie weder in Logs noch in Referrern, und die
+  eigenen Header schützen zugleich vor CSRF. Das Teilnahme-Token wird aus dem Leitungs-Token
+  abgeleitet (Hash), damit die Leitung den Link jederzeit wieder anzeigen kann.
+- **Teilnehmer** erhalten beim Beitreten ein Geräte-Cookie (`tzdg_bingo`, `HttpOnly`,
+  `Path=/api/bingo`). Gibt ein anderes Gerät denselben Namen ein, entsteht eine
+  Übernahme-Anfrage; erst nach Zustimmung der Leitung gilt das neue Gerät, das alte verliert
+  den Zugang. Falsche Teilnahme-Tokens zählen als Fehlversuche (Sperre wie beim Zugangscode).
+- **Runden:** Beim Start werden alle Teilnehmer aufgenommen und die Karten mit
+  `tz_core::bingo::lose_karten` ausgelost (Startwert aus der Zufallsquelle). Die
+  Zugreihenfolge wird beim Start gemischt und gespeichert; „Ziehen“ zählt nur weiter. Die
+  Gewinnprüfung (`BingoKarte::gewonnen`) läuft gegen die gezogenen Zeichen, nicht gegen die
+  Markierungen. Je Sitzung bleibt nur die aktuelle Runde gespeichert.
+- **Zeichen:** Beim Anlegen einmal als PNG (256 px, Data-URL) in `bingo_zeichen` gespeichert.
+  Teilnehmer bekommen die Bilder **ohne Namen** (die Namen zu erkennen ist das Spiel); im
+  Modus „verteilt“ nur die Namen der bereits gezogenen Zeichen. Je Runde wählt die Leitung
+  eine Teilmenge dieser Zeichen.
+- **Live:** Long-Polling statt SSE (`GET …?stand=n` antwortet sofort bei einer Änderung, sonst
+  nach 25 s). Grund: Header-Tokens lassen sich mit `EventSource` nicht senden, und Long-Polling
+  läuft ohne Sonderkonfiguration durch Reverse-Proxys.
+- **Löschen:** „Spielsitzung beenden“ löscht per `ON DELETE CASCADE` alles; der stündliche
+  Aufräumlauf löscht Sitzungen ohne Aktivität seit 7 Tagen.

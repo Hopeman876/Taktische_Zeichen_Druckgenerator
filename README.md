@@ -196,9 +196,31 @@ ZIP); der Vorlagenordner kommt von der NAS und wird nur gelesen.
    `COOKIE_SECURE=false` setzen.
 
 Alle, die den Zugangscode kennen, arbeiten mit denselben Einstellungen. Exporte bleiben 24 Stunden
-zum Herunterladen auf dem Server und werden danach gelöscht. Updates: Das Image `:latest` wird zu
+zum Herunterladen auf dem Server und werden danach gelöscht. Für **Online-Bingo** müssen die
+Teilnehmer die Adresse `/bingo` von außen erreichen können (ohne Zugangscode, geschützt durch den
+geheimen Link). Updates: Das Image `:latest` wird zu
 jedem Release und alle zwei Wochen mit Sicherheitsupdates neu gebaut – in Dockhand den Stack neu
 laden. Alte Images sammeln sich dabei an und sollten gelegentlich aufgeräumt werden.
+
+### Online-Bingo am Handy
+
+In der Web-Version lässt sich Bingo auch **ohne Ausdruck** spielen:
+
+1. Im Dialog **„Spiele…“** Bingo wählen, die Zeichen auswählen, den Modus festlegen
+   (**Vor Ort**: gezogene Zeichen nur bei der Spielleitung, z. B. am Beamer · **Verteilt**: auch
+   auf allen Handys) und **„Online spielen…“** klicken. Es öffnet sich die Seite der
+   Spielleitung – sie ist dein Leitungs-Link, also als Lesezeichen speichern.
+2. Die Teilnehmer öffnen den **gemeinsamen Teilnahme-Link** (oder scannen den QR-Code) und
+   geben einen Namen ein. Konten oder den Zugangscode brauchen sie nicht.
+3. Sind alle da, startet die Spielleitung die Runde (Feld 3 × 3 bis 5 × 5, Joker, Auswahl der
+   Zeichen). Erst dann bekommt jeder seine **eigene Karte**.
+4. Die Spielleitung zieht per Knopf, die Teilnehmer tippen ihre Felder an und melden
+   **„Bingo!“**. Der Server prüft die Meldung gegen die gezogenen Zeichen.
+5. Unter demselben Link lassen sich **beliebig viele Runden** spielen. Wer während einer Runde
+   dazukommt, spielt ab der nächsten mit. Wechselt jemand das Gerät, bestätigt die Spielleitung
+   die Übernahme seines Namens.
+6. **„Spielsitzung beenden“** löscht alles; ohne Aktivität wird eine Spielsitzung nach 7 Tagen
+   gelöscht.
 
 ## Häufige Fragen
 

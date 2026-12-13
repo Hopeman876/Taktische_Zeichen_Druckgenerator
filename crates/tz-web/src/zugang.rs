@@ -35,13 +35,13 @@ const SEKUNDEN_JE_STUNDE: i64 = 3600;
 pub struct Fehlversuche(Mutex<HashMap<String, (u32, Instant)>>);
 
 impl Fehlversuche {
-    fn gesperrt(&self, adresse: &str) -> bool {
+    pub(crate) fn gesperrt(&self, adresse: &str) -> bool {
         let Ok(mut map) = self.0.lock() else { return true };
         map.retain(|_, (_, seit)| seit.elapsed() < FEHLVERSUCH_FENSTER);
         map.get(adresse).is_some_and(|(n, _)| *n >= MAX_FEHLVERSUCHE)
     }
 
-    fn merken(&self, adresse: &str) {
+    pub(crate) fn merken(&self, adresse: &str) {
         if let Ok(mut map) = self.0.lock() {
             map.entry(adresse.to_string()).or_insert((0, Instant::now())).0 += 1;
         }
@@ -75,20 +75,25 @@ pub fn jetzt() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
-/// Wert des Sitzungs-Cookies aus der Anfrage.
-fn cookie(headers: &HeaderMap) -> Option<String> {
+/// Wert eines Cookies aus der Anfrage (leere Werte zaehlen nicht).
+pub fn cookie_wert(headers: &HeaderMap, gesucht: &str) -> Option<String> {
     headers
         .get_all(header::COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(';'))
         .filter_map(|teil| teil.trim().split_once('='))
-        .find(|(name, _)| *name == COOKIE_NAME)
+        .find(|(name, wert)| *name == gesucht && !wert.is_empty())
         .map(|(_, wert)| wert.to_string())
 }
 
+/// Wert des Sitzungs-Cookies aus der Anfrage.
+fn cookie(headers: &HeaderMap) -> Option<String> {
+    cookie_wert(headers, COOKIE_NAME)
+}
+
 /// Client-Adresse fuer die Begrenzung der Fehlversuche.
-fn adresse(z: &Geteilt, headers: &HeaderMap, peer: Option<SocketAddr>) -> String {
+pub(crate) fn adresse(z: &Geteilt, headers: &HeaderMap, peer: Option<SocketAddr>) -> String {
     let weitergeleitet = z
         .konfig
         .proxy_vertrauen

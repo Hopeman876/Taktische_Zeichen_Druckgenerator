@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { api, fehlerText, istWeb } from "../lib/api";
+  import { leitungsLink, MODI as BINGO_MODI, sitzungAnlegen, type BingoModus } from "../lib/bingo";
   import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
   import { spiel, vorlagenSchluessel } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
@@ -336,6 +337,37 @@
     if (!exportLaeuft) schliessen();
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // Online-Bingo (nur Web-Version): Spielsitzung mit der Auswahl anlegen, Leitung im neuen Tab
+  // ---------------------------------------------------------------------------------------------
+
+  /** Kleinste Karte (3 x 3 mit Joker) braucht so viele Zeichen. */
+  const ONLINE_MIN_ZEICHEN = 8;
+  let onlineModus = $state<BingoModus>("vor_ort");
+  let onlineLaeuft = $state(false);
+
+  async function onlineStarten(): Promise<void> {
+    if (onlineLaeuft) return;
+    if (spiel.auswahl.length < ONLINE_MIN_ZEICHEN) {
+      exportFehler = `Für Online-Bingo bitte mindestens ${ONLINE_MIN_ZEICHEN} Zeichen auswählen.`;
+      return;
+    }
+    // Tab sofort öffnen (sonst blockiert der Browser das Popup nach dem await)
+    const tab = window.open("", "_blank");
+    onlineLaeuft = true;
+    exportFehler = null;
+    try {
+      const token = await sitzungAnlegen(spiel.zeichen(), onlineModus);
+      if (tab) tab.location.href = leitungsLink(token);
+      else location.href = leitungsLink(token);
+    } catch (e) {
+      tab?.close();
+      exportFehler = fehlerText(e);
+    } finally {
+      onlineLaeuft = false;
+    }
+  }
+
   const aktuelleSeite = $derived(vorschau?.seiten[seite] ?? "");
   const statusText = $derived(
     spiel.status === "zu_wenig"
@@ -621,6 +653,16 @@
         </div>
       {/if}
       <span class="spacer"></span>
+      {#if istWeb && spiel.art === "bingo"}
+        <span class="online" title="Bingo am Handy: ein Link für alle, Karten nach Bestätigung der Spielleitung">
+          <select bind:value={onlineModus} aria-label="Modus für Online-Bingo" disabled={onlineLaeuft}>
+            {#each BINGO_MODI as m (m.id)}<option value={m.id} title={m.text}>{m.label}</option>{/each}
+          </select>
+          <button onclick={onlineStarten} disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}>
+            Online spielen…
+          </button>
+        </span>
+      {/if}
       <button onclick={zu} disabled={exportLaeuft}>Schließen</button>
       <button
         class="primary"
@@ -1004,5 +1046,9 @@
       min-width: 0;
       flex-basis: 100%;
     }
+  }
+  .online {
+    display: flex;
+    gap: 4px;
   }
 </style>

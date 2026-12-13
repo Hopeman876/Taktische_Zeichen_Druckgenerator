@@ -19,6 +19,8 @@ crates/tz-cli/    CLI `tzdg` (export from JSON job, preview, catalog)
 crates/tz-befehle/ commands shared by desktop app and web server (preview, games, settings)
 crates/tz-web/    web server for the Docker version (axum, SQLite sessions, access code, downloads)
                   `tz-web health` (healthcheck), `tz-web selbsttest` (build probe)
+                  Online-Bingo: `bingo.rs` (handlers, long-polling), `db_bingo.rs` (SQLite schema 2);
+                  UI in `app/src/bingo/` (route `/bingo#l=`/`#t=`, no access code)
 app/src/          UI (Svelte 5 runes): lib/store.svelte.ts (state), lib/api.ts, lib/types.ts
                   runs in Tauri AND in the browser: lib/api.ts switches invoke/fetch (`istWeb`),
                   lib/plattform.ts wraps file dialogs vs. download/upload; phone layout < 760px

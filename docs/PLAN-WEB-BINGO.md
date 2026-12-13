@@ -1,6 +1,6 @@
 # Plan: Web-Version (Docker) und Bingo
 
-Stand: 2026-12-13 · Status: **freigegeben**; Phase 1 und 2 umgesetzt, Phase 3 offen
+Stand: 2026-12-13 · Status: **freigegeben**; Phase 1 bis 3 umgesetzt, Phase 4 (Doku-Abschluss) offen
 
 Kennzeichnung: **[fest]** = von dir vorgegeben · **[Standard]** = aus dem Webapp-Baukasten
 bzw. den Projektregeln · **[offen]** = noch zu klären (Fragen am Ende des Chats).
@@ -115,6 +115,13 @@ Festlegungen in `docs/ARCHITEKTUR.md`.
 Festgelegt am 2026-12-13: **ein gemeinsamer Link** je Spielsitzung, temporäre Namen, Start
 der Karten erst nach Bestätigung der Leitung, **mehrere Runden unter demselben Link**. [fest]
 
+**Umgesetzt (2026-12-13):** Server `crates/tz-web/src/bingo.rs` + `db_bingo.rs` (Schema 2),
+Seiten `app/src/bingo/` (Leitung, Teilnehmer), Start aus dem Spiele-Dialog („Online spielen…“).
+Abweichungen: Live-Aktualisierung per **Long-Polling** statt SSE (Tokens im Header, Proxy-fest);
+die Zeichen einer Runde sind eine **Teilmenge der beim Anlegen gewählten Zeichen** (neue Zeichen
+= neue Spielsitzung); Bilder liegen als Data-URL in SQLite statt als Dateien; keine
+Übersichts-PDF mit Einzel-Links (es gibt nur noch einen Link).
+
 **Begriffe:** Eine **Spielsitzung** hat einen Teilnahme-Link und einen Leitungs-Link. In ihr
 werden nacheinander mehrere **Runden** gespielt; jede Runde hat eigene Karten und Ziehungen.
 
@@ -157,8 +164,8 @@ feldgroesse, joker, status) · `karte` (runde_id, teilnehmer_id, felder-JSON, ma
 `ziehung` (runde_id, nr, zeichen_index, zeitpunkt) · `meldung` (runde_id, teilnehmer_id,
 zeitpunkt, gueltig).
 
-**Grafiken für Online-Karten:** Sie werden beim Anlegen der Sitzung einmal als PNG bzw. SVG
-gerendert und im Datenordner abgelegt. Die Teilnehmer-Endpunkte geben nur die Grafiken
+**Grafiken für Online-Karten:** Sie werden beim Anlegen der Sitzung einmal als PNG gerendert
+und in der Datenbank abgelegt. Die Teilnehmer-Endpunkte geben nur die Grafiken
 ihrer eigenen Sitzung heraus, nie den ganzen Vorlagenkatalog.
 
 ## Zugriff ohne Konten

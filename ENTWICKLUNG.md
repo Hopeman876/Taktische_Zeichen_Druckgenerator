@@ -88,6 +88,10 @@ ZUGANG_CODE=testcode123 COOKIE_SECURE=false PORT=18946 STATIC_DIR=app/dist \
 | `PROXY_VERTRAUEN` | `false` | Client-Adresse aus `X-Forwarded-For` (Sperre nach Fehlversuchen) |
 | `TZ` | `Europe/Berlin` (Image) | Zeitzone für Ordnernamen und Logs |
 
+**Online-Bingo** läuft unter `/bingo` ohne Zugangscode (Leitung: `/bingo#l=<token>`,
+Teilnehmer: `/bingo#t=<token>`); Schnittstellen unter `/api/bingo/…`, beschrieben in
+`crates/tz-web/src/bingo.rs`. Nur das Anlegen (`POST /api/bingo/sitzung`) braucht die Anmeldung.
+
 Unterbefehle: `tz-web health` (Healthcheck, Exit-Code 0/1) und `tz-web selbsttest`
 (SQLite, Schriften, PDF, Zeitzone; läuft als Build-Probe im Dockerfile).
 
