@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { open } from "@tauri-apps/plugin-dialog";
   import { onDestroy } from "svelte";
-  import { api, fehlerText } from "../lib/api";
+  import { api, fehlerText, istWeb } from "../lib/api";
+  import { leitungsLink, MODI as BINGO_MODI, sitzungAnlegen, type BingoModus } from "../lib/bingo";
+  import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
   import { spiel, vorlagenSchluessel } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
   import { filtereVorlagen, SUCHE_VERZOEGERUNG_MS } from "../lib/suche";
@@ -155,7 +156,7 @@
   const QUIZ_SPALTEN_STANDARD = 8;
 
   $effect(() => {
-    // Standard der Spielart (Memory: mind. 2 volle Seitenbloecke, Quiz: 1 volle Seite) folgt den Einstellungen
+    // Standard der Spielart (Memory: mind. 2 volle Seitenbloecke, Quiz: 1 volle Seite, Bingo: 2 x Felder) folgt den Einstellungen
     const art = spiel.art;
     const config = $state.snapshot(store.config) as DruckConfig;
     api
@@ -165,6 +166,32 @@
       })
       .catch(() => {});
   });
+
+  /** Bingo: Feldgroessen, Grenzen der Spielerkarten und des Startwerts (der Kern prueft ebenfalls). */
+  const BINGO_FELDER = [3, 4, 5];
+  const BINGO_KARTEN_MAX = 500;
+  const STARTWERT_MAX = 999_999;
+
+  /** Ganzzahl in [min, max], sonst `ersatz`. */
+  function begrenzt(wert: unknown, min: number, max: number, ersatz: number): number {
+    const n = Math.round(Number(wert));
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : ersatz;
+  }
+
+  function bingoGeaendert(): void {
+    const c = store.config.spiel;
+    c.bingo_karten = begrenzt(c.bingo_karten, 1, BINGO_KARTEN_MAX, 1);
+    c.bingo_startwert = begrenzt(c.bingo_startwert, 0, STARTWERT_MAX, 1);
+    store.speichern();
+  }
+
+  /** Neuer zufaelliger Startwert: andere Karten. */
+  function neuWuerfeln(): void {
+    store.config.spiel.bingo_startwert = 1 + Math.floor(Math.random() * STARTWERT_MAX);
+    store.speichern();
+  }
+
+  const bingoJokerMoeglich = $derived(store.config.spiel.bingo_feld % 2 === 1);
 
   function spaltenGeaendert(): void {
     const c = store.config.spiel;
@@ -253,8 +280,8 @@
   onDestroy(() => abmelden?.());
 
   async function zielWaehlen(): Promise<void> {
-    const o = await open({ directory: true, defaultPath: store.ausgabeOrdner, title: "Ausgabeordner wählen" });
-    if (typeof o === "string" && store.einstellungen) {
+    const o = await ordnerWaehlen("Ausgabeordner wählen", store.ausgabeOrdner);
+    if (o && store.einstellungen) {
       store.einstellungen.ausgabe_ordner = o;
       store.speichern();
     }
@@ -309,6 +336,47 @@
   function zu(): void {
     if (!exportLaeuft) schliessen();
   }
+
+  // ---------------------------------------------------------------------------------------------
+  // Online-Bingo (nur Web-Version): Spielsitzung mit der Auswahl anlegen, Leitung im neuen Tab
+  // ---------------------------------------------------------------------------------------------
+
+  /** Kleinste Karte (3 x 3 mit Joker) braucht so viele Zeichen. */
+  const ONLINE_MIN_ZEICHEN = 8;
+  let onlineModus = $state<BingoModus>("vor_ort");
+  let onlineLaeuft = $state(false);
+
+  async function onlineStarten(): Promise<void> {
+    if (onlineLaeuft) return;
+    if (spiel.auswahl.length < ONLINE_MIN_ZEICHEN) {
+      exportFehler = `Für Online-Bingo bitte mindestens ${ONLINE_MIN_ZEICHEN} Zeichen auswählen.`;
+      return;
+    }
+    // Tab sofort öffnen (sonst blockiert der Browser das Popup nach dem await)
+    const tab = window.open("", "_blank");
+    onlineLaeuft = true;
+    exportFehler = null;
+    try {
+      const token = await sitzungAnlegen(spiel.zeichen(), onlineModus);
+      if (tab) tab.location.href = leitungsLink(token);
+      else location.href = leitungsLink(token);
+    } catch (e) {
+      tab?.close();
+      exportFehler = fehlerText(e);
+    } finally {
+      onlineLaeuft = false;
+    }
+  }
+
+  // Gleiche Namen auf Karten sind nicht unterscheidbar (z. B. nach Zufallsauswahl aus mehreren Ordnern)
+  const kartenNamen = $derived(
+    spiel.auswahl.map((z, i) => (z.name.trim() || vorschau?.namen[i] || z.info.name.replace(/_/g, " ")).toLowerCase()),
+  );
+  const doppelt = $derived.by(() => {
+    const anzahl = new Map<string, number>();
+    for (const n of kartenNamen) anzahl.set(n, (anzahl.get(n) ?? 0) + 1);
+    return new Set(kartenNamen.flatMap((n, i) => ((anzahl.get(n) ?? 0) > 1 ? [i] : [])));
+  });
 
   const aktuelleSeite = $derived(vorschau?.seiten[seite] ?? "");
   const statusText = $derived(
@@ -369,6 +437,48 @@
             disabled={exportLaeuft}
           />
         </label>
+      {/if}
+      {#if spiel.art === "bingo"}
+        <label class="anzahl" title="Felder je Zeile und Spalte der Spielerkarten">
+          <span>Feld</span>
+          <select bind:value={store.config.spiel.bingo_feld} onchange={bingoGeaendert} disabled={exportLaeuft}>
+            {#each BINGO_FELDER as f (f)}<option value={f}>{f} × {f}</option>{/each}
+          </select>
+        </label>
+        <label class="anzahl" title={bingoJokerMoeglich ? "Mittleres Feld ist frei (zählt als getroffen)" : "Bei 4 × 4 gibt es keine Mitte"}>
+          <input
+            type="checkbox"
+            bind:checked={store.config.spiel.bingo_joker}
+            onchange={bingoGeaendert}
+            disabled={exportLaeuft || !bingoJokerMoeglich}
+          />
+          <span>Joker</span>
+        </label>
+        <label class="anzahl" title="Anzahl der Spielerkarten">
+          <span>Spielerkarten</span>
+          <input
+            type="number"
+            min="1"
+            max={BINGO_KARTEN_MAX}
+            step="1"
+            bind:value={store.config.spiel.bingo_karten}
+            onchange={bingoGeaendert}
+            disabled={exportLaeuft}
+          />
+        </label>
+        <label class="anzahl" title="Gleicher Startwert und gleiche Auswahl ergeben dieselben Karten (Nachdruck)">
+          <span>Startwert</span>
+          <input
+            type="number"
+            min="0"
+            max={STARTWERT_MAX}
+            step="1"
+            bind:value={store.config.spiel.bingo_startwert}
+            onchange={bingoGeaendert}
+            disabled={exportLaeuft}
+          />
+        </label>
+        <button onclick={neuWuerfeln} disabled={exportLaeuft} title="Neuen Startwert auslosen (andere Karten)">Neu würfeln</button>
       {/if}
       <span class="status" class:warn={spiel.status !== "passt"}>{statusText}</span>
     </div>
@@ -439,6 +549,12 @@
             <button onclick={auswahlLeeren} disabled={spiel.auswahl.length === 0 || exportLaeuft}>Leeren</button>
           </span>
         </div>
+        {#if doppelt.size > 0}
+          <div class="hinweis doppelt-hinweis">
+            {doppelt.size} Zeichen haben denselben Namen (rot markiert) und sind auf den Karten nicht zu unterscheiden.
+            Bitte umbenennen.
+          </div>
+        {/if}
         <div class="liste" bind:this={auswahlListe}>
           {#if spiel.auswahl.length === 0}
             <p class="muted leer">Wähle links die Zeichen aus. Der Name auf der Karte lässt sich hier korrigieren.</p>
@@ -462,6 +578,7 @@
                 <span class="mini-klein"><Miniatur vorlage={z.info} px={AUSWAHL_MINIATUR_PX} /></span>
                 <input
                   type="text"
+                  class:doppelt={doppelt.has(i)}
                   bind:value={z.name}
                   placeholder={vorschau?.namen[i] ?? z.info.name}
                   title="Name auf der Karte (leer = Dateiname)"
@@ -509,11 +626,15 @@
               <img src={vorschau.bild} alt="Vorschau: {aktuelleSeite}" />
             </button>
             <p class="muted klein">
-              {vorschau.spalten} × {vorschau.zeilen} = {vorschau.pro_seite} Zeichen pro Seite · {vorschau.seiten.length} Seite(n) ·
-              Klick auf die Seite vergrößert sie
+              {#if spiel.art === "bingo"}
+                {store.config.spiel.bingo_karten} Spielerkarten mit {vorschau.spalten} × {vorschau.zeilen} Feldern ·
+              {:else}
+                {vorschau.spalten} × {vorschau.zeilen} = {vorschau.pro_seite} Zeichen pro Seite ·
+              {/if}
+              {vorschau.seiten.length} Seite(n) · Klick auf die Seite vergrößert sie
             </p>
             {#each vorschau.hinweise as h, i (i)}
-              <div class="hinweis">#{h.position} {h.zeichen}: {h.hinweis.text}</div>
+              <div class="hinweis">{#if h.position > 0}#{h.position} {h.zeichen}: {/if}{h.hinweis.text}</div>
             {/each}
           {:else}
             <p class="muted leer">Sobald Zeichen gewählt sind, erscheint hier die Vorschau der Druckbögen.</p>
@@ -523,11 +644,13 @@
     </div>
 
     <footer>
-      <div class="ziel">
-        <span class="muted">Ziel:</span>
-        <code title={store.ausgabeOrdner}>{store.ausgabeOrdner}</code>
-        <button onclick={zielWaehlen} disabled={exportLaeuft}>Ändern…</button>
-      </div>
+      {#if !istWeb}
+        <div class="ziel">
+          <span class="muted">Ziel:</span>
+          <code title={store.ausgabeOrdner}>{store.ausgabeOrdner}</code>
+          <button onclick={zielWaehlen} disabled={exportLaeuft}>Ändern…</button>
+        </div>
+      {/if}
       {#if exportLaeuft}
         <div class="fortschritt">
           <progress max={fortschritt?.gesamt ?? 1} value={fortschritt?.fertig ?? 0}></progress>
@@ -539,14 +662,24 @@
       {#if bericht}
         <div class="ergebnis">
           <strong>Fertig:</strong> {bericht.anzahl_seiten} Seiten in {(bericht.dauer_ms / 1000).toFixed(1)} s
-          <button onclick={() => api.pfadOeffnen(bericht!.dateien[0])}>PDF öffnen</button>
-          <button onclick={() => api.pfadOeffnen(bericht!.ordner)}>Ordner öffnen</button>
+          <button onclick={() => exportOeffnen(bericht!.dateien[0])}>{istWeb ? "PDF herunterladen" : "PDF öffnen"}</button>
+          <button onclick={() => exportOeffnen(bericht!.ordner)}>{istWeb ? "Alles als ZIP" : "Ordner öffnen"}</button>
           {#if bericht.session_datei}
             <span class="muted">Session gespeichert: {bericht.session_datei.split(/[\\/]/).pop()}</span>
           {/if}
         </div>
       {/if}
       <span class="spacer"></span>
+      {#if istWeb && spiel.art === "bingo"}
+        <span class="online" title="Bingo am Handy: ein Link für alle, Karten nach Bestätigung der Spielleitung">
+          <select bind:value={onlineModus} aria-label="Modus für Online-Bingo" disabled={onlineLaeuft}>
+            {#each BINGO_MODI as m (m.id)}<option value={m.id} title={m.text}>{m.label}</option>{/each}
+          </select>
+          <button onclick={onlineStarten} disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}>
+            Online spielen…
+          </button>
+        </span>
+      {/if}
       <button onclick={zu} disabled={exportLaeuft}>Schließen</button>
       <button
         class="primary"
@@ -904,5 +1037,43 @@
     max-height: none;
     max-width: none;
     cursor: zoom-out;
+  }
+  @media (max-width: 760px) {
+    .dialog {
+      width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+    }
+    .segment {
+      flex-wrap: wrap;
+    }
+    .segment button,
+    .segment button:first-child,
+    .segment button:last-child {
+      border-radius: var(--radius);
+      margin-left: 0;
+    }
+    .inhalt {
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-rows: minmax(70dvh, auto);
+      overflow: auto;
+    }
+    .beschreibung {
+      min-width: 0;
+      flex-basis: 100%;
+    }
+  }
+  .online {
+    display: flex;
+    gap: 4px;
+  }
+  input.doppelt {
+    border-color: var(--danger);
+    background: var(--danger-soft);
+  }
+  .doppelt-hinweis {
+    margin: 6px 10px 0;
+    font-size: 12px;
   }
 </style>

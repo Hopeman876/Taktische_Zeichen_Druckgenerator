@@ -37,8 +37,17 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
       Druckbögen (Karten 50 mm einstellbar), Seitenvorschau mit Vergrößerung, CLI `tzdg spiel`
 - [x] Spiele: Zufallsauswahl aus angekreuzten Ordnern (rein zufällig oder gleichmäßig, ersetzen oder
       ergänzen), Auswahl mischen und per Ziehen oder Pfeilen umsortieren
+- [x] Spiel Bingo (Druck): Spielerkarten 3 × 3 bis 5 × 5 mit optionalem Joker, Auslosung per Startwert
+      (reproduzierbar), Ziehkarten, Kontrollliste, Gewinnprüfung im Kern (Grundlage für Online-Bingo)
 - [x] Schnelle Suche bei Tausenden Vorlagen: verzögertes Filtern, nur sichtbare Kacheln im DOM
 - [x] Alte Python-Version entfernt (liegt in der Git-Historie, letzter Stand: Commit `5499f7a`)
+- [x] Web-Version im Docker-Container: gleicher Funktionsumfang im Browser (Downloads statt
+      Ausgabeordner), gemeinsamer Zugangscode, Telefon-Ansicht, Image auf GHCR
+- [x] Online-Bingo (Web-Version): ein Teilnahme-Link mit QR-Code, Warteraum mit temporären
+      Namen, Start nach Bestätigung der Leitung, mehrere Runden, Modus vor Ort/verteilt,
+      Beamer-Ansicht, Geräte-Übernahme nur mit Zustimmung; Meldungs-Fenster mit Karte und
+      Signalton, Markieren höchstens so oft wie gezogen
+- [x] Katalog blendet Synology-Systemdateien aus (`@eaDir`, `SYNOFILE_THUMB_*`, `#recycle`)
 
 ## Als Nächstes (für Funktionsgleichheit mit v0.8.x)
 
@@ -61,4 +70,3 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
 - [ ] Ablage des Installers in der Release-Struktur klären (nur bei Bedarf ausführen, z.B. wegen WebView2)
 - [ ] Code-Signing: vorerst nicht (kostenpflichtig) – EXE/Installer bleiben unsigniert
 - [ ] Auto-Update über das Tauri-Updater-Plugin
-- [ ] Optional: Web-Version (tz-core nach WebAssembly, ohne CMYK)

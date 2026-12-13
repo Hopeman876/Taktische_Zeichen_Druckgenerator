@@ -1,6 +1,6 @@
-//! Spiele: Taktisches Zeichen Memory und Quiz.
+//! Spiele: Taktisches Zeichen Memory, Quiz und Bingo.
 //!
-//! Beide Spiele bestehen aus **Kartenpaaren**, je Zeichen zwei Kompositionen gleicher Groesse
+//! Memory und Quiz bestehen aus **Kartenpaaren**, je Zeichen zwei Kompositionen gleicher Groesse
 //! (Memory: quadratisch, `DruckConfig::spiel`; Quiz: Zellen eines Rasters auf A4 quer). Die
 //! Kompositionen entstehen mit derselben Pipeline wie die Einzelzeichen; Layout, Schrift und
 //! Auto-Verkleinerung gelten also unveraendert:
@@ -18,6 +18,11 @@
 //! Die **Quizseite** ist ein beschriftetes Raster wie bei "Schiffe versenken": Spalten A, B, C ...
 //! oben, Zeilen 1, 2, 3 ... links. Die Zeilennummern laufen ueber Folgeseiten weiter, damit jede
 //! Koordinate eindeutig bleibt ([`quiz_raster`], [`quiz_beschriftung_svg`]).
+//!
+//! **Bingo** hat drei Seitenarten: Spielerkarten (ausgeloste Felder mit Grafiken, Auslosung in
+//! [`crate::bingo`]), Ziehkarten mit den Namen (wie die Textkarten des Memory) und eine
+//! Kontrollliste fuer die Spielleitung (wie die Loesungsseite des Quiz). Bei 5x5 liegt eine
+//! Spielerkarte auf A4 hoch, bei 3x3 und 4x4 liegen zwei nebeneinander auf A4 quer ([`bingo_seite`]).
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -26,7 +31,8 @@ use std::time::Instant;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::compose::{ComposeOptionen, HinweisArt, Komposition, ZeichenSpec};
+use crate::bingo::{lose_karten, BingoFeld, BingoKarte};
+use crate::compose::{ComposeOptionen, Hinweis, HinweisArt, Komposition, ZeichenSpec};
 use crate::config::{DruckConfig, Groesse, Layout};
 use crate::error::{Error, Result};
 use crate::export::bogen::{BogenLayout, A4_KURZ_MM, A4_LANG_MM};
@@ -85,12 +91,42 @@ const SESSION_ENDUNG: &str = ".tzdg-spiel.json";
 /// Beim Memory mindestens so viele volle Seitenbloecke als Standard (je Block Grafik + Text).
 const MEMORY_STANDARD_BLOECKE: usize = 2;
 
+/// Bingo-Spielerkarten: Seitenrand, Kopf (Titel) und Fuss (Kartennummer) einer Karte sowie der
+/// Abstand zweier Karten auf einer Seite (Schnittlinie in der Mitte), alles in mm.
+const BINGO_RAND_MM: f64 = 10.0;
+const BINGO_KOPF_MM: f64 = 16.0;
+const BINGO_FUSS_MM: f64 = 8.0;
+const BINGO_ABSTAND_MM: f64 = 20.0;
+/// Ab dieser Feldgroesse eine Spielerkarte je Seite (A4 hoch), darunter zwei (A4 quer).
+const BINGO_EINZELN_AB: usize = 5;
+/// Sicherheitsabstand zwischen Feldrand und Grafik in mm.
+const BINGO_SICHERHEIT_MM: f64 = 2.5;
+/// Titel, Schriftgroessen (mm) und Linien der Spielerkarte.
+const BINGO_TITEL: &str = "BINGO";
+const BINGO_TITEL_MM: f64 = 10.0;
+/// Luecke zwischen Titelbalken und Feld in mm.
+const BINGO_TITEL_LUECKE_MM: f64 = 2.0;
+const BINGO_FUSS_SCHRIFT_MM: f64 = 3.5;
+const BINGO_JOKER: &str = "JOKER";
+/// Schriftgroesse des Jokers im Verhaeltnis zur Feldgroesse (5 fette Buchstaben passen sicher).
+const BINGO_JOKER_FAKTOR: f64 = 0.2;
+const BINGO_LINIE_MM: f64 = 0.5;
+const BINGO_SCHNITT_MM: f64 = 0.2;
+const BINGO_LINIE: Rgb = Rgb(0, 70, 127);
+const BINGO_JOKER_FLAECHE: Rgb = QUIZ_ZELLRAND;
+const BINGO_GRAU: Rgb = QUIZ_ECKE;
+/// Kontrollliste: Titel ueber dem Raster (Schriftgroesse in mm).
+const KONTROLLE_TITEL_MM: f64 = 5.0;
+/// Kennzeichnung von Hinweisen, die das ganze Spiel betreffen (kein einzelnes Zeichen).
+const SPIEL_HINWEIS_NAME: &str = "Bingo-Karten";
+
 /// Die beiden Spiele.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Spielart {
     Memory,
     Quiz,
+    Bingo,
 }
 
 /// Beschreibung eines Spiels fuer die Oberflaeche.
@@ -102,12 +138,13 @@ pub struct SpielInfo {
 }
 
 impl Spielart {
-    pub const ALLE: [Spielart; 2] = [Spielart::Memory, Spielart::Quiz];
+    pub const ALLE: [Spielart; 3] = [Spielart::Memory, Spielart::Quiz, Spielart::Bingo];
 
     pub fn label(self) -> &'static str {
         match self {
             Spielart::Memory => "Taktisches Zeichen Memory",
             Spielart::Quiz => "Taktisches Zeichen Quiz",
+            Spielart::Bingo => "Taktisches Zeichen Bingo",
         }
     }
 
@@ -116,6 +153,7 @@ impl Spielart {
         match self {
             Spielart::Memory => "Memory",
             Spielart::Quiz => "Quiz",
+            Spielart::Bingo => "Bingo",
         }
     }
 
@@ -128,6 +166,10 @@ impl Spielart {
             Spielart::Quiz => {
                 "A4 quer im Raster mit Spalten (A, B, …) und Zeilen (1, 2, …): Quizseite mit den Grafiken und \
                  eine gleich angeordnete Lösungsseite mit den Namen. Die Seiten werden nicht zerschnitten."
+            }
+            Spielart::Bingo => {
+                "Spielerkarten mit ausgelosten Grafiken, Ziehkarten mit den Namen zum Ausschneiden und eine \
+                 Kontrollliste für die Spielleitung. Gleicher Startwert ergibt dieselben Karten."
             }
         }
     }
@@ -149,6 +191,12 @@ pub enum SeitenArt {
     Quiz,
     /// Quiz: Grafiken mit Namen.
     Loesung,
+    /// Bingo: Spielerkarten mit Grafiken.
+    Spielerkarten,
+    /// Bingo: Karten mit Namen zum Ziehen.
+    Ziehkarten,
+    /// Bingo: alle Zeichen mit Namen fuer die Spielleitung.
+    Kontrollliste,
 }
 
 impl SeitenArt {
@@ -158,11 +206,15 @@ impl SeitenArt {
             SeitenArt::Text => "Textkarten",
             SeitenArt::Quiz => "Quizseite",
             SeitenArt::Loesung => "Lösungsseite",
+            SeitenArt::Spielerkarten => "Spielerkarten",
+            SeitenArt::Ziehkarten => "Ziehkarten",
+            SeitenArt::Kontrollliste => "Kontrollliste",
         }
     }
 }
 
-/// Eine Seite des Spiels: welche Zeichen (Bereich `von..bis` der Auswahl) auf ihr liegen.
+/// Eine Seite des Spiels: welche Zeichen (Bereich `von..bis` der Auswahl) auf ihr liegen; bei
+/// Bingo-Spielerkarten der Bereich der Karten.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SeitenPlan {
     pub art: SeitenArt,
@@ -185,10 +237,13 @@ impl SeitenPlan {
 }
 
 /// Teilt `anzahl` Zeichen auf Seiten auf: je Block erst die erste, dann die zweite Seitenart.
+/// Bingo hat keine Seitenpaare: Hier sind es nur die Spielerkarten (`anzahl` = Karten), die
+/// uebrigen Seiten ergaenzt [`plane_bingo`].
 pub fn plane_seiten(art: Spielart, anzahl: usize, pro_seite: usize) -> Vec<SeitenPlan> {
     let (erste, zweite) = match art {
         Spielart::Memory => (SeitenArt::Grafik, SeitenArt::Text),
         Spielart::Quiz => (SeitenArt::Quiz, SeitenArt::Loesung),
+        Spielart::Bingo => return seiten_bloecke(SeitenArt::Spielerkarten, anzahl, pro_seite),
     };
     let pro_seite = pro_seite.max(1);
     let bloecke = anzahl.div_ceil(pro_seite);
@@ -199,6 +254,32 @@ pub fn plane_seiten(art: Spielart, anzahl: usize, pro_seite: usize) -> Vec<Seite
             [erste, zweite].map(|art| SeitenPlan { art, von, bis, block: b + 1, bloecke })
         })
         .collect()
+}
+
+/// Fortlaufende Seiten einer Seitenart: `anzahl` Eintraege, `pro_seite` je Seite.
+fn seiten_bloecke(art: SeitenArt, anzahl: usize, pro_seite: usize) -> Vec<SeitenPlan> {
+    let pro_seite = pro_seite.max(1);
+    let bloecke = anzahl.div_ceil(pro_seite);
+    (0..bloecke)
+        .map(|b| {
+            let von = b * pro_seite;
+            SeitenPlan { art, von, bis: (von + pro_seite).min(anzahl), block: b + 1, bloecke }
+        })
+        .collect()
+}
+
+/// Seiten des Bingo: Spielerkarten, Ziehkarten, Kontrollliste (in dieser Reihenfolge).
+pub fn plane_bingo(
+    karten: usize,
+    karten_je_seite: usize,
+    zeichen: usize,
+    zieh_pro_seite: usize,
+    kontrolle_pro_seite: usize,
+) -> Vec<SeitenPlan> {
+    let mut plan = seiten_bloecke(SeitenArt::Spielerkarten, karten, karten_je_seite);
+    plan.extend(seiten_bloecke(SeitenArt::Ziehkarten, zeichen, zieh_pro_seite));
+    plan.extend(seiten_bloecke(SeitenArt::Kontrollliste, zeichen, kontrolle_pro_seite));
+    plan
 }
 
 /// Ein gewaehltes Zeichen mit optional korrigiertem Namen.
@@ -298,20 +379,108 @@ fn quiz_config(cfg: &DruckConfig, layout: &BogenLayout) -> DruckConfig {
 }
 
 /// Raster eines Spiels auf A4. Beim Quiz haengt die Zeilenzahl von `anzahl` ab, beim Memory nicht.
+/// Beim Bingo ist es das Feld der (ersten) Spielerkarte einer Seite.
 pub fn spiel_raster(cfg: &DruckConfig, art: Spielart, anzahl: usize) -> Result<BogenLayout> {
     match art {
         Spielart::Memory => BogenLayout::berechne(&spiel_config(cfg)),
         Spielart::Quiz => quiz_raster(cfg, anzahl),
+        Spielart::Bingo => {
+            cfg.validiert()?;
+            Ok(bingo_seite(BingoFeld::aus(&cfg.spiel)).layout())
+        }
     }
 }
 
+/// Aufteilung einer Seite mit Bingo-Spielerkarten.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BingoSeite {
+    pub seite_w_mm: f64,
+    pub seite_h_mm: f64,
+    /// Felder je Zeile und Spalte.
+    pub groesse: usize,
+    pub karten_je_seite: usize,
+    /// Kantenlaenge eines Felds in mm.
+    pub feld_mm: f64,
+    /// Linke obere Ecke des Felds der ersten Karte.
+    pub x0_mm: f64,
+    pub y0_mm: f64,
+    /// Waagerechter Abstand von einer Karte zur naechsten.
+    pub schritt_mm: f64,
+}
+
+impl BingoSeite {
+    /// Breite (= Hoehe) des ganzen Felds einer Karte.
+    pub fn feld_gesamt_mm(&self) -> f64 {
+        self.groesse as f64 * self.feld_mm
+    }
+
+    /// Felder der ersten Karte als Raster (fuer Oberflaeche und Platzierung).
+    pub fn layout(&self) -> BogenLayout {
+        BogenLayout {
+            seite_w_mm: self.seite_w_mm,
+            seite_h_mm: self.seite_h_mm,
+            querformat: self.seite_w_mm > self.seite_h_mm,
+            spalten: self.groesse,
+            zeilen: self.groesse,
+            offset_x_mm: self.x0_mm,
+            offset_y_mm: self.y0_mm,
+            zeichen_w_mm: self.feld_mm,
+            zeichen_h_mm: self.feld_mm,
+        }
+    }
+
+    /// Linke obere Ecke von Feld `feld` der Karte am Platz `platz` der Seite.
+    pub fn position(&self, platz: usize, feld: usize) -> (f64, f64) {
+        let (x, y) = self.layout().position(feld);
+        (x + platz as f64 * self.schritt_mm, y)
+    }
+}
+
+/// Seitenaufteilung der Spielerkarten: 5x5 einzeln auf A4 hoch, kleinere Felder zu zweit auf A4
+/// quer. Die Felder sind quadratisch und so gross wie moeglich.
+pub fn bingo_seite(feld: BingoFeld) -> BingoSeite {
+    let groesse = feld.groesse.max(1);
+    let einzeln = groesse >= BINGO_EINZELN_AB;
+    let (w, h, karten) = if einzeln { (A4_KURZ_MM, A4_LANG_MM, 1) } else { (A4_LANG_MM, A4_KURZ_MM, 2) };
+    let platz_w = (w - 2.0 * BINGO_RAND_MM - (karten - 1) as f64 * BINGO_ABSTAND_MM) / karten as f64;
+    let platz_h = h - 2.0 * BINGO_RAND_MM - BINGO_KOPF_MM - BINGO_FUSS_MM;
+    let feld_mm = platz_w.min(platz_h) / groesse as f64;
+    let gesamt = groesse as f64 * feld_mm;
+    BingoSeite {
+        seite_w_mm: w,
+        seite_h_mm: h,
+        groesse,
+        karten_je_seite: karten,
+        feld_mm,
+        x0_mm: BINGO_RAND_MM + (platz_w - gesamt) / 2.0,
+        y0_mm: (h - (BINGO_KOPF_MM + gesamt + BINGO_FUSS_MM)) / 2.0 + BINGO_KOPF_MM,
+        schritt_mm: platz_w + BINGO_ABSTAND_MM,
+    }
+}
+
+/// Konfiguration fuer die Felder der Spielerkarten: quadratisch, ohne Beschnitt.
+fn bingo_feld_config(cfg: &DruckConfig, feld_mm: f64) -> DruckConfig {
+    let mut c = cfg.clone();
+    c.layout = Layout::S2;
+    c.s2 = Groesse {
+        hoehe_mm: feld_mm,
+        breite_mm: feld_mm,
+        beschnitt_mm: 0.0,
+        sicherheitsabstand_mm: BINGO_SICHERHEIT_MM,
+    };
+    c.grafik_max_mm = None;
+    c
+}
+
 /// Standard fuer "Anzahl Zeichen": Memory mindestens [`MEMORY_STANDARD_BLOECKE`] vollstaendig
-/// gefuellte Seitenbloecke, Quiz eine volle Seite (Standard: 8 Spalten x 4 Zeilen = 32).
+/// gefuellte Seitenbloecke, Quiz eine volle Seite (Standard: 8 Spalten x 4 Zeilen = 32), Bingo
+/// doppelt so viele Zeichen wie Felder mit Zeichen (Standard 5x5 mit Joker: 48).
 pub fn standard_anzahl(cfg: &DruckConfig, art: Spielart) -> Result<usize> {
     let raster = spiel_raster(cfg, art, usize::MAX)?;
     Ok(match art {
         Spielart::Memory => MEMORY_STANDARD_BLOECKE * raster.pro_seite(),
         Spielart::Quiz => raster.pro_seite(),
+        Spielart::Bingo => BingoFeld::aus(&cfg.spiel).empfohlene_zeichen(),
     })
 }
 
@@ -376,10 +545,18 @@ pub fn quiz_beschriftung_svg(
     Ok(b.finish())
 }
 
-/// Die zwei Karten eines Zeichens.
-struct KartenPaar {
+/// Die Karten eines Zeichens. Memory/Quiz: erste und zweite Karte des Paars; Bingo: Ziehkarte
+/// (erste), Eintrag der Kontrollliste (zweite) und Feld der Spielerkarte (`feld`).
+struct ZeichenKarten {
     erste: Komposition,
     zweite: Komposition,
+    feld: Option<Komposition>,
+}
+
+impl ZeichenKarten {
+    fn alle(&self) -> impl Iterator<Item = &Komposition> {
+        [&self.erste, &self.zweite].into_iter().chain(&self.feld)
+    }
 }
 
 /// Ein platzierter Eintrag einer Seite.
@@ -391,15 +568,41 @@ struct Platz<'a> {
     karte: Rect,
 }
 
+impl<'a> Platz<'a> {
+    /// Karte ohne Beschnitt mit linker oberer Ecke bei (`px`, `py`).
+    fn bei(k: &'a Komposition, (px, py): (f64, f64)) -> Self {
+        let s = k.geometrie.schnitt;
+        Platz { k, x: px - s.x, y: py - s.y, karte: Rect::new(px, py, s.w, s.h) }
+    }
+}
+
+/// Bingo-spezifischer Teil eines vorbereiteten Spiels.
+struct BingoTeil {
+    karten: Vec<BingoKarte>,
+    feld: BingoFeld,
+    startwert: u32,
+    seite: BingoSeite,
+    zieh_layout: BogenLayout,
+    kontrolle_layout: BogenLayout,
+}
+
 /// Vorbereitetes Spiel: alle Karten komponiert, Seitenplan und Raster berechnet.
 pub struct Spiel {
     art: Spielart,
     cfg: DruckConfig,
     layout: BogenLayout,
     namen: Vec<String>,
-    karten: Vec<KartenPaar>,
+    karten: Vec<ZeichenKarten>,
     plan: Vec<SeitenPlan>,
     hinweise: Vec<ZeichenHinweis>,
+    bingo: Option<BingoTeil>,
+}
+
+/// Konfigurationen der Karten eines Spiels (je Kartenart).
+struct KartenConfigs {
+    erste: DruckConfig,
+    zweite: DruckConfig,
+    feld: Option<DruckConfig>,
 }
 
 impl Spiel {
@@ -416,16 +619,48 @@ impl Spiel {
             return Err(Error::Config("Keine Zeichen ausgewaehlt".into()));
         }
         let layout = spiel_raster(cfg, art, zeichen.len())?;
-        let cfg = match art {
-            Spielart::Memory => spiel_config(cfg),
-            Spielart::Quiz => quiz_config(cfg, &layout),
+        let mut bingo = None;
+        let configs = match art {
+            Spielart::Memory => {
+                let c = spiel_config(cfg);
+                KartenConfigs { erste: c.clone(), zweite: c, feld: None }
+            }
+            Spielart::Quiz => {
+                let c = quiz_config(cfg, &layout);
+                KartenConfigs { erste: c.clone(), zweite: c, feld: None }
+            }
+            Spielart::Bingo => {
+                let feld = BingoFeld::aus(&cfg.spiel);
+                let startwert = cfg.spiel.bingo_startwert;
+                let auslosung = lose_karten(zeichen.len(), feld, cfg.spiel.bingo_karten as usize, startwert)?;
+                let seite = bingo_seite(feld);
+                let zieh = spiel_config(cfg);
+                let kontrolle_layout = quiz_raster(cfg, zeichen.len())?;
+                let configs = KartenConfigs {
+                    erste: zieh.clone(),
+                    zweite: quiz_config(cfg, &kontrolle_layout),
+                    feld: Some(bingo_feld_config(cfg, seite.feld_mm)),
+                };
+                bingo = Some((
+                    BingoTeil {
+                        karten: auslosung.karten,
+                        feld,
+                        startwert,
+                        seite,
+                        zieh_layout: BogenLayout::berechne(&zieh)?,
+                        kontrolle_layout,
+                    },
+                    auslosung.doppelte,
+                ));
+                configs
+            }
         };
         let namen: Vec<String> = zeichen.iter().map(SpielZeichen::anzeigename).collect();
 
-        let ergebnisse: Vec<Result<KartenPaar>> = zeichen
+        let ergebnisse: Vec<Result<ZeichenKarten>> = zeichen
             .par_iter()
             .zip(&namen)
-            .map(|(z, name)| karten_paar(art, &z.vorlage, name, &cfg, fonts, cache))
+            .map(|(z, name)| zeichen_karten(art, &z.vorlage, name, &configs, fonts, cache))
             .collect();
         let mut karten = Vec::with_capacity(ergebnisse.len());
         let mut probleme = Vec::new();
@@ -439,15 +674,29 @@ impl Spiel {
             return Err(Error::Vorlagen(probleme));
         }
 
-        let hinweise = sammle_hinweise(&karten, &namen);
-        let plan = plane_seiten(art, karten.len(), layout.pro_seite());
-        Ok(Self { art, cfg, layout, namen, karten, plan, hinweise })
+        let mut hinweise = sammle_hinweise(&karten, &namen);
+        let (plan, bingo) = match bingo {
+            None => (plane_seiten(art, karten.len(), layout.pro_seite()), None),
+            Some((b, doppelte)) => {
+                hinweise.splice(0..0, bingo_hinweise(&b, karten.len(), doppelte));
+                let plan = plane_bingo(
+                    b.karten.len(),
+                    b.seite.karten_je_seite,
+                    karten.len(),
+                    b.zieh_layout.pro_seite(),
+                    b.kontrolle_layout.pro_seite(),
+                );
+                (plan, Some(b))
+            }
+        };
+        Ok(Self { art, cfg: configs.erste, layout, namen, karten, plan, hinweise, bingo })
     }
 
     pub fn art(&self) -> Spielart {
         self.art
     }
 
+    /// Raster des Spiels (Memory: Karten, Quiz: Zellen, Bingo: Feld einer Spielerkarte).
     pub fn layout(&self) -> &BogenLayout {
         &self.layout
     }
@@ -469,44 +718,80 @@ impl Spiel {
         self.karten.len()
     }
 
+    /// Ausgeloste Bingo-Spielerkarten (leer bei den anderen Spielen).
+    pub fn bingo_karten(&self) -> &[BingoKarte] {
+        self.bingo.as_ref().map_or(&[], |b| &b.karten)
+    }
+
     /// Komposition der Karte eines Zeichens fuer eine Seitenart.
     fn karte(&self, art: SeitenArt, zeichen: usize) -> &Komposition {
-        let paar = &self.karten[zeichen];
+        let k = &self.karten[zeichen];
         match art {
-            SeitenArt::Grafik | SeitenArt::Quiz => &paar.erste,
-            SeitenArt::Text | SeitenArt::Loesung => &paar.zweite,
+            SeitenArt::Grafik | SeitenArt::Quiz | SeitenArt::Ziehkarten => &k.erste,
+            SeitenArt::Text | SeitenArt::Loesung | SeitenArt::Kontrollliste => &k.zweite,
+            SeitenArt::Spielerkarten => k.feld.as_ref().unwrap_or(&k.erste),
         }
     }
 
-    /// Memory-Karten werden ausgeschnitten und haben Schnittkanten; Quizseiten nicht.
-    fn mit_schnittkanten(&self) -> bool {
-        self.art == Spielart::Memory
+    /// Raster einer Seitenart.
+    fn seiten_layout(&self, art: SeitenArt) -> &BogenLayout {
+        match (&self.bingo, art) {
+            (Some(b), SeitenArt::Ziehkarten) => &b.zieh_layout,
+            (Some(b), SeitenArt::Kontrollliste) => &b.kontrolle_layout,
+            _ => &self.layout,
+        }
+    }
+
+    /// Karten zum Ausschneiden (Memory, Bingo-Ziehkarten) haben Schnittkanten; die uebrigen nicht.
+    fn mit_schnittkanten(art: SeitenArt) -> bool {
+        matches!(art, SeitenArt::Grafik | SeitenArt::Text | SeitenArt::Ziehkarten)
     }
 
     fn plaetze(&self, seite: &SeitenPlan) -> Vec<Platz<'_>> {
+        if let (Some(b), SeitenArt::Spielerkarten) = (&self.bingo, seite.art) {
+            let mut plaetze = Vec::new();
+            for (pos, karte) in b.karten[seite.von..seite.bis].iter().enumerate() {
+                for (feld, z) in karte.felder.iter().enumerate() {
+                    if let Some(z) = *z {
+                        plaetze.push(Platz::bei(self.karte(seite.art, z), b.seite.position(pos, feld)));
+                    }
+                }
+            }
+            return plaetze;
+        }
+        let layout = self.seiten_layout(seite.art);
         (seite.von..seite.bis)
             .enumerate()
-            .map(|(pos, zeichen)| {
-                let k = self.karte(seite.art, zeichen);
-                let (px, py) = self.layout.position(pos);
-                let s = k.geometrie.schnitt;
-                Platz { k, x: px - s.x, y: py - s.y, karte: Rect::new(px, py, s.w, s.h) }
-            })
+            .map(|(pos, zeichen)| Platz::bei(self.karte(seite.art, zeichen), layout.position(pos)))
             .collect()
     }
 
-    /// Seitengrosses SVG ueber den Karten: beim Memory der Druckhinweis (die Karte muss in
-    /// Endgroesse gedruckt werden), beim Quiz die Beschriftung des Rasters.
+    /// Seitengrosses SVG ueber den Karten: beim Memory und den Ziehkarten der Druckhinweis (die
+    /// Karte muss in Endgroesse gedruckt werden), beim Quiz die Beschriftung des Rasters, beim
+    /// Bingo Rahmen, Titel und Joker der Spielerkarten bzw. die Kontrollliste.
     fn seiten_svg(&self, seite: &SeitenPlan, fonts: &Fonts) -> Result<Option<String>> {
-        match self.art {
-            Spielart::Memory if self.cfg.export.druckhinweis => {
-                Ok(Some(druckhinweis_svg(self.layout.seite_w_mm, self.layout.seite_h_mm, &self.cfg, fonts)?))
+        let layout = self.seiten_layout(seite.art);
+        match seite.art {
+            SeitenArt::Grafik | SeitenArt::Text | SeitenArt::Ziehkarten => {
+                if self.cfg.export.druckhinweis {
+                    Ok(Some(druckhinweis_svg(layout.seite_w_mm, layout.seite_h_mm, &self.cfg, fonts)?))
+                } else {
+                    Ok(None)
+                }
             }
-            Spielart::Memory => Ok(None),
-            Spielart::Quiz => {
-                let erste_zeile = (seite.block - 1) * self.layout.zeilen;
-                let zeilen = seite.anzahl().div_ceil(self.layout.spalten);
-                quiz_beschriftung_svg(&self.layout, erste_zeile, zeilen, &self.cfg, fonts).map(Some)
+            SeitenArt::Quiz | SeitenArt::Loesung => {
+                let erste_zeile = (seite.block - 1) * layout.zeilen;
+                let zeilen = seite.anzahl().div_ceil(layout.spalten);
+                quiz_beschriftung_svg(layout, erste_zeile, zeilen, &self.cfg, fonts).map(Some)
+            }
+            SeitenArt::Spielerkarten | SeitenArt::Kontrollliste => {
+                let Some(b) = &self.bingo else { return Ok(None) };
+                let family = fonts.resolve(&self.cfg.text.font_family)?.family;
+                Ok(Some(if seite.art == SeitenArt::Spielerkarten {
+                    spielerkarten_svg(b, seite, &family)
+                } else {
+                    kontrollliste_svg(layout, seite, b.startwert, &family)
+                }))
             }
         }
     }
@@ -533,7 +818,7 @@ impl Spiel {
                     y: p.y,
                     zuschnitt: Some(p.k.geometrie.schnitt),
                 });
-                if self.mit_schnittkanten() {
+                if Self::mit_schnittkanten(seite.art) {
                     elemente.push(SeitenElement::Rahmen {
                         r: p.karte,
                         rgb: RAHMEN_RGB,
@@ -548,8 +833,9 @@ impl Spiel {
         }
         // Alle Grafiken und Overlays einmal parallel umwandeln, danach Seiten anhaengen
         doc.vorbereiten(seiten.iter().flatten())?;
-        for elemente in &seiten {
-            doc.seite(self.layout.seite_w_mm, self.layout.seite_h_mm, None, elemente)?;
+        for (seite, elemente) in self.plan.iter().zip(&seiten) {
+            let layout = self.seiten_layout(seite.art);
+            doc.seite(layout.seite_w_mm, layout.seite_h_mm, None, elemente)?;
         }
         Ok(doc.finish())
     }
@@ -559,15 +845,19 @@ impl Spiel {
         let seite = self.plan.get(nr).ok_or_else(|| {
             Error::Config(format!("Seite {} gibt es nicht ({} Seiten)", nr + 1, self.plan.len()))
         })?;
+        let layout = self.seiten_layout(seite.art);
         let plaetze = self.plaetze(seite);
         let karten: Vec<SeitenKarte> =
             plaetze.iter().map(|p| SeitenKarte { k: p.k, x: p.x, y: p.y }).collect();
-        let rechtecke: Vec<Rect> =
-            if self.mit_schnittkanten() { plaetze.iter().map(|p| p.karte).collect() } else { Vec::new() };
+        let rechtecke: Vec<Rect> = if Self::mit_schnittkanten(seite.art) {
+            plaetze.iter().map(|p| p.karte).collect()
+        } else {
+            Vec::new()
+        };
         let hinweis = self.seiten_svg(seite, fonts)?;
         let pixmap = raster::rendere_seite(
-            self.layout.seite_w_mm,
-            self.layout.seite_h_mm,
+            layout.seite_w_mm,
+            layout.seite_h_mm,
             &karten,
             &SeitenRahmen { rechtecke: &rechtecke, rgb: RAHMEN_RGB, dicke_pt: RAHMEN_DICKE_PT },
             hinweis.as_deref(),
@@ -578,15 +868,116 @@ impl Spiel {
     }
 }
 
-/// Komponiert beide Karten eines Zeichens.
-fn karten_paar(
+/// Rahmen, Titel, Joker und Kartennummer der Spielerkarten einer Seite (seitengrosses SVG).
+fn spielerkarten_svg(b: &BingoTeil, seite: &SeitenPlan, family: &str) -> String {
+    let s = &b.seite;
+    let mut svg = SvgBuilder::new(s.seite_w_mm, s.seite_h_mm);
+    let gesamt = s.feld_gesamt_mm();
+    for (platz, nr) in (seite.von..seite.bis).enumerate() {
+        let (x0, y0) = s.position(platz, 0);
+        let kopf_h = BINGO_KOPF_MM - BINGO_TITEL_LUECKE_MM;
+        let kopf_y = y0 - BINGO_KOPF_MM;
+        svg.rect_fill(x0, kopf_y, gesamt, kopf_h, QUIZ_KOPF);
+        svg.text_fett(
+            x0 + gesamt / 2.0,
+            kopf_y + kopf_h / 2.0 + BINGO_TITEL_MM * QUIZ_GRUNDLINIE_FAKTOR,
+            BINGO_TITEL,
+            family,
+            BINGO_TITEL_MM,
+            Rgb::WEISS,
+            Anker::Mitte,
+        );
+        if let Some(j) = b.feld.joker_index() {
+            let (jx, jy) = s.position(platz, j);
+            let schrift = s.feld_mm * BINGO_JOKER_FAKTOR;
+            svg.rect_fill(jx, jy, s.feld_mm, s.feld_mm, BINGO_JOKER_FLAECHE);
+            svg.text_fett(
+                jx + s.feld_mm / 2.0,
+                jy + s.feld_mm / 2.0 + schrift * QUIZ_GRUNDLINIE_FAKTOR,
+                BINGO_JOKER,
+                family,
+                schrift,
+                BINGO_LINIE,
+                Anker::Mitte,
+            );
+        }
+        for feld in 0..s.groesse * s.groesse {
+            let (fx, fy) = s.position(platz, feld);
+            svg.rect_stroke(fx, fy, s.feld_mm, s.feld_mm, BINGO_LINIE, BINGO_LINIE_MM);
+        }
+        svg.text(
+            x0 + gesamt / 2.0,
+            y0 + gesamt + BINGO_FUSS_MM * QUIZ_GRUNDLINIE_FAKTOR + BINGO_FUSS_SCHRIFT_MM,
+            &format!("Karte {} von {} · Startwert {}", nr + 1, b.karten.len(), b.startwert),
+            family,
+            BINGO_FUSS_SCHRIFT_MM,
+            BINGO_GRAU,
+            Anker::Mitte,
+            None,
+        );
+    }
+    // Schnittlinie zwischen zwei Karten
+    if seite.anzahl() > 1 {
+        let x = s.position(1, 0).0 - (s.schritt_mm - s.feld_gesamt_mm()) / 2.0;
+        svg.line(x, 0.0, x, s.seite_h_mm, BINGO_GRAU, BINGO_SCHNITT_MM);
+    }
+    svg.finish()
+}
+
+/// Titel und Rahmen der Kontrollliste (seitengrosses SVG).
+fn kontrollliste_svg(layout: &BogenLayout, seite: &SeitenPlan, startwert: u32, family: &str) -> String {
+    let mut svg = SvgBuilder::new(layout.seite_w_mm, layout.seite_h_mm);
+    svg.text_fett(
+        layout.offset_x_mm,
+        layout.offset_y_mm - QUIZ_BESCHRIFTUNG_MM / 2.0,
+        &format!(
+            "Kontrollliste Bingo (Startwert {startwert}) – gezogene Zeichen abhaken · Seite {} von {}",
+            seite.block, seite.bloecke
+        ),
+        family,
+        KONTROLLE_TITEL_MM,
+        BINGO_LINIE,
+        Anker::Start,
+    );
+    for pos in 0..seite.anzahl() {
+        let (x, y) = layout.position(pos);
+        svg.rect_stroke(x, y, layout.zeichen_w_mm, layout.zeichen_h_mm, QUIZ_ZELLRAND, QUIZ_ZELLLINIE_MM);
+    }
+    svg.finish()
+}
+
+/// Hinweise zum Bingo als Ganzes: doppelte Karten oder wenige Zeichen fuer viele Felder.
+fn bingo_hinweise(b: &BingoTeil, zeichen: usize, doppelte: bool) -> Vec<ZeichenHinweis> {
+    let hinweis = |text: String| ZeichenHinweis {
+        position: 0,
+        zeichen: SPIEL_HINWEIS_NAME.into(),
+        hinweis: Hinweis { art: HinweisArt::SpielKarten, text },
+    };
+    let mut liste = Vec::new();
+    if doppelte {
+        liste.push(hinweis(format!(
+            "Es gibt gleiche Spielerkarten: Mit {zeichen} Zeichen lassen sich nicht {} verschiedene Karten losen.",
+            b.karten.len()
+        )));
+    }
+    let empfohlen = b.feld.empfohlene_zeichen();
+    if zeichen < empfohlen {
+        liste.push(hinweis(format!(
+            "Mit {zeichen} Zeichen ähneln sich die Spielerkarten stark. Empfohlen sind mindestens {empfohlen}."
+        )));
+    }
+    liste
+}
+
+/// Komponiert die Karten eines Zeichens.
+fn zeichen_karten(
     art: Spielart,
     vorlage: &VorlageRef,
     name: &str,
-    cfg: &DruckConfig,
+    c: &KartenConfigs,
     fonts: &Fonts,
     cache: &GrafikCache,
-) -> Result<KartenPaar> {
+) -> Result<ZeichenKarten> {
     use crate::job::komponiere;
     let nur_grafik = |position: GrafikPosition| ZeichenSpec {
         vorlage: vorlage.clone(),
@@ -600,45 +991,67 @@ fn karten_paar(
         text: Some(name.to_string()),
         ..Default::default()
     };
+    // Textkarte ohne Grafik: leere Blanko-Vorlage, nur der Name (mittig)
+    let textkarte = |cfg: &DruckConfig| {
+        komponiere(
+            &mit_name(VorlageRef::Blanko { blanko: BlankoArt::S1Leer }),
+            cfg,
+            fonts,
+            cache,
+            ComposeOptionen { text_mittig: true, ..Default::default() },
+        )
+    };
+    let grafik_und_name = |cfg: &DruckConfig| {
+        komponiere(&mit_name(vorlage.clone()), cfg, fonts, cache, ComposeOptionen::default())
+    };
     match art {
-        Spielart::Memory => Ok(KartenPaar {
+        Spielart::Memory => Ok(ZeichenKarten {
             erste: komponiere(
                 &nur_grafik(GrafikPosition::Mittig),
-                cfg,
+                &c.erste,
                 fonts,
                 cache,
                 ComposeOptionen::default(),
             )?,
-            // Textkarte ohne Grafik: leere Blanko-Vorlage, nur der Name (mittig)
-            zweite: komponiere(
-                &mit_name(VorlageRef::Blanko { blanko: BlankoArt::S1Leer }),
-                cfg,
-                fonts,
-                cache,
-                ComposeOptionen { text_mittig: true, ..Default::default() },
-            )?,
+            zweite: textkarte(&c.zweite)?,
+            feld: None,
         }),
-        Spielart::Quiz => Ok(KartenPaar {
+        Spielart::Quiz => Ok(ZeichenKarten {
             // Gleiche Grafikgroesse und -position wie auf der Loesungsseite
             erste: komponiere(
                 &nur_grafik(GrafikPosition::Oben),
-                cfg,
+                &c.erste,
                 fonts,
                 cache,
                 ComposeOptionen { textplatz_freihalten: true, ..Default::default() },
             )?,
-            zweite: komponiere(&mit_name(vorlage.clone()), cfg, fonts, cache, ComposeOptionen::default())?,
+            zweite: grafik_und_name(&c.zweite)?,
+            feld: None,
         }),
+        Spielart::Bingo => {
+            let feld_cfg = c.feld.as_ref().unwrap_or(&c.erste);
+            Ok(ZeichenKarten {
+                erste: textkarte(&c.erste)?,
+                zweite: grafik_und_name(&c.zweite)?,
+                feld: Some(komponiere(
+                    &nur_grafik(GrafikPosition::Mittig),
+                    feld_cfg,
+                    fonts,
+                    cache,
+                    ComposeOptionen::default(),
+                )?),
+            })
+        }
     }
 }
 
-/// Hinweise beider Karten je Zeichen; gleiche Hinweise und der Schrift-Fallback nur einmal.
-fn sammle_hinweise(karten: &[KartenPaar], namen: &[String]) -> Vec<ZeichenHinweis> {
+/// Hinweise aller Karten je Zeichen; gleiche Hinweise und der Schrift-Fallback nur einmal.
+fn sammle_hinweise(karten: &[ZeichenKarten], namen: &[String]) -> Vec<ZeichenHinweis> {
     let mut gesehen = HashSet::new();
     let mut fallback_gemeldet = false;
     let mut hinweise = Vec::new();
-    for (i, (paar, name)) in karten.iter().zip(namen).enumerate() {
-        for h in paar.erste.hinweise.iter().chain(&paar.zweite.hinweise) {
+    for (i, (karte, name)) in karten.iter().zip(namen).enumerate() {
+        for h in karte.alle().flat_map(|k| &k.hinweise) {
             if h.art == HinweisArt::SchriftFallback && std::mem::replace(&mut fallback_gemeldet, true) {
                 continue;
             }
@@ -801,6 +1214,47 @@ mod tests {
         assert!(quiz_raster(&cfg, 10).is_err());
         cfg.spiel.quiz_spalten = 0;
         assert!(!cfg.pruefe().is_empty());
+    }
+
+    #[test]
+    fn bingo_5x5_einzeln_hoch_kleinere_zu_zweit_quer() {
+        let fuenf = bingo_seite(BingoFeld { groesse: 5, joker: true });
+        assert_eq!(fuenf.karten_je_seite, 1);
+        assert!(fuenf.seite_h_mm > fuenf.seite_w_mm);
+        assert!((fuenf.feld_mm - 38.0).abs() < 1e-9, "{}", fuenf.feld_mm);
+        let vier = bingo_seite(BingoFeld { groesse: 4, joker: false });
+        assert_eq!(vier.karten_je_seite, 2);
+        assert!(vier.seite_w_mm > vier.seite_h_mm);
+        for s in [fuenf, vier, bingo_seite(BingoFeld { groesse: 3, joker: true })] {
+            // Alle Karten liegen samt Kopf und Fuss innerhalb des Seitenrands
+            let (x_ende, _) = s.position(s.karten_je_seite - 1, 0);
+            assert!(x_ende + s.feld_gesamt_mm() <= s.seite_w_mm - BINGO_RAND_MM + 1e-9);
+            assert!(s.x0_mm >= BINGO_RAND_MM - 1e-9);
+            assert!(s.y0_mm - BINGO_KOPF_MM >= BINGO_RAND_MM - 1e-9);
+            assert!(s.y0_mm + s.feld_gesamt_mm() + BINGO_FUSS_MM <= s.seite_h_mm - BINGO_RAND_MM + 1e-9);
+        }
+    }
+
+    #[test]
+    fn bingo_seitenplan_und_standard() {
+        let plan = plane_bingo(3, 2, 30, 20, 32);
+        let arten: Vec<SeitenArt> = plan.iter().map(|p| p.art).collect();
+        assert_eq!(
+            arten,
+            [
+                SeitenArt::Spielerkarten,
+                SeitenArt::Spielerkarten,
+                SeitenArt::Ziehkarten,
+                SeitenArt::Ziehkarten,
+                SeitenArt::Kontrollliste
+            ]
+        );
+        assert_eq!((plan[1].von, plan[1].bis), (2, 3));
+        assert_eq!(plan[3].beschriftung(), "Ziehkarten 2 von 2");
+        let cfg = DruckConfig::default();
+        assert_eq!(standard_anzahl(&cfg, Spielart::Bingo).unwrap(), 48);
+        let l = spiel_raster(&cfg, Spielart::Bingo, 0).unwrap();
+        assert_eq!((l.spalten, l.zeilen), (5, 5));
     }
 
     #[test]

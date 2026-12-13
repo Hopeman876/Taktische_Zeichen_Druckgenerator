@@ -4,8 +4,12 @@
 
 ```
 Svelte-Oberfläche (app/src)          Zustand: lib/store.svelte.ts, Typen: lib/types.ts
-        │  invoke() / Events          (keine Fachlogik, keine Modus-Labels im Code)
+        │  lib/api.ts: invoke() (App)  (keine Fachlogik, keine Modus-Labels im Code)
+        │  oder fetch()/SSE (Browser)
 Tauri-Kommandos (app/src-tauri)       Einstellungen, Dateidialoge, Threads, Fortschritt
+  bzw. Web-Server (crates/tz-web)     Anmeldung, Downloads, Pfadprüfung, Aufräumen
+        │
+tz-befehle (crates/tz-befehle)        gemeinsame Befehle beider Hüllen (Vorschau, Spiele, Einstellungen)
         │
 tz-core (crates/tz-core)              gesamte Fachlogik, ohne GUI, testbar
   ├── config.rs     DruckConfig = Werkseinstellungen + Validierung (ersetzt DEFAULT_* + RuntimeConfig)
@@ -18,7 +22,8 @@ tz-core (crates/tz-core)              gesamte Fachlogik, ohne GUI, testbar
   │   ├── pdf.rs    svg2pdf-Chunks als Form-XObjects, Seiten mit pdf-writer
   │   ├── raster.rs PNG-Export, Vorschau, Miniaturen (resvg)
   │   └── bogen.rs  A4-Raster für Schnittbögen (Hoch-/Querformat automatisch)
-  ├── spiel.rs      Spiele Memory und Quiz: Kartenpaare, Seitenplan, PDF, Seitenvorschau
+  ├── spiel.rs      Spiele Memory, Quiz und Bingo: Karten, Seitenplan, PDF, Seitenvorschau
+  ├── bingo.rs      Bingo ohne Darstellung: Zufall mit Startwert, Auslosung der Karten, Gewinnprüfung
   └── job.rs        Export-Auftrag: parallel komponieren, Dateien schreiben, Bericht
 ```
 
@@ -70,9 +75,9 @@ die Grafiken so zwischen Kopien und Zeichen teilen.
   Das erste Zeichen des Auftrags wird mit eingezeichneten Linien (`schnittlinien: true`) in
   Originalgröße gesetzt, dazu Bemaßung, Legende und 100-mm-Kontrollmaß. A4 hoch, sonst quer, sonst
   so groß wie nötig. Dieselbe Seite liefert der Tauri-Befehl `massblatt_vorschau` (zoombar in der UI).
-  Spiele (Memory/Quiz) haben bewusst kein Maßblatt.
+  Spiele (Memory/Quiz/Bingo) haben bewusst kein Maßblatt.
 
-## Spiele (Memory, Quiz)
+## Spiele (Memory, Quiz, Bingo)
 
 `spiel.rs` baut auf denselben Kompositionen wie die Einzelzeichen auf. `spiel_config()` leitet aus der
 `DruckConfig` eine Karten-Konfiguration ab (S2, quadratisch `spiel.karte_mm`, ohne Beschnitt, Seitenrand
@@ -100,6 +105,17 @@ Zellbreite = (297 − 20 − 12) / Spalten, Zeilen je Seite begrenzt durch die S
 auf Folgeseiten mit fortlaufenden Zeilennummern weiter (`quiz_beschriftung_svg`). Standardanzahl:
 Memory 2 × Karten je Seite (40), Quiz Spalten × Zeilen je Seite (32). Jeder Export legt eine `SpielSession`
 (`*.tzdg-spiel.json`) ab.
+
+**Bingo** (`bingo.rs` + `spiel.rs`): `lose_karten` lost aus Startwert (`spiel.bingo_startwert`), Zeichenanzahl,
+Feldgröße (`spiel.bingo_feld`, 3–5) und Joker (`spiel.bingo_joker`, nur ungerade Größen) `spiel.bingo_karten`
+Spielerkarten aus. Der Zufallsgenerator ist bewusst ein eigener SplitMix64 statt einer Bibliothek: Derselbe
+Startwert muss auch in späteren Versionen dieselben Karten ergeben (Nachdruck, später Online-Bingo). Je Karte
+kommt kein Zeichen doppelt vor; gleiche Karten werden durch erneutes Losen vermieden, sonst gemeldet
+(`HinweisArt::SpielKarten`, Position 0 = Spiel als Ganzes). `BingoKarte::gewonnen` prüft Reihe, Spalte und
+Diagonalen (Joker zählt als getroffen). Seiten (`plane_bingo`): Spielerkarten → Ziehkarten (Textkarten wie Memory,
+mit Schnittkanten) → Kontrollliste (Raster und Karten wie die Quiz-Lösung, ohne Beschriftung). `bingo_seite`:
+5 × 5 einzeln auf A4 hoch (Felder 38 mm), 3 × 3 und 4 × 4 zu zweit auf A4 quer mit Schnittlinie; Titel, Joker,
+Feldrahmen und „Karte n von m · Startwert“ kommen als seitengroßes SVG (`spielerkarten_svg`).
 
 Oberfläche: `SpielDialog.svelte` (Zustand in `lib/spiel.svelte.ts`). Die Anzahl-Rückfragen (weniger/mehr
 Zeichen als angegeben) sind reine Bedienlogik; Karten, Seiten und Raster kommen aus `tz-core`.
@@ -138,3 +154,84 @@ Export-Reihenfolge und die Nummerierung in `Hinweise.txt`.
   Nach jedem Export legt der Export-Dialog sie automatisch als `<Ordnername>.tzdg.json` im
   Ausgabeordner ab (UI-Seite, weil Name und Kategorie der Posten nur dort bekannt sind)
 - Die Modus-Namen sind identisch zur Python-Version (`ov_staerke`, `ohne_text`, …)
+
+## Web-Version (Docker)
+
+Ein Container mit dem Rust-Server `tz-web` (axum), der die gebaute Oberfläche ausliefert und
+dieselben Befehle wie die Desktop-App unter `POST /api/befehl/<name>` anbietet. Die
+Oberfläche ist für beide Hüllen dieselbe; Unterschiede kapseln `lib/api.ts` (Transport) und
+`lib/plattform.ts` (Dateien: Dialoge in der App, Download/Upload im Browser).
+
+| Was | Wo im Container | Variable |
+|---|---|---|
+| Datenbank (Sitzungen, Online-Bingo) | `/app/data/tzdg-web.db` | `DATA_DIR` |
+| Einstellungen | `/app/data/settings.json` | `DATA_DIR` |
+| Exporte (24 h, dann gelöscht) | `/app/data/exporte/<zufällig>/` | `DATA_DIR` |
+| Vorlagen (nur lesend) | `/app/vorlagen` | `VORLAGEN_DIR` |
+| Zusätzliche Schriften | `/app/schriften` | `SCHRIFTEN_DIR` |
+
+**Technikentscheidungen** (Abweichungen vom Webapp-Baukasten, der Node/Python und Vue vorsieht)
+- **Rust statt Node/Python:** Der Rendering-Kern ist Rust; ein eigener Server-Stack hätte ihn
+  nachbauen oder über eine Brücke ansprechen müssen. So bleiben Desktop und Web eine Codebasis.
+- **Svelte 5 statt Vue + Design-Paket:** Die bestehende Oberfläche wird unverändert
+  weiterverwendet; ein Neubau hätte zwei Oberflächen erzeugt.
+- **Keine Benutzerkonten:** Ein gemeinsamer Zugangscode (`ZUGANG_CODE`) schützt die
+  Instanz. Nach der Anmeldung gilt ein Sitzungs-Cookie (`HttpOnly`, `SameSite=Lax`,
+  `Secure`); in SQLite steht nur der SHA-256-Hash des Tokens. Nach 10 Fehlversuchen in
+  15 Minuten wird die Adresse gesperrt, jeder Fehlversuch wartet 0,5 s.
+- **Einstellungen sind gemeinsam** für alle Nutzer der Instanz (eine Datei im Datenordner).
+- **Pfadprüfung:** Jeder Pfad aus dem Browser muss im Vorlagenordner (bzw. beim Download im
+  Exportordner) liegen (`canonicalize` + Präfix). Ordner wählen und Dateien öffnen gibt es
+  im Browser nicht.
+- **CSP** ohne Fremdquellen; `style-src 'unsafe-inline'` ist nötig, weil Svelte Stile
+  als `style`-Attribute setzt (Rasterbreiten, Zoom), `img-src data:` für Vorschaubilder.
+- **Telefon:** Unter 760 px Breite zeigt die Oberfläche die Bereiche als Reiter
+  (Ordner, Vorlagen, Auftrag, Vorschau); Dialoge füllen den Bildschirm.
+
+**Betrieb:** Multi-Stage-Dockerfile (Node → Rust → `debian:trixie-slim`), Nutzer 1000:1000,
+tini als PID 1, Build-Probe `tz-web selbsttest`, Healthcheck `tz-web health` (alle 2 Minuten),
+erste Logzeile mit Version und Build-Datum. Image auf GHCR, Trivy-Scan, Neubau des letzten
+Releases alle zwei Wochen, Dependabot für cargo, npm, Docker und Actions.
+
+### Online-Bingo (`crates/tz-web/src/bingo.rs`, `db_bingo.rs`, `app/src/bingo/`)
+
+Eine **Spielsitzung** hat einen Leitungs-Link und einen gemeinsamen Teilnahme-Link; darin
+werden nacheinander **Runden** gespielt (Festlegungen: `docs/PLAN-WEB-BINGO.md`, Phase 3).
+
+- **Links:** Teilnahme-Link und QR-Code nutzen `APP_URL` (öffentliche Adresse hinter dem
+  Reverse-Proxy), sonst die aufgerufene Adresse; bei einer Adresse aus dem lokalen Netz warnt
+  die Leitungsseite. Kopieren funktioniert auch über `http://` (Ersatzweg ohne Clipboard-API).
+- **Tokens:** 256 Bit Zufall, in der Datenbank nur als SHA-256-Hash. Im Browser stehen sie nur
+  im URL-Fragment (`/bingo#l=…`, `/bingo#t=…`) und gehen als Header (`x-bingo-leitung`,
+  `x-bingo-teilnahme`) an den Server – so landen sie weder in Logs noch in Referrern, und die
+  eigenen Header schützen zugleich vor CSRF. Das Teilnahme-Token wird aus dem Leitungs-Token
+  abgeleitet (Hash), damit die Leitung den Link jederzeit wieder anzeigen kann.
+- **Teilnehmer** erhalten beim Beitreten ein Geräte-Cookie (`tzdg_bingo`, `HttpOnly`,
+  `Path=/api/bingo`). Gibt ein anderes Gerät denselben Namen ein, entsteht eine
+  Übernahme-Anfrage; erst nach Zustimmung der Leitung gilt das neue Gerät, das alte verliert
+  den Zugang. Falsche Teilnahme-Tokens zählen als Fehlversuche (Sperre wie beim Zugangscode).
+- **Runden:** Beim Start werden alle Teilnehmer aufgenommen und die Karten mit
+  `tz_core::bingo::lose_karten` ausgelost (Startwert aus der Zufallsquelle). Die
+  Zugreihenfolge wird beim Start gemischt und gespeichert; „Ziehen“ zählt nur weiter. Je
+  Sitzung bleibt nur die aktuelle Runde gespeichert.
+- **Markieren und Gewinnen:** Höchstens so viele Markierungen wie Ziehungen (verrät nicht,
+  *was* gezogen wurde – anders als ein Ablehnen nicht gezogener Felder). Ein Bingo ist gültig,
+  wenn eine Reihe, Spalte oder Diagonale vollständig markiert ist und alle markierten Zeichen
+  darin gezogen sind (`gueltiges_bingo`, geprüft je Feld mit `BingoKarte::gewonnen`). Die
+  Leitung sieht je Teilnehmer Treffer (ohne Joker), richtig und falsch markierte Felder sowie
+  „Bingo markiert“ (ein Ruf wäre gültig) bzw. „Reihe gezogen, nicht markiert“.
+- **Meldungen:** Jede neue Meldung öffnet bei der Leitung ein Fenster (über der
+  Beamer-Ansicht) mit der Karte des Teilnehmers und hervorgehobener Gewinnreihe (bzw. der
+  gezogenen, aber nicht markierten Reihe), dazu Signalton (Web Audio, nach dem ersten
+  Klick freigeschaltet) und blinkender Seitentitel.
+- **Gleiche Namen:** Beim Anlegen bekommen gleichnamige Zeichen den Ordnernamen angehängt,
+  notfalls eine Nummer; der Spiele-Dialog markiert doppelte Namen schon vorher.
+- **Zeichen:** Beim Anlegen einmal als PNG (256 px, Data-URL) in `bingo_zeichen` gespeichert.
+  Teilnehmer bekommen die Bilder **ohne Namen** (die Namen zu erkennen ist das Spiel); im
+  Modus „verteilt“ nur die Namen der bereits gezogenen Zeichen. Je Runde wählt die Leitung
+  eine Teilmenge dieser Zeichen.
+- **Live:** Long-Polling statt SSE (`GET …?stand=n` antwortet sofort bei einer Änderung, sonst
+  nach 25 s). Grund: Header-Tokens lassen sich mit `EventSource` nicht senden, und Long-Polling
+  läuft ohne Sonderkonfiguration durch Reverse-Proxys.
+- **Löschen:** „Spielsitzung beenden“ löscht per `ON DELETE CASCADE` alles; der stündliche
+  Aufräumlauf löscht Sitzungen ohne Aktivität seit 7 Tagen.

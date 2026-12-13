@@ -89,10 +89,11 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
   {
     ziel: "spiel-art",
     dialog: "spiel",
-    titel: "Spiele: Memory oder Quiz",
+    titel: "Spiele: Memory, Quiz oder Bingo",
     text:
       "Memory: je Zeichen zwei Karten zum Ausschneiden – eine mit der Grafik, eine mit dem Namen. " +
-      "Quiz: A4 quer im „Schiffe versenken“-Stil (A1, B2 …) mit einer gleich angeordneten Lösungsseite.",
+      "Quiz: A4 quer im „Schiffe versenken“-Stil (A1, B2 …) mit einer gleich angeordneten Lösungsseite. " +
+      "Bingo: Spielerkarten mit ausgelosten Grafiken, Ziehkarten mit den Namen und eine Kontrollliste.",
   },
   {
     ziel: "spiel-anzahl",
@@ -100,7 +101,8 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
     titel: "Spiele: Anzahl Zeichen",
     text:
       "Gib vor, wie viele Zeichen das Spiel haben soll. Rechts siehst du, wie viele schon gewählt sind und " +
-      "wie viele noch fehlen. Beim Quiz legst du zusätzlich die Spalten fest; die Zeilen ergeben sich daraus.",
+      "wie viele noch fehlen. Beim Quiz legst du zusätzlich die Spalten fest; die Zeilen ergeben sich daraus. " +
+      "Beim Bingo wählst du Feldgröße, Joker, Anzahl der Spielerkarten und den Startwert der Auslosung.",
   },
   {
     ziel: "spiel-waehlen",

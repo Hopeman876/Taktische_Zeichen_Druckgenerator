@@ -3,7 +3,7 @@
 //! ```text
 //! tzdg export  <auftrag.json>                 Export laut Auftrag (siehe job::ExportAuftrag)
 //! tzdg vorschau <zeichen.json> <aus.png> [px] Vorschau eines Zeichens (ZeichenSpec + optional config)
-//! tzdg spiel   <spiel.json>                   Memory/Quiz als PDF (siehe spiel::SpielAuftrag)
+//! tzdg spiel   <spiel.json>                   Memory/Quiz/Bingo als PDF (siehe spiel::SpielAuftrag)
 //! tzdg spiel-vorschau <spiel.json> <seite> <aus.png> [dpi]  Eine Seite des Spiels als PNG (Seite ab 1)
 //! tzdg scan    <vorlagenordner>               Katalog als JSON ausgeben
 //! tzdg pruefen <vorlagenordner>               Alle Vorlagen laden, Fehler/fehlende Schriften melden

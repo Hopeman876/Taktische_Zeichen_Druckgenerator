@@ -1,0 +1,31 @@
+[package]
+name = "tz-web"
+description = "Web-Server des Taktische Zeichen Druckgenerators (Oberflaeche im Browser, Betrieb im Container)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+tz-core.workspace = true
+tz-befehle.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true
+chrono.workspace = true
+axum = "0.8.9"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "signal", "sync", "fs"] }
+tower-http = { version = "0.7.1", features = ["fs"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+sha2 = "0.11.3"
+getrandom = "0.4.4"
+tokio-stream = { version = "0.1.19", features = ["sync"] }
+tokio-util = { version = "0.7.20", features = ["io"] }
+env_logger = "0.11.13"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+tempfile = "3.27.0"
+tower = { version = "0.5.3", features = ["util"] }

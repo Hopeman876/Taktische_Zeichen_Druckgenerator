@@ -3,6 +3,7 @@
 // der Oberflaeche). MIT/Apache/BSD verlangen, dass diese Texte mitgeliefert werden.
 //
 // Aufruf: node scripts/lizenzen.mjs   (laeuft automatisch vor jedem `tauri build`)
+// Web-Server (Docker-Image): node scripts/lizenzen.mjs --paket tz-web --plattform x86_64-unknown-linux-gnu --ziel <datei>
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -10,10 +11,17 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const ZIEL = join(APP, "src-tauri", "LIZENZEN-DRITTANBIETER.txt");
-const ZIEL_PLATTFORM = "x86_64-pc-windows-msvc";
-const APP_PAKET = "tz-app";
-const EIGENE_PAKETE = new Set(["tz-app", "tz-core", "tz-cli"]);
+
+/** Wert einer Option `--name wert` aus der Befehlszeile, sonst `standard`. */
+function option(name, standard) {
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : standard;
+}
+
+const ZIEL = resolve(option("ziel", join(APP, "src-tauri", "LIZENZEN-DRITTANBIETER.txt")));
+const ZIEL_PLATTFORM = option("plattform", "x86_64-pc-windows-msvc");
+const APP_PAKET = option("paket", "tz-app");
+const EIGENE_PAKETE = new Set(["tz-app", "tz-core", "tz-cli", "tz-befehle", "tz-web"]);
 const LIZENZ_DATEI = /^(licen[cs]e|copying|notice)/i;
 const TRENNER = "=".repeat(78);
 

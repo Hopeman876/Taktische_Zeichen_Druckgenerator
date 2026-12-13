@@ -95,7 +95,19 @@ pub struct Kategorie {
     pub anzahl_gesamt: usize,
 }
 
-/// Liest den Vorlagenordner rekursiv ein. Versteckte Dateien/Ordner werden ignoriert.
+/// Anfaenge von Namen, die nie Vorlagen sind: versteckte Dateien (`.`), Systemordner der
+/// Synology (`@eaDir` mit Vorschaubildern, `#recycle`, `#snapshot`).
+const UEBERSPRINGEN_PRAEFIXE: [&str; 3] = [".", "@", "#"];
+/// Vorschaubilder, die die Synology neben Bildern ablegt (auch ausserhalb von `@eaDir`).
+const SYNOLOGY_VORSCHAU: &str = "SYNOFILE_THUMB_";
+
+/// Gehoert der Datei- oder Ordnername nicht in den Katalog?
+fn ueberspringen(name: &str) -> bool {
+    UEBERSPRINGEN_PRAEFIXE.iter().any(|p| name.starts_with(p)) || name.starts_with(SYNOLOGY_VORSCHAU)
+}
+
+/// Liest den Vorlagenordner rekursiv ein. Versteckte Dateien/Ordner und Systemdateien der
+/// Synology werden ignoriert.
 pub fn scan(wurzel: &Path) -> Result<Kategorie> {
     if !wurzel.is_dir() {
         return Err(Error::io(
@@ -111,7 +123,7 @@ fn scan_ordner(wurzel: &Path, ordner: &Path, name: String) -> Result<Kategorie> 
     let mut eintraege: Vec<_> = std::fs::read_dir(ordner)
         .map_err(|e| Error::io(ordner, e))?
         .filter_map(|e| e.ok())
-        .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
+        .filter(|e| !ueberspringen(&e.file_name().to_string_lossy()))
         .collect();
     eintraege.sort_by_key(|e| e.file_name().to_string_lossy().to_lowercase());
 
@@ -171,6 +183,21 @@ pub fn format_von(pfad: &Path) -> Option<VorlageFormat> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn synology_dateien_werden_uebersprungen() {
+        let dir = tempfile::tempdir().unwrap();
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>"#;
+        std::fs::create_dir_all(dir.path().join("@eaDir/Trupp.svg")).unwrap();
+        std::fs::write(dir.path().join("@eaDir/Trupp.svg/SYNOFILE_THUMB_M.jpg"), "x").unwrap();
+        std::fs::create_dir_all(dir.path().join("#recycle")).unwrap();
+        std::fs::write(dir.path().join("#recycle/Alt.svg"), svg).unwrap();
+        std::fs::write(dir.path().join("SYNOFILE_THUMB_S.jpg"), "x").unwrap();
+        std::fs::write(dir.path().join("Trupp.svg"), svg).unwrap();
+        let k = scan(dir.path()).unwrap();
+        assert_eq!(k.anzahl_gesamt, 1, "nur Trupp.svg");
+        assert!(k.unterkategorien.is_empty());
+    }
 
     #[test]
     fn scans_recursively_and_skips_empty() {

@@ -158,7 +158,7 @@ impl Default for ExportOptionen {
     }
 }
 
-/// Optionen fuer die Spiele (Memory, Quiz).
+/// Optionen fuer die Spiele (Memory, Quiz, Bingo).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SpielOptionen {
@@ -168,11 +168,28 @@ pub struct SpielOptionen {
     pub rand_mm: f64,
     /// Spalten der Quizseite (A, B, C ...). Die Zeilen ergeben sich aus der Zeichenanzahl.
     pub quiz_spalten: u32,
+    /// Bingo: Felder je Zeile und Spalte der Spielerkarten (3 = 3x3 ... 5 = 5x5).
+    pub bingo_feld: u32,
+    /// Bingo: Joker in der Mitte (nur bei ungerader Feldgroesse moeglich).
+    pub bingo_joker: bool,
+    /// Bingo: Anzahl der Spielerkarten.
+    pub bingo_karten: u32,
+    /// Bingo: Startwert der Auslosung. Gleicher Startwert und gleiche Auswahl ergeben dieselben
+    /// Karten (Nachdruck).
+    pub bingo_startwert: u32,
 }
 
 impl Default for SpielOptionen {
     fn default() -> Self {
-        Self { karte_mm: 50.0, rand_mm: 5.0, quiz_spalten: 8 }
+        Self {
+            karte_mm: 50.0,
+            rand_mm: 5.0,
+            quiz_spalten: 8,
+            bingo_feld: 5,
+            bingo_joker: true,
+            bingo_karten: 10,
+            bingo_startwert: 1,
+        }
     }
 }
 
@@ -223,6 +240,9 @@ pub mod grenzen {
     pub const SPIEL_KARTE_MM: (f64, f64) = (20.0, 190.0);
     /// Spalten der Quizseite (A4 quer: mehr als 12 werden zu schmal).
     pub const QUIZ_SPALTEN: (u32, u32) = (1, 12);
+    /// Bingo-Feldgroesse: kleiner als 3x3 ist kein Spiel, groesser als 5x5 wird auf A4 zu klein.
+    pub const BINGO_FELD: (u32, u32) = (3, 5);
+    pub const BINGO_KARTEN: (u32, u32) = (1, 500);
     pub const STAERKE_STELLEN: (u32, u32) = (1, 10);
     pub const GRAFIK_MAX_MM: (f64, f64) = (1.0, 280.0);
 }
@@ -294,6 +314,16 @@ impl DruckConfig {
             self.spiel.quiz_spalten as f64,
             (grenzen::QUIZ_SPALTEN.0 as f64, grenzen::QUIZ_SPALTEN.1 as f64),
         );
+        bereich(
+            "Bingo: Feldgroesse",
+            self.spiel.bingo_feld as f64,
+            (grenzen::BINGO_FELD.0 as f64, grenzen::BINGO_FELD.1 as f64),
+        );
+        bereich(
+            "Bingo: Spielerkarten",
+            self.spiel.bingo_karten as f64,
+            (grenzen::BINGO_KARTEN.0 as f64, grenzen::BINGO_KARTEN.1 as f64),
+        );
         for (i, stellen) in self.text.staerke_stellen.iter().enumerate() {
             bereich(
                 &format!("Staerke-Feld {} (Stellen)", i + 1),
@@ -354,6 +384,22 @@ mod tests {
         assert_eq!(cfg.text.font_size_pt, 10.0);
         assert_eq!(cfg.spiel.karte_mm, 50.0, "Spieloptionen fehlen in alten Einstellungen");
         assert_eq!(cfg.spiel.quiz_spalten, 8);
+        assert_eq!(
+            (cfg.spiel.bingo_feld, cfg.spiel.bingo_joker),
+            (5, true),
+            "Bingo fehlt in alten Einstellungen"
+        );
+    }
+
+    #[test]
+    fn bingo_grenzen_werden_geprueft() {
+        let mut cfg = DruckConfig::default();
+        cfg.spiel.bingo_feld = 2;
+        cfg.spiel.bingo_karten = 0;
+        assert_eq!(cfg.pruefe().len(), 2);
+        cfg.spiel.bingo_feld = 6;
+        cfg.spiel.bingo_karten = 501;
+        assert_eq!(cfg.pruefe().len(), 2);
     }
 
     #[test]
