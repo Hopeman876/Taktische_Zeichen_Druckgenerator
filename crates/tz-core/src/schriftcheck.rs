@@ -250,4 +250,23 @@ mod tests {
         assert_eq!(kopiert.len(), vorhanden.dateien.len());
         assert!(ziel.join(BERICHT_DATEI).is_file());
     }
+
+    /// Schlanke Schriftausstattung (wie auf einer NAS oder dem CI-Rechner): ohne
+    /// "Times New Roman" darf eine ganz fehlende Schrift nicht samt Text verschwinden.
+    #[test]
+    fn fehlende_schrift_ohne_times_new_roman() {
+        let ordner = ["/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/truetype/liberation"];
+        let mut db = usvg::fontdb::Database::new();
+        ordner.iter().map(Path::new).filter(|p| p.is_dir()).for_each(|p| db.load_fonts_dir(p));
+        if db.is_empty() {
+            return;
+        }
+        let fonts = Fonts::from_db(db);
+        assert!(!fonts.hat_familie("Times New Roman"));
+        let dir = tempfile::tempdir().unwrap();
+        vorlage(dir.path(), "a.svg", "Gibt-Es-Nicht-1");
+        let b = pruefe(dir.path(), &fonts).unwrap();
+        assert_eq!(b.schriften.len(), 1, "Text bleibt erhalten und die Schrift wird gemeldet");
+        assert_eq!(b.schriften[0].status, SchriftStatus::Fehlt);
+    }
 }

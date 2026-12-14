@@ -13,6 +13,10 @@ use crate::error::{Error, Result};
 
 /// Fallback-Kette, falls die gewuenschte Schrift fehlt.
 const FALLBACK_FAMILIEN: [&str; 4] = ["Arial", "Liberation Sans", "Helvetica", "DejaVu Sans"];
+/// Serifen-Ersatz: Fehlt eine Schrift der Vorlage ganz, greift usvg auf die Serifenschrift
+/// zurueck. Gibt es die nicht (z. B. "Times New Roman" auf Linux), verschwaende der Text
+/// spurlos - und fiele weder in der Vorschau noch im Schriften-Check auf.
+const FALLBACK_SERIF: [&str; 3] = ["Times New Roman", "Liberation Serif", "DejaVu Serif"];
 
 /// Gemeinsam genutzte Schriftdatenbank.
 #[derive(Clone)]
@@ -55,11 +59,13 @@ impl Fonts {
 
     /// Verwendet eine vorbereitete Datenbank.
     pub fn from_db(mut db: Database) -> Self {
-        for fam in FALLBACK_FAMILIEN {
-            if has_family(&db, fam) {
-                db.set_sans_serif_family(fam);
-                break;
-            }
+        let sans = FALLBACK_FAMILIEN.into_iter().find(|f| has_family(&db, f));
+        if let Some(fam) = sans {
+            db.set_sans_serif_family(fam);
+        }
+        // Erste vorhandene Serifenschrift, sonst die serifenlose Ersatzschrift
+        if let Some(fam) = FALLBACK_SERIF.into_iter().find(|f| has_family(&db, f)).or(sans) {
+            db.set_serif_family(fam);
         }
         Self { db: Arc::new(db) }
     }
