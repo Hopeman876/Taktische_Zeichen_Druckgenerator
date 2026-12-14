@@ -348,7 +348,9 @@ mod tests {
     #[test]
     fn ersatzschrift_aus_der_vorlage_wird_gemeldet() {
         let f = fonts();
-        let Some(vorhanden) = f.familien().into_iter().next() else { return };
+        // Eine installierte Schrift mit schlichtem Namen (Sonderzeichen stoeren im font-family-Attribut)
+        let schlicht = |n: &String| n.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ');
+        let Some(vorhanden) = f.familien().into_iter().find(schlicht) else { return };
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("t.svg");
         std::fs::write(

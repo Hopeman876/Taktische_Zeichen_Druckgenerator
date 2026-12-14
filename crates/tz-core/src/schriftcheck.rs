@@ -215,7 +215,9 @@ mod tests {
     #[test]
     fn bericht_nennt_fehlende_ersetzte_und_vorhandene() {
         let fonts = Fonts::system();
-        let Some(da) = fonts.familien().into_iter().next() else { return };
+        // Eine installierte Schrift mit schlichtem Namen (Sonderzeichen stoeren im font-family-Attribut)
+        let schlicht = |n: &String| n.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ');
+        let Some(da) = fonts.familien().into_iter().find(schlicht) else { return };
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("THW")).unwrap();
         vorlage(dir.path(), "a.svg", "Gibt-Es-Nicht-1");
