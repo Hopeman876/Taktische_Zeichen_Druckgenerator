@@ -194,10 +194,14 @@ fn sammle_fehlende_schriften(
                             _ => None,
                         })
                         .collect();
-                    if let Some(erste) = benannt.first() {
-                        if !benannt.iter().any(|n| fonts.hat_familie(n)) {
-                            fehlend.insert((*erste).to_string());
-                        }
+                    // Massgeblich ist die zuerst genannte Schrift: Greift still eine Ersatzschrift
+                    // aus der Vorlage (z. B. "Roboto Slab, Arial"), sieht das Zeichen anders aus.
+                    if let Some(erste) = benannt.first().filter(|n| !fonts.hat_familie(n)) {
+                        let eintrag = match benannt.iter().skip(1).find(|n| fonts.hat_familie(n)) {
+                            Some(ersatz) => format!("{erste} (ersetzt durch {ersatz})"),
+                            None => (*erste).to_string(),
+                        };
+                        fehlend.insert(eintrag);
                     }
                 }
             }
@@ -300,6 +304,24 @@ mod tests {
         .unwrap();
         let g = lade(&p, &fonts()).unwrap();
         assert_eq!(g.fehlende_schriften, vec!["Gibt-Es-Nicht-Font".to_string()]);
+    }
+
+    #[test]
+    fn ersatzschrift_aus_der_vorlage_wird_gemeldet() {
+        let f = fonts();
+        let Some(vorhanden) = f.familien().into_iter().next() else { return };
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("t.svg");
+        std::fs::write(
+            &p,
+            format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">
+                <text x="5" y="30" font-family="Gibt-Es-Nicht-Font, '{vorhanden}'">A</text></svg>"#
+            ),
+        )
+        .unwrap();
+        let g = lade(&p, &f).unwrap();
+        assert_eq!(g.fehlende_schriften, vec![format!("Gibt-Es-Nicht-Font (ersetzt durch {vorhanden})")]);
     }
 
     #[test]

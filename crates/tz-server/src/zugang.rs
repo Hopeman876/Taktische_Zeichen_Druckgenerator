@@ -19,7 +19,7 @@ use axum::Json;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::zustand::Geteilt;
+use crate::basis::Geteilt;
 
 pub const COOKIE_NAME: &str = "tzdg_sitzung";
 const TOKEN_BYTES: usize = 32;
@@ -35,13 +35,13 @@ const SEKUNDEN_JE_STUNDE: i64 = 3600;
 pub struct Fehlversuche(Mutex<HashMap<String, (u32, Instant)>>);
 
 impl Fehlversuche {
-    pub(crate) fn gesperrt(&self, adresse: &str) -> bool {
+    pub fn gesperrt(&self, adresse: &str) -> bool {
         let Ok(mut map) = self.0.lock() else { return true };
         map.retain(|_, (_, seit)| seit.elapsed() < FEHLVERSUCH_FENSTER);
         map.get(adresse).is_some_and(|(n, _)| *n >= MAX_FEHLVERSUCHE)
     }
 
-    pub(crate) fn merken(&self, adresse: &str) {
+    pub fn merken(&self, adresse: &str) {
         if let Ok(mut map) = self.0.lock() {
             map.entry(adresse.to_string()).or_insert((0, Instant::now())).0 += 1;
         }
@@ -93,7 +93,7 @@ fn cookie(headers: &HeaderMap) -> Option<String> {
 }
 
 /// Client-Adresse fuer die Begrenzung der Fehlversuche.
-pub(crate) fn adresse(z: &Geteilt, headers: &HeaderMap, peer: Option<SocketAddr>) -> String {
+pub fn adresse(z: &Geteilt, headers: &HeaderMap, peer: Option<SocketAddr>) -> String {
     let weitergeleitet = z
         .konfig
         .proxy_vertrauen

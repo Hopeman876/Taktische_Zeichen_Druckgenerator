@@ -16,6 +16,6 @@ Taktische_Zeichen_Ausgabe
 !.env.example
 *.md
 !THIRD-PARTY-LICENSES.md
-docker-compose.yml
+deploy
 Dockerfile
 .dockerignore

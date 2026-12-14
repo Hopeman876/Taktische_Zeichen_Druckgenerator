@@ -1,4 +1,5 @@
-# Web-Version des Taktische Zeichen Druckgenerators (Betrieb mit Dockhand auf der NAS).
+# Druckgenerator im Browser (Betrieb mit Dockhand auf der NAS).
+# Online-Spiele: eigener Stack mit ../spiele/docker-compose.yml.
 # Variablen im Dockhand-Web-Editor setzen ODER als .env neben diese Datei legen
 # (Docker Compose liest sie automatisch). Kein env_file:, damit beides funktioniert.
 # Vorlage aller Variablen: .env.example
@@ -24,9 +25,6 @@ services:
     environment:
       # Gemeinsamer Zugangscode für alle Nutzer (mind. 8 Zeichen).
       ZUGANG_CODE: "${ZUGANG_CODE:?Bitte ZUGANG_CODE setzen (mind. 8 Zeichen), z. B. mit openssl rand -base64 12}"
-      # Öffentliche Adresse, z. B. https://zeichen.example.org – für Bingo-Links und QR-Codes.
-      # Leer: Links nutzen die Adresse, unter der die Seite gerade aufgerufen wird.
-      APP_URL: ${APP_URL:-}
       APP_NAME: ${APP_NAME:-Taktische Zeichen Druckgenerator}
       TZ: ${APP_TIMEZONE:-Europe/Berlin}
       SESSION_MAX_AGE_HOURS: ${SESSION_MAX_AGE_HOURS:-48}
@@ -43,8 +41,9 @@ services:
       - "${DATA_DIR:?Bitte DATA_DIR setzen, z. B. /volume1/docker/taktische-zeichen-druckgenerator-web/data}:/app/data"
       # Vorlagen (SVG/PNG, Unterordner = Kategorien) nur lesend.
       - "${VORLAGEN_DIR:?Bitte VORLAGEN_DIR setzen, z. B. /volume1/daten/Taktische_Zeichen_Grafikvorlagen}:/app/vorlagen:ro"
-      # Zusätzliche Schriften (TTF/OTF), z. B. die Schrift der Vorlagen. Ohne Angabe: leerer Ordner.
-      - "${SCHRIFTEN_DIR:-./schriften}:/app/schriften:ro"
+      # Schriften der Vorlagen (TTF/OTF), nur lesend. Unter Windows beide Ordner kopieren:
+      # C:\Windows\Fonts und %LOCALAPPDATA%\Microsoft\Windows\Fonts (für den Benutzer installiert).
+      - "${SCHRIFTEN_DIR:?Bitte SCHRIFTEN_DIR setzen, z. B. /volume1/daten/Taktische_Zeichen_Schriften}:/app/schriften:ro"
     logging:
       driver: json-file
       options:

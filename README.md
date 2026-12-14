@@ -171,63 +171,20 @@ Schreiblinien.
 
 **Systemvoraussetzungen:** Windows 10 oder 11 (64 Bit). Alles Weitere ist enthalten.
 
-## Web-Version im Browser (Docker)
+## Im Browser und auf der NAS (Docker)
 
-Der Druckgenerator läuft auch als **Container**, z.B. auf einer Synology-NAS mit **Dockhand**.
-Bedient wird er dann im Browser – am PC wie in der Desktop-App, am Telefon mit Reitern für
-Ordner, Vorlagen, Auftrag und Vorschau. Exporte und Spiele werden **heruntergeladen** (PDF bzw.
-ZIP); der Vorlagenordner kommt von der NAS und wird nur gelesen.
+Zusätzlich zur Windows-App gibt es zwei **Container**, z. B. für eine Synology-NAS mit
+**Dockhand**. Beide sind unabhängig voneinander – du kannst einen oder beide betreiben:
 
-**Einrichten:**
+| | Druckgenerator (Web) | Spiele-Server |
+|---|---|---|
+| Wofür | Zeichen drucken wie in der Desktop-App, im Browser | Memory, Quiz und Bingo als PDF und **Online-Bingo am Handy** |
+| Image | `ghcr.io/hopeman876/taktische-zeichen-druckgenerator-web` | `ghcr.io/hopeman876/taktische-zeichen-spiele` |
+| Port | 18946 | 18947 |
+| Vorlagen | dein kompletter Vorlagenordner | ein eigener, kleiner Ordner nur für die Spiele |
+| Vorlage für Dockhand | [`deploy/druckgenerator/`](deploy/druckgenerator/) | [`deploy/spiele/`](deploy/spiele/) |
 
-1. Datenordner auf der NAS anlegen und dem Dienstkonto geben (per SSH):
-   `mkdir -p /volume1/docker/taktische-zeichen-druckgenerator-web/data && chown -R 1000:1000 /volume1/docker/taktische-zeichen-druckgenerator-web/data`
-2. In Dockhand einen neuen Stack mit der [`docker-compose.yml`](docker-compose.yml) anlegen und die
-   Variablen aus [`.env.example`](.env.example) setzen. Pflicht sind:
-   - **`ZUGANG_CODE`** – gemeinsamer Code für die Anmeldung (mind. 8 Zeichen), z.B. mit
-     `openssl rand -base64 12` erzeugen
-   - **`DATA_DIR`** – der Datenordner aus Schritt 1
-   - **`VORLAGEN_DIR`** – dein Ordner mit den Grafikvorlagen (Unterordner = Kategorien)
-   - optional **`SCHRIFTEN_DIR`** – Ordner mit Schriften der Vorlagen (z.B. Roboto Slab als TTF)
-3. Das Image liegt privat auf GHCR: In Dockhand die Registry `ghcr.io` mit einem GitHub-Token
-   (Recht `read:packages`) hinterlegen.
-4. Stack starten. Erreichbar ist die App auf Port **18946** (`HOST_PORT`). Für den Zugriff aus dem
-   Internet einen Reverse-Proxy mit HTTPS davorschalten und **`APP_URL`** auf die öffentliche
-   Adresse setzen (z. B. `https://zeichen.example.org`) – sonst enthalten Bingo-Links und
-   QR-Codes die Adresse, unter der die Seite gerade aufgerufen wurde, im LAN also die lokale
-   IP der NAS. Ohne HTTPS (nur zum Testen im LAN) `COOKIE_SECURE=false` setzen.
-
-Alle, die den Zugangscode kennen, arbeiten mit denselben Einstellungen. Exporte bleiben 24 Stunden
-zum Herunterladen auf dem Server und werden danach gelöscht. Für **Online-Bingo** müssen die
-Teilnehmer die Adresse `/bingo` von außen erreichen können (ohne Zugangscode, geschützt durch den
-geheimen Link). Updates: Das Image `:latest` wird zu
-jedem Release und alle zwei Wochen mit Sicherheitsupdates neu gebaut – in Dockhand den Stack neu
-laden. Alte Images sammeln sich dabei an und sollten gelegentlich aufgeräumt werden.
-
-### Online-Bingo am Handy
-
-In der Web-Version lässt sich Bingo auch **ohne Ausdruck** spielen:
-
-1. Im Dialog **„Spiele…“** Bingo wählen, die Zeichen auswählen, den Modus festlegen
-   (**Vor Ort**: gezogene Zeichen nur bei der Spielleitung, z. B. am Beamer · **Verteilt**: auch
-   auf allen Handys) und **„Online spielen…“** klicken. Es öffnet sich die Seite der
-   Spielleitung – sie ist dein Leitungs-Link, also als Lesezeichen speichern. Tragen zwei Zeichen
-   denselben Namen (z. B. aus verschiedenen Ordnern), warnt der Dialog; online wird der
-   Ordnername angehängt.
-2. Die Teilnehmer öffnen den **gemeinsamen Teilnahme-Link** (oder scannen den QR-Code) und
-   geben einen Namen ein. Konten oder den Zugangscode brauchen sie nicht.
-3. Sind alle da, startet die Spielleitung die Runde (Feld 3 × 3 bis 5 × 5, Joker, Auswahl der
-   Zeichen). Erst dann bekommt jeder seine **eigene Karte**.
-4. Die Spielleitung zieht per Knopf, die Teilnehmer tippen ihre Felder an und melden
-   **„Bingo!“**. Markieren lassen sich höchstens so viele Felder, wie Zeichen gezogen wurden.
-   Gültig ist ein Bingo, wenn eine Reihe, Spalte oder Diagonale vollständig markiert ist und alle
-   markierten Zeichen darin gezogen sind – das prüft der Server. Die Spielleitung bekommt jede
-   Meldung als Fenster mit Signalton und der Karte des Teilnehmers zur Kontrolle.
-5. Unter demselben Link lassen sich **beliebig viele Runden** spielen. Wer während einer Runde
-   dazukommt, spielt ab der nächsten mit. Wechselt jemand das Gerät, bestätigt die Spielleitung
-   die Übernahme seines Namens.
-6. **„Spielsitzung beenden“** löscht alles; ohne Aktivität wird eine Spielsitzung nach 7 Tagen
-   gelöscht.
+Einrichtung, Online-Bingo und Schriften: **[docs/WEB.md](docs/WEB.md)**.
 
 ## Häufige Fragen
 

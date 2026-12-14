@@ -1,9 +1,13 @@
-# Web-Version des Taktische Zeichen Druckgenerators (Server tz-web + Oberflaeche).
+# Zwei Images aus einem Dockerfile (Oberflaeche und Rust werden nur einmal gebaut):
+#   web     Druckgenerator im Browser (Server tz-web)          – Standard (letztes Ziel)
+#   spiele  Spiele-Server mit Online-Bingo (Server tz-spiele)
 # Die Desktop-App (Tauri) wird hier nicht gebaut.
 #
-#   docker build -t taktische-zeichen-druckgenerator-web:local .
+#   docker build --target web    -t taktische-zeichen-druckgenerator-web:local .
+#   docker build --target spiele -t taktische-zeichen-spiele:local .
 #
-# Stufen: Oberflaeche bauen (Node) -> Server bauen + Lizenzliste (Rust) -> schlankes Laufzeit-Image.
+# Stufen: Oberflaeche bauen (Node) -> Server bauen + Lizenzlisten (Rust) -> gemeinsame Laufzeit
+# -> je Server ein Ziel.
 
 ARG NODE_VERSION=26
 ARG RUST_VERSION=1
@@ -24,17 +28,18 @@ WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
-    cargo build --release --locked -p tz-web \
-    && cp target/release/tz-web /tz-web
+    cargo build --release --locked -p tz-web -p tz-spiele \
+    && cp target/release/tz-web target/release/tz-spiele /
 # Lizenztexte aller Fremdkomponenten des Servers und der Oberflaeche (wie bei der Desktop-App)
 COPY --from=oberflaeche /usr/local/bin/node /usr/local/bin/node
 COPY --from=oberflaeche /src/app/node_modules app/node_modules
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    node app/scripts/lizenzen.mjs --paket tz-web --plattform "$(rustc -vV | sed -n 's/^host: //p')" \
-        --ziel /LIZENZEN-DRITTANBIETER.txt
+    ZIEL="$(rustc -vV | sed -n 's/^host: //p')" \
+    && node app/scripts/lizenzen.mjs --paket tz-web --plattform "$ZIEL" --ziel /lizenzen-web.txt \
+    && node app/scripts/lizenzen.mjs --paket tz-spiele --plattform "$ZIEL" --ziel /lizenzen-spiele.txt
 
-# --- 3. Laufzeit ---------------------------------------------------------------------------------
-FROM debian:${DEBIAN_VERSION}-slim
+# --- 3. Gemeinsame Laufzeit ----------------------------------------------------------------------
+FROM debian:${DEBIAN_VERSION}-slim AS laufzeit
 
 # Wechselt alle zwei Wochen (Workflow): erzwingt frische Sicherheitsupdates der Basis.
 ARG APT_STAND=0
@@ -51,9 +56,7 @@ RUN find / -xdev -perm /6000 -type f -exec chmod a-s {} +
 RUN groupadd --gid 1000 app && useradd --uid 1000 --gid 1000 --no-create-home --shell /usr/sbin/nologin app
 
 WORKDIR /app
-COPY --from=server /tz-web /app/tz-web
 COPY --from=oberflaeche /src/app/dist /app/static
-COPY --from=server /LIZENZEN-DRITTANBIETER.txt /app/static/LIZENZEN-DRITTANBIETER.txt
 COPY LICENSE /app/LICENSE
 # Nur die Schreibordner gehoeren dem Dienst; der Code bleibt root (unveraenderlich fuer die App).
 RUN mkdir -p /app/data /app/vorlagen /app/schriften && chown app:app /app/data
@@ -72,11 +75,24 @@ ENV APP_VERSION=${APP_VERSION} \
     STATIC_DIR=/app/static \
     TZ=Europe/Berlin
 
-# Build-Probe: SQLite, Schriften, Vektor-PDF und Zeitzone muessen im fertigen Image funktionieren.
-RUN /app/tz-web selbsttest
-
-USER app
 EXPOSE 8080
-HEALTHCHECK --interval=2m --timeout=5s --start-period=30s --retries=3 CMD ["/app/tz-web", "health"]
 ENTRYPOINT ["/usr/bin/tini", "--"]
+
+# --- 4a. Spiele-Server ---------------------------------------------------------------------------
+FROM laufzeit AS spiele
+COPY --from=server /tz-spiele /app/tz-spiele
+COPY --from=server /lizenzen-spiele.txt /app/static/LIZENZEN-DRITTANBIETER.txt
+# Build-Probe: SQLite, Schriften, Vektor-PDF und Zeitzone muessen im fertigen Image funktionieren.
+RUN /app/tz-spiele selbsttest
+USER app
+HEALTHCHECK --interval=2m --timeout=5s --start-period=30s --retries=3 CMD ["/app/tz-spiele", "health"]
+CMD ["/app/tz-spiele"]
+
+# --- 4b. Druckgenerator (Standard-Ziel, daher zuletzt) -------------------------------------------
+FROM laufzeit AS web
+COPY --from=server /tz-web /app/tz-web
+COPY --from=server /lizenzen-web.txt /app/static/LIZENZEN-DRITTANBIETER.txt
+RUN /app/tz-web selbsttest
+USER app
+HEALTHCHECK --interval=2m --timeout=5s --start-period=30s --retries=3 CMD ["/app/tz-web", "health"]
 CMD ["/app/tz-web"]

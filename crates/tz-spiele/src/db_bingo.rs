@@ -5,7 +5,7 @@
 
 use rusqlite::{params, OptionalExtension, Row};
 
-use crate::db::{Db, DbErgebnis};
+use tz_server::db::{Db, DbErgebnis};
 
 /// Eine Spielsitzung (ohne Tokens).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,9 +110,12 @@ fn runde_aus(r: &Row) -> rusqlite::Result<Runde> {
 
 const RUNDE_SPALTEN: &str = "id, nr, groesse, joker, reihenfolge, gezogen, laeuft";
 
-impl Db {
+/// Online-Bingo-Zugriffe als Erweiterung der gemeinsamen Datenbank.
+pub trait BingoDb {
+    fn db(&self) -> &Db;
+
     /// Legt eine Spielsitzung mit ihren Zeichen (Name, Bild als Data-URL) an.
-    pub fn bingo_anlegen(
+    fn bingo_anlegen(
         &self,
         sitzung: &Sitzung,
         leitung_hash: &str,
@@ -120,7 +123,7 @@ impl Db {
         jetzt: i64,
         zeichen: &[(String, String)],
     ) -> DbErgebnis<()> {
-        self.mit(|c| {
+        self.db().mit(|c| {
             let tx = c.unchecked_transaction()?;
             tx.execute(
                 "INSERT INTO bingo_sitzung (id, leitung_hash, teilnahme_hash, modus, angelegt, aktiv)
@@ -139,44 +142,44 @@ impl Db {
 
     fn bingo_suche(&self, spalte: &str, hash: &str) -> DbErgebnis<Option<Sitzung>> {
         let sql = format!("SELECT id, modus FROM bingo_sitzung WHERE {spalte} = ?1");
-        self.mit(|c| {
+        self.db().mit(|c| {
             c.query_row(&sql, [hash], |r| Ok(Sitzung { id: r.get(0)?, modus: r.get(1)? })).optional()
         })
     }
 
-    pub fn bingo_per_leitung(&self, hash: &str) -> DbErgebnis<Option<Sitzung>> {
+    fn bingo_per_leitung(&self, hash: &str) -> DbErgebnis<Option<Sitzung>> {
         self.bingo_suche("leitung_hash", hash)
     }
 
-    pub fn bingo_per_teilnahme(&self, hash: &str) -> DbErgebnis<Option<Sitzung>> {
+    fn bingo_per_teilnahme(&self, hash: &str) -> DbErgebnis<Option<Sitzung>> {
         self.bingo_suche("teilnahme_hash", hash)
     }
 
     /// Merkt die letzte Aktivitaet (Grundlage fuer das Loeschen nach 7 Tagen).
-    pub fn bingo_aktiv(&self, id: &str, jetzt: i64) -> DbErgebnis<()> {
-        self.mit(|c| {
+    fn bingo_aktiv(&self, id: &str, jetzt: i64) -> DbErgebnis<()> {
+        self.db().mit(|c| {
             c.execute("UPDATE bingo_sitzung SET aktiv = ?2 WHERE id = ?1", params![id, jetzt]).map(|_| ())
         })
     }
 
-    pub fn bingo_modus(&self, id: &str, modus: &str) -> DbErgebnis<()> {
-        self.mit(|c| {
+    fn bingo_modus(&self, id: &str, modus: &str) -> DbErgebnis<()> {
+        self.db().mit(|c| {
             c.execute("UPDATE bingo_sitzung SET modus = ?2 WHERE id = ?1", params![id, modus]).map(|_| ())
         })
     }
 
-    pub fn bingo_loeschen(&self, id: &str) -> DbErgebnis<()> {
-        self.mit(|c| c.execute("DELETE FROM bingo_sitzung WHERE id = ?1", [id]).map(|_| ()))
+    fn bingo_loeschen(&self, id: &str) -> DbErgebnis<()> {
+        self.db().mit(|c| c.execute("DELETE FROM bingo_sitzung WHERE id = ?1", [id]).map(|_| ()))
     }
 
     /// Loescht Spielsitzungen ohne Aktivitaet seit `grenze`; liefert die Anzahl.
-    pub fn bingo_aufraeumen(&self, grenze: i64) -> DbErgebnis<usize> {
-        self.mit(|c| c.execute("DELETE FROM bingo_sitzung WHERE aktiv < ?1", [grenze]))
+    fn bingo_aufraeumen(&self, grenze: i64) -> DbErgebnis<usize> {
+        self.db().mit(|c| c.execute("DELETE FROM bingo_sitzung WHERE aktiv < ?1", [grenze]))
     }
 
     /// Zeichen der Sitzung: (Nummer, Name, Bild als Data-URL).
-    pub fn bingo_zeichen(&self, id: &str) -> DbErgebnis<Vec<(usize, String, String)>> {
-        self.mit(|c| {
+    fn bingo_zeichen(&self, id: &str) -> DbErgebnis<Vec<(usize, String, String)>> {
+        self.db().mit(|c| {
             let mut st =
                 c.prepare("SELECT nr, name, bild FROM bingo_zeichen WHERE sitzung_id = ?1 ORDER BY nr")?;
             let liste = st.query_map([id], |r| Ok((zahl(r.get(0)?), r.get(1)?, r.get(2)?)))?.collect();
@@ -185,18 +188,18 @@ impl Db {
     }
 
     /// Namen der Zeichen, Index = Nummer.
-    pub fn bingo_zeichen_namen(&self, id: &str) -> DbErgebnis<Vec<String>> {
-        self.mit(|c| {
+    fn bingo_zeichen_namen(&self, id: &str) -> DbErgebnis<Vec<String>> {
+        self.db().mit(|c| {
             let mut st = c.prepare("SELECT name FROM bingo_zeichen WHERE sitzung_id = ?1 ORDER BY nr")?;
             let liste = st.query_map([id], |r| r.get(0))?.collect();
             liste
         })
     }
 
-    pub fn teilnehmer_liste(&self, sitzung: &str) -> DbErgebnis<Vec<Teilnehmer>> {
+    fn teilnehmer_liste(&self, sitzung: &str) -> DbErgebnis<Vec<Teilnehmer>> {
         let sql =
             format!("SELECT {TEILNEHMER_SPALTEN} FROM bingo_teilnehmer WHERE sitzung_id = ?1 ORDER BY id");
-        self.mit(|c| {
+        self.db().mit(|c| {
             let mut st = c.prepare(&sql)?;
             let liste = st.query_map([sitzung], teilnehmer_aus)?.collect();
             liste
@@ -204,20 +207,20 @@ impl Db {
     }
 
     /// Teilnehmer mit diesem Namen (Gross-/Kleinschreibung egal) und ob er schon ein Geraet hat.
-    pub fn teilnehmer_per_name(&self, sitzung: &str, name: &str) -> DbErgebnis<Option<Teilnehmer>> {
+    fn teilnehmer_per_name(&self, sitzung: &str, name: &str) -> DbErgebnis<Option<Teilnehmer>> {
         let sql =
             format!("SELECT {TEILNEHMER_SPALTEN} FROM bingo_teilnehmer WHERE sitzung_id = ?1 AND name = ?2");
-        self.mit(|c| c.query_row(&sql, params![sitzung, name], teilnehmer_aus).optional())
+        self.db().mit(|c| c.query_row(&sql, params![sitzung, name], teilnehmer_aus).optional())
     }
 
-    pub fn teilnehmer_anlegen(
+    fn teilnehmer_anlegen(
         &self,
         sitzung: &str,
         name: &str,
         geraet_hash: &str,
         jetzt: i64,
     ) -> DbErgebnis<i64> {
-        self.mit(|c| {
+        self.db().mit(|c| {
             c.execute(
                 "INSERT INTO bingo_teilnehmer (sitzung_id, name, geraet_hash, angelegt) VALUES (?1, ?2, ?3, ?4)",
                 params![sitzung, name, geraet_hash, jetzt],
@@ -227,8 +230,8 @@ impl Db {
     }
 
     /// Ein neues Geraet moechte den Teilnehmer uebernehmen (ersetzt eine fruehere Anfrage).
-    pub fn uebernahme_anfragen(&self, teilnehmer: i64, hash: &str) -> DbErgebnis<()> {
-        self.mit(|c| {
+    fn uebernahme_anfragen(&self, teilnehmer: i64, hash: &str) -> DbErgebnis<()> {
+        self.db().mit(|c| {
             c.execute(
                 "UPDATE bingo_teilnehmer SET uebernahme_hash = ?2 WHERE id = ?1",
                 params![teilnehmer, hash],
@@ -238,23 +241,23 @@ impl Db {
     }
 
     /// Entscheidung der Leitung ueber eine Uebernahme. Erlaubt: das alte Geraet verliert den Zugang.
-    pub fn uebernahme_entscheiden(&self, sitzung: &str, teilnehmer: i64, erlauben: bool) -> DbErgebnis<bool> {
+    fn uebernahme_entscheiden(&self, sitzung: &str, teilnehmer: i64, erlauben: bool) -> DbErgebnis<bool> {
         let sql = if erlauben {
             "UPDATE bingo_teilnehmer SET geraet_hash = uebernahme_hash, uebernahme_hash = NULL
              WHERE id = ?1 AND sitzung_id = ?2 AND uebernahme_hash IS NOT NULL"
         } else {
             "UPDATE bingo_teilnehmer SET uebernahme_hash = NULL WHERE id = ?1 AND sitzung_id = ?2"
         };
-        self.mit(|c| c.execute(sql, params![teilnehmer, sitzung]).map(|n| n > 0))
+        self.db().mit(|c| c.execute(sql, params![teilnehmer, sitzung]).map(|n| n > 0))
     }
 
     /// Zu welchem Teilnehmer der Sitzung gehoert das Geraet?
-    pub fn geraet(&self, sitzung: &str, hash: &str) -> DbErgebnis<Option<Geraet>> {
+    fn geraet(&self, sitzung: &str, hash: &str) -> DbErgebnis<Option<Geraet>> {
         let sql = format!(
             "SELECT {TEILNEHMER_SPALTEN}, geraet_hash = ?2 FROM bingo_teilnehmer
              WHERE sitzung_id = ?1 AND (geraet_hash = ?2 OR uebernahme_hash = ?2)"
         );
-        self.mit(|c| {
+        self.db().mit(|c| {
             c.query_row(&sql, params![sitzung, hash], |r| {
                 let t = teilnehmer_aus(r)?;
                 Ok(if r.get::<_, Option<bool>>(4)?.unwrap_or(false) {
@@ -267,8 +270,8 @@ impl Db {
         })
     }
 
-    pub fn teilnehmer_entfernen(&self, sitzung: &str, teilnehmer: i64) -> DbErgebnis<bool> {
-        self.mit(|c| {
+    fn teilnehmer_entfernen(&self, sitzung: &str, teilnehmer: i64) -> DbErgebnis<bool> {
+        self.db().mit(|c| {
             c.execute(
                 "DELETE FROM bingo_teilnehmer WHERE id = ?1 AND sitzung_id = ?2",
                 params![teilnehmer, sitzung],
@@ -277,21 +280,21 @@ impl Db {
         })
     }
 
-    pub fn runde_aktuell(&self, sitzung: &str) -> DbErgebnis<Option<Runde>> {
+    fn runde_aktuell(&self, sitzung: &str) -> DbErgebnis<Option<Runde>> {
         let sql =
             format!("SELECT {RUNDE_SPALTEN} FROM bingo_runde WHERE sitzung_id = ?1 ORDER BY nr DESC LIMIT 1");
-        self.mit(|c| c.query_row(&sql, [sitzung], runde_aus).optional())
+        self.db().mit(|c| c.query_row(&sql, [sitzung], runde_aus).optional())
     }
 
     /// Neue Runde: alle wartenden Teilnehmer werden aufgenommen, jede Karte gehoert zu einem
     /// Teilnehmer. Fruehere Runden der Sitzung werden geloescht (nur die aktuelle zaehlt).
-    pub fn runde_anlegen(
+    fn runde_anlegen(
         &self,
         sitzung: &str,
         runde: &Runde,
         karten: &[(i64, Vec<Option<usize>>)],
     ) -> DbErgebnis<i64> {
-        self.mit(|c| {
+        self.db().mit(|c| {
             let tx = c.unchecked_transaction()?;
             tx.execute("DELETE FROM bingo_runde WHERE sitzung_id = ?1", [sitzung])?;
             tx.execute(
@@ -313,8 +316,8 @@ impl Db {
     }
 
     /// Zieht das naechste Zeichen; `false`, wenn alle gezogen sind oder die Runde nicht laeuft.
-    pub fn runde_ziehen(&self, runde: &Runde) -> DbErgebnis<bool> {
-        self.mit(|c| {
+    fn runde_ziehen(&self, runde: &Runde) -> DbErgebnis<bool> {
+        self.db().mit(|c| {
             c.execute(
                 "UPDATE bingo_runde SET gezogen = gezogen + 1 WHERE id = ?1 AND laeuft = 1 AND gezogen < ?2",
                 params![runde.id, runde.reihenfolge.len() as i64],
@@ -323,12 +326,12 @@ impl Db {
         })
     }
 
-    pub fn runde_beenden(&self, runde: i64) -> DbErgebnis<()> {
-        self.mit(|c| c.execute("UPDATE bingo_runde SET laeuft = 0 WHERE id = ?1", [runde]).map(|_| ()))
+    fn runde_beenden(&self, runde: i64) -> DbErgebnis<()> {
+        self.db().mit(|c| c.execute("UPDATE bingo_runde SET laeuft = 0 WHERE id = ?1", [runde]).map(|_| ()))
     }
 
     fn karten_abfrage(&self, sql: &str, p: impl rusqlite::Params) -> DbErgebnis<Vec<Karte>> {
-        self.mit(|c| {
+        self.db().mit(|c| {
             let mut st = c.prepare(sql)?;
             let liste = st
                 .query_map(p, |r| {
@@ -343,14 +346,14 @@ impl Db {
         })
     }
 
-    pub fn karten(&self, runde: i64) -> DbErgebnis<Vec<Karte>> {
+    fn karten(&self, runde: i64) -> DbErgebnis<Vec<Karte>> {
         self.karten_abfrage(
             "SELECT teilnehmer_id, felder, markiert FROM bingo_karte WHERE runde_id = ?1 ORDER BY teilnehmer_id",
             [runde],
         )
     }
 
-    pub fn karte(&self, runde: i64, teilnehmer: i64) -> DbErgebnis<Option<Karte>> {
+    fn karte(&self, runde: i64, teilnehmer: i64) -> DbErgebnis<Option<Karte>> {
         self.karten_abfrage(
             "SELECT teilnehmer_id, felder, markiert FROM bingo_karte WHERE runde_id = ?1 AND teilnehmer_id = ?2",
             params![runde, teilnehmer],
@@ -358,8 +361,8 @@ impl Db {
         .map(|mut k| k.pop())
     }
 
-    pub fn karte_markieren(&self, runde: i64, teilnehmer: i64, markiert: &[usize]) -> DbErgebnis<()> {
-        self.mit(|c| {
+    fn karte_markieren(&self, runde: i64, teilnehmer: i64, markiert: &[usize]) -> DbErgebnis<()> {
+        self.db().mit(|c| {
             c.execute(
                 "UPDATE bingo_karte SET markiert = ?3 WHERE runde_id = ?1 AND teilnehmer_id = ?2",
                 params![runde, teilnehmer, json(&markiert)],
@@ -368,14 +371,8 @@ impl Db {
         })
     }
 
-    pub fn meldung_anlegen(
-        &self,
-        runde: &Runde,
-        teilnehmer: i64,
-        gueltig: bool,
-        jetzt: i64,
-    ) -> DbErgebnis<()> {
-        self.mit(|c| {
+    fn meldung_anlegen(&self, runde: &Runde, teilnehmer: i64, gueltig: bool, jetzt: i64) -> DbErgebnis<()> {
+        self.db().mit(|c| {
             c.execute(
                 "INSERT INTO bingo_meldung (runde_id, teilnehmer_id, nach_ziehung, gueltig, zeitpunkt)
                  VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -385,8 +382,8 @@ impl Db {
         })
     }
 
-    pub fn meldungen(&self, runde: i64) -> DbErgebnis<Vec<Meldung>> {
-        self.mit(|c| {
+    fn meldungen(&self, runde: i64) -> DbErgebnis<Vec<Meldung>> {
+        self.db().mit(|c| {
             let mut st = c.prepare(
                 "SELECT m.teilnehmer_id, t.name, m.nach_ziehung, m.gueltig, m.id FROM bingo_meldung m
                  JOIN bingo_teilnehmer t ON t.id = m.teilnehmer_id WHERE m.runde_id = ?1 ORDER BY m.id",
@@ -407,9 +404,16 @@ impl Db {
     }
 }
 
+impl BingoDb for Db {
+    fn db(&self) -> &Db {
+        self
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::MIGRATIONEN;
 
     fn sitzung(db: &Db) -> Sitzung {
         let s = Sitzung { id: "s1".into(), modus: "vor_ort".into() };
@@ -420,7 +424,7 @@ mod tests {
 
     #[test]
     fn sitzung_teilnehmer_und_runde() {
-        let db = Db::im_speicher().unwrap();
+        let db = Db::im_speicher(MIGRATIONEN).unwrap();
         let s = sitzung(&db);
         assert_eq!(db.bingo_per_leitung("lh").unwrap(), Some(s.clone()));
         assert_eq!(db.bingo_per_teilnahme("th").unwrap(), Some(s.clone()));
@@ -466,7 +470,7 @@ mod tests {
 
     #[test]
     fn inaktive_sitzungen_werden_geloescht() {
-        let db = Db::im_speicher().unwrap();
+        let db = Db::im_speicher(MIGRATIONEN).unwrap();
         sitzung(&db);
         assert_eq!(db.bingo_aufraeumen(100).unwrap(), 0);
         db.bingo_aktiv("s1", 50).unwrap();

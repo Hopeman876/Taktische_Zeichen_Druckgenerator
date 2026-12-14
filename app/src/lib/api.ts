@@ -28,6 +28,10 @@ import type {
 /** Laeuft die Oberflaeche in der Desktop-App (Tauri) oder im Browser (Web-Server tz-web)? */
 export const istWeb = typeof window === "undefined" || !("__TAURI_INTERNALS__" in window);
 
+/** Laeuft die Oberflaeche im Spiele-Server (spiele.html) statt im Druckgenerator? */
+export const istSpieleServer =
+  typeof document !== "undefined" && document.documentElement.dataset.anwendung === "spiele";
+
 /** Wird aufgerufen, wenn der Web-Server die Sitzung nicht (mehr) kennt. */
 let beiAbmeldung: () => void = () => {};
 export function aufAbmeldung(cb: () => void): void {
@@ -39,7 +43,7 @@ interface FehlerAntwort {
   fehler?: string;
 }
 
-async function webAnfrage<T>(methode: "GET" | "POST", pfad: string, body?: unknown): Promise<T> {
+async function webAnfrage<T>(methode: "GET" | "POST" | "DELETE", pfad: string, body?: unknown): Promise<T> {
   const antwort = await fetch(pfad, {
     method: methode,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
@@ -49,7 +53,7 @@ async function webAnfrage<T>(methode: "GET" | "POST", pfad: string, body?: unkno
   const text = await antwort.text();
   const daten: unknown = text ? JSON.parse(text) : null;
   if (!antwort.ok) {
-    if (antwort.status === 401 && pfad.startsWith("/api/befehl/")) beiAbmeldung();
+    if (antwort.status === 401 && (pfad.startsWith("/api/befehl/") || pfad.startsWith("/api/spiele/"))) beiAbmeldung();
     throw (daten as FehlerAntwort | null)?.fehler ?? `Fehler ${antwort.status}`;
   }
   return daten as T;
@@ -65,6 +69,31 @@ export const zugang = {
   status: () => webAnfrage<{ angemeldet: boolean; app_name: string }>("GET", "/api/sitzung"),
   anmelden: (code: string) => webAnfrage<{ angemeldet: boolean }>("POST", "/api/anmelden", { code }),
   abmelden: () => webAnfrage<{ angemeldet: boolean }>("POST", "/api/abmelden", {}),
+};
+
+/** Gespeichertes Zeichen-Set des Spiele-Servers. */
+export interface ZeichenSet {
+  id: number;
+  name: string;
+  anzahl: number;
+  geaendert: number;
+}
+
+/** Inhalt eines Sets; `fehlend` = Vorlagen, die es im Vorlagenordner nicht mehr gibt. */
+export interface ZeichenSetInhalt {
+  id: number;
+  name: string;
+  zeichen: SpielZeichen[];
+  fehlend: string[];
+}
+
+/** Zeichen-Sets (nur Spiele-Server). */
+export const zeichenSets = {
+  liste: () => webAnfrage<ZeichenSet[]>("GET", "/api/spiele/sets"),
+  laden: (id: number) => webAnfrage<ZeichenSetInhalt>("GET", `/api/spiele/sets/${id}`),
+  speichern: (name: string, zeichen: SpielZeichen[]) =>
+    webAnfrage<{ id: number; name: string }>("POST", "/api/spiele/sets", { name, zeichen }),
+  loeschen: (id: number) => webAnfrage<{ ok: boolean }>("DELETE", `/api/spiele/sets/${id}`),
 };
 
 /** Adresse zum Herunterladen einer Exportdatei oder eines Export-Ordners (als ZIP). */

@@ -1,7 +1,6 @@
 import { mount } from "svelte";
 import "./app.css";
 import App from "./App.svelte";
-import BingoSeite from "./bingo/BingoSeite.svelte";
 import { istWeb } from "./lib/api";
 
 // Das Standard-Kontextmenue des WebViews (Edge: "Teilen", "Weitere Tools" ...) gehoert nicht in
@@ -15,8 +14,6 @@ if (!istWeb) {
   });
 }
 
-// Online-Bingo (/bingo) braucht keinen Zugangscode und laedt die Druckgenerator-Oberflaeche nicht.
-const istBingo = istWeb && location.pathname.replace(/\/+$/, "") === "/bingo";
-const app = mount(istBingo ? BingoSeite : App, { target: document.getElementById("app")! });
+const app = mount(App, { target: document.getElementById("app")! });
 
 export default app;

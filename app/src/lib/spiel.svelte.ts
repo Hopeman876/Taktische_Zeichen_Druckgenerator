@@ -1,7 +1,7 @@
 // Zustand des Spiel-Dialogs (Memory, Quiz, Bingo). Bleibt erhalten, wenn der Dialog geschlossen und
 // wieder geoeffnet wird. Die Fachlogik (Karten, Seiten, Raster) liegt komplett in tz-core.
 
-import type { DruckConfig, Spielart, SpielAuftrag, SpielZeichen, VorlageInfo } from "./types";
+import type { DruckConfig, Kategorie, Spielart, SpielAuftrag, SpielZeichen, VorlageInfo, VorlageRef } from "./types";
 
 /** Vorbelegung bis der Kern den Standard liefert (Memory: 2 volle Seitenbloecke, Quiz: 1 Seite). */
 const STANDARD_ANZAHL = 40;
@@ -74,6 +74,16 @@ export function zufallsAuswahl(
   return ergebnis;
 }
 
+/** Angaben zu einer Vorlage nur aus ihrem Pfad (Name = Dateiname, Format = Endung). */
+function vorlageAusPfad(vorlage: VorlageRef): VorlageInfo {
+  if (vorlage.art !== "datei") return { name: "", format: "blanko", vorlage };
+  const datei = vorlage.pfad.split(/[\\/]/).pop() ?? vorlage.pfad;
+  const punkt = datei.lastIndexOf(".");
+  const endung = punkt > 0 ? datei.slice(punkt + 1).toLowerCase() : "";
+  const format: VorlageInfo["format"] = endung === "png" ? "png" : endung === "jpg" || endung === "jpeg" ? "jpg" : "svg";
+  return { name: punkt > 0 ? datei.slice(0, punkt) : datei, format, vorlage };
+}
+
 class SpielZustand {
   art = $state<Spielart>("memory");
   anzahl = $state(STANDARD_ANZAHL);
@@ -121,6 +131,24 @@ class SpielZustand {
 
   get status(): AnzahlStatus {
     return anzahlStatus(this.auswahl.length, this.anzahl);
+  }
+
+  /**
+   * Uebernimmt gespeicherte Zeichen (z. B. ein Zeichen-Set) als neue Auswahl. Die Angaben zur
+   * Vorlage kommen aus dem Katalog; fehlt eine dort, wird sie aus dem Pfad gebildet.
+   */
+  uebernehmen(zeichen: SpielZeichen[], katalog: Kategorie | null): void {
+    const bekannt = new Map<string, VorlageInfo>();
+    const sammeln = (k: Kategorie): void => {
+      for (const v of k.vorlagen) bekannt.set(vorlagenSchluessel(v), v);
+      k.unterkategorien.forEach(sammeln);
+    };
+    if (katalog) sammeln(katalog);
+    this.auswahl = zeichen.map((z) => {
+      const ersatz = vorlageAusPfad(z.vorlage);
+      const info = bekannt.get(vorlagenSchluessel(ersatz)) ?? ersatz;
+      return { info, name: z.name ?? "" };
+    });
   }
 
   /** Auswahl in der Form, die tz-core erwartet. */

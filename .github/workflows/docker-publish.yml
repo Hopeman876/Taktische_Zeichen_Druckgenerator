@@ -1,6 +1,9 @@
-name: Docker-Image (Web-Version) bauen und zu GHCR pushen
+name: Docker-Images (Druckgenerator und Spiele-Server) bauen und zu GHCR pushen
 
-# Ein Image ghcr.io/<owner>/taktische-zeichen-druckgenerator-web entsteht:
+# Aus einem Dockerfile entstehen zwei Images (Ziele `web` und `spiele`):
+#   ghcr.io/<owner>/taktische-zeichen-druckgenerator-web   Druckgenerator im Browser
+#   ghcr.io/<owner>/taktische-zeichen-spiele               Spiele-Server mit Online-Bingo
+# Beide entstehen jeweils:
 #   * bei jedem Push auf development und claude/** (Tag = Zweigname, z. B. :development),
 #   * beim Release aus build.yml (Aufruf als wiederverwendbarer Workflow, Eingabe "release_tag"):
 #     Tags :<version> und :latest. Ein Tag, den der Release-Job mit GITHUB_TOKEN anlegt,
@@ -17,7 +20,7 @@ on:
     paths-ignore:
       - "**.md"
       - "docs/**"
-      - ".env.example"
+      - "**/.env.example"
   schedule:
     # Montags frueh (UTC), wirksam nur in geraden Wochen (siehe Job "zeitplan").
     - cron: "23 3 * * 1"
@@ -40,7 +43,6 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: taktische-zeichen-druckgenerator-web
 
 jobs:
   # Nur beim Zeitplan relevant: baut in jeder zweiten Woche. Gezaehlt wird in ganzen Wochen seit
@@ -64,6 +66,14 @@ jobs:
     needs: zeitplan
     if: needs.zeitplan.outputs.faellig == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ziel: web
+            image: taktische-zeichen-druckgenerator-web
+          - ziel: spiele
+            image: taktische-zeichen-spiele
     permissions:
       contents: read
       packages: write
@@ -105,7 +115,7 @@ jobs:
       - name: Image-Namespace in Kleinschreibung ermitteln (Vorgabe von GHCR)
         id: image
         run: |
-          echo "name=${REGISTRY}/$(echo '${{ github.repository_owner }}/${{ env.IMAGE_NAME }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+          echo "name=${REGISTRY}/$(echo '${{ github.repository_owner }}/${{ matrix.image }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -134,6 +144,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          target: ${{ matrix.ziel }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -142,21 +153,36 @@ jobs:
             APP_VERSION=${{ steps.stand.outputs.version }}
             GIT_SHA=${{ steps.stand.outputs.git_sha }}
             BUILD_DATE=${{ steps.stand.outputs.build_date }}
+          # Beide Ziele bauen parallel; der Cache beschleunigt spaetere Laeufe
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-    outputs:
-      image: ${{ steps.image.outputs.name }}@${{ steps.bau.outputs.digest }}
+      - name: Image fuer den Scan merken
+        run: echo "${{ steps.image.outputs.name }}@${{ steps.bau.outputs.digest }}" > image.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: image-${{ matrix.ziel }}
+          path: image.txt
 
   # Rot bei behebbaren HIGH/CRITICAL-Funden, blockiert aber kein Release.
   # Bewertung der Funde ohne Fix: docs/schwachstellen.md
   scan:
     needs: build-and-push
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ziel: [web, spiele]
     permissions:
       contents: read
       packages: read
     steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: image-${{ matrix.ziel }}
+      - name: Image ermitteln
+        id: image
+        run: echo "ref=$(cat image.txt)" >> "$GITHUB_OUTPUT"
       - name: Image auf behebbare Schwachstellen pruefen
         # An einen Commit gebunden (v0.36.0), nicht an ein verschiebbares Tag.
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
@@ -164,7 +190,7 @@ jobs:
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         with:
-          image-ref: ${{ needs.build-and-push.outputs.image }}
+          image-ref: ${{ steps.image.outputs.ref }}
           format: table
           severity: HIGH,CRITICAL
           ignore-unfixed: true

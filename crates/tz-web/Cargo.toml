@@ -9,6 +9,7 @@ authors.workspace = true
 [dependencies]
 tz-core.workspace = true
 tz-befehle.workspace = true
+tz-server.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 log.workspace = true
@@ -23,7 +24,6 @@ tokio-stream = { version = "0.1.19", features = ["sync"] }
 tokio-util = { version = "0.7.20", features = ["io"] }
 env_logger = "0.11.13"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
-qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 
 [dev-dependencies]
 http-body-util = "0.1.5"

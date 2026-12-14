@@ -19,8 +19,8 @@ use serde::Deserialize;
 use tokio_util::io::ReaderStream;
 use zip::write::SimpleFileOptions;
 
+use crate::basis::Geteilt;
 use crate::befehle::im_ordner;
-use crate::zustand::Geteilt;
 
 /// So lange bleiben Exporte zum Herunterladen liegen.
 pub const AUFBEWAHRUNG: Duration = Duration::from_secs(24 * 3600);

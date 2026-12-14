@@ -1,4 +1,5 @@
 //! Die Befehle der Oberflaeche als `POST /api/befehl/{name}` (JSON rein, JSON raus).
+//! Jeder Server legt fest, welche davon er anbietet (`server::router`).
 //!
 //! Namen und Argumente entsprechen den Tauri-Kommandos der Desktop-App (Argumente in
 //! camelCase wie bei Tauri), damit `api.ts` nur den Transport umschaltet. Unterschiede zur
@@ -29,8 +30,8 @@ use tz_core::job::{self, ExportAuftrag, Fortschritt};
 use tz_core::katalog::{self, VorlageRef};
 use tz_core::spiel::{self, SpielAuftrag, SpielZeichen, Spielart};
 
+use crate::basis::Geteilt;
 use crate::zugang::neues_token;
-use crate::zustand::Geteilt;
 
 /// Laenge des Zufallsnamens eines Export-Ordners (Hex-Zeichen).
 const EXPORT_ID_LAENGE: usize = 16;
@@ -87,7 +88,7 @@ fn pruefe_alle<'a>(z: &Geteilt, vorlagen: impl IntoIterator<Item = &'a VorlageRe
 }
 
 /// Neuer, zufaellig benannter Ordner fuer einen Export.
-fn export_ziel(z: &Geteilt) -> BefehlErgebnis<PathBuf> {
+pub fn export_ziel(z: &Geteilt) -> BefehlErgebnis<PathBuf> {
     let mut id = neues_token()?;
     id.truncate(EXPORT_ID_LAENGE);
     let ordner = z.konfig.exporte().join(id);
@@ -331,12 +332,17 @@ fn json_speichern(z: &Geteilt, pfad: &Path, daten: &Value) -> BefehlErgebnis<()>
     std::fs::write(ordner.join(name), text).map_err(fehler)
 }
 
-/// HTTP-Handler: `POST /api/befehl/{name}`.
+/// HTTP-Handler: `POST /api/befehl/{name}`. `erlaubt`: nur diese Befehle (`None` = alle).
 pub async fn handler(
     State(z): State<Geteilt>,
     UrlPfad(name): UrlPfad<String>,
     Json(a): Json<Value>,
+    erlaubt: Option<&[&str]>,
 ) -> Response {
+    if erlaubt.is_some_and(|liste| !liste.contains(&name.as_str())) {
+        let text = format!("Unbekannter Befehl: {name}");
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "fehler": text }))).into_response();
+    }
     match ausfuehren(z, &name, a).await {
         Ok(wert) => Json(wert).into_response(),
         Err(text) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "fehler": text }))).into_response(),

@@ -1,4 +1,5 @@
-//! SQLite-Datenbank: Sitzungen des Druckgenerators und Online-Bingo (siehe `db_bingo.rs`).
+//! SQLite-Datenbank der Server: Sitzungen der Anmeldung; weitere Tabellen bringt jeder Server
+//! ueber seine eigene Liste von Migrationen mit.
 //!
 //! Gespeichert wird nur der SHA-256-Hash eines Sitzungs-Tokens, nie das Token selbst.
 //! Das Schema wird ueber `PRAGMA user_version` additiv fortgeschrieben.
@@ -8,68 +9,15 @@ use std::sync::{Arc, Mutex};
 
 use rusqlite::{params, Connection, OptionalExtension};
 
-/// Schritte des Schemas; Index + 1 = `user_version` nach dem Schritt. Nur anhaengen, nie aendern.
-const MIGRATIONEN: &[&str] = &[
-    "CREATE TABLE sitzung (
+/// Erster Schritt jedes Schemas: Sitzungen der Anmeldung mit dem Zugangscode.
+/// Jeder Server haengt seine eigenen Schritte an (Index + 1 = `user_version`; nur anhaengen,
+/// nie aendern).
+pub const SITZUNG_SCHEMA: &str = "CREATE TABLE sitzung (
         token_hash TEXT PRIMARY KEY,
         angelegt   INTEGER NOT NULL,
         ablauf     INTEGER NOT NULL
     );
-    CREATE INDEX sitzung_ablauf ON sitzung(ablauf);",
-    // Online-Bingo: eine Spielsitzung mit Zeichen-Pool, Teilnehmern und mehreren Runden
-    "CREATE TABLE bingo_sitzung (
-        id             TEXT PRIMARY KEY,
-        leitung_hash   TEXT NOT NULL UNIQUE,
-        teilnahme_hash TEXT NOT NULL UNIQUE,
-        modus          TEXT NOT NULL,
-        angelegt       INTEGER NOT NULL,
-        aktiv          INTEGER NOT NULL
-    );
-    CREATE INDEX bingo_sitzung_aktiv ON bingo_sitzung(aktiv);
-    CREATE TABLE bingo_zeichen (
-        sitzung_id TEXT NOT NULL REFERENCES bingo_sitzung(id) ON DELETE CASCADE,
-        nr         INTEGER NOT NULL,
-        name       TEXT NOT NULL,
-        bild       TEXT NOT NULL,
-        PRIMARY KEY (sitzung_id, nr)
-    );
-    CREATE TABLE bingo_teilnehmer (
-        id              INTEGER PRIMARY KEY,
-        sitzung_id      TEXT NOT NULL REFERENCES bingo_sitzung(id) ON DELETE CASCADE,
-        name            TEXT NOT NULL COLLATE NOCASE,
-        geraet_hash     TEXT UNIQUE,
-        uebernahme_hash TEXT UNIQUE,
-        aktiv           INTEGER NOT NULL DEFAULT 0,
-        angelegt        INTEGER NOT NULL,
-        UNIQUE (sitzung_id, name)
-    );
-    CREATE TABLE bingo_runde (
-        id          INTEGER PRIMARY KEY,
-        sitzung_id  TEXT NOT NULL REFERENCES bingo_sitzung(id) ON DELETE CASCADE,
-        nr          INTEGER NOT NULL,
-        groesse     INTEGER NOT NULL,
-        joker       INTEGER NOT NULL,
-        reihenfolge TEXT NOT NULL,
-        gezogen     INTEGER NOT NULL DEFAULT 0,
-        laeuft      INTEGER NOT NULL DEFAULT 1
-    );
-    CREATE INDEX bingo_runde_sitzung ON bingo_runde(sitzung_id, nr);
-    CREATE TABLE bingo_karte (
-        runde_id      INTEGER NOT NULL REFERENCES bingo_runde(id) ON DELETE CASCADE,
-        teilnehmer_id INTEGER NOT NULL REFERENCES bingo_teilnehmer(id) ON DELETE CASCADE,
-        felder        TEXT NOT NULL,
-        markiert      TEXT NOT NULL DEFAULT '[]',
-        PRIMARY KEY (runde_id, teilnehmer_id)
-    );
-    CREATE TABLE bingo_meldung (
-        id            INTEGER PRIMARY KEY,
-        runde_id      INTEGER NOT NULL REFERENCES bingo_runde(id) ON DELETE CASCADE,
-        teilnehmer_id INTEGER NOT NULL REFERENCES bingo_teilnehmer(id) ON DELETE CASCADE,
-        nach_ziehung  INTEGER NOT NULL,
-        gueltig       INTEGER NOT NULL,
-        zeitpunkt     INTEGER NOT NULL
-    );",
-];
+    CREATE INDEX sitzung_ablauf ON sitzung(ablauf);";
 
 /// Gemeinsam genutzte Verbindung (Zugriffe sind kurz, ein Mutex genuegt).
 #[derive(Clone)]
@@ -77,28 +25,30 @@ pub struct Db(Arc<Mutex<Connection>>);
 
 pub type DbErgebnis<T> = Result<T, String>;
 
-pub(crate) fn fehler(e: impl std::fmt::Display) -> String {
+pub fn fehler(e: impl std::fmt::Display) -> String {
     format!("Datenbank: {e}")
 }
 
 impl Db {
-    pub fn oeffnen(pfad: &Path) -> DbErgebnis<Self> {
+    /// Oeffnet die Datenbank und bringt sie auf den Stand von `migrationen`
+    /// (erster Eintrag: [`SITZUNG_SCHEMA`]).
+    pub fn oeffnen(pfad: &Path, migrationen: &[&str]) -> DbErgebnis<Self> {
         let verbindung = Connection::open(pfad).map_err(fehler)?;
-        Self::einrichten(verbindung)
+        Self::einrichten(verbindung, migrationen)
     }
 
-    #[cfg(test)]
-    pub fn im_speicher() -> DbErgebnis<Self> {
-        Self::einrichten(Connection::open_in_memory().map_err(fehler)?)
+    /// Datenbank im Speicher (Tests).
+    pub fn im_speicher(migrationen: &[&str]) -> DbErgebnis<Self> {
+        Self::einrichten(Connection::open_in_memory().map_err(fehler)?, migrationen)
     }
 
-    fn einrichten(verbindung: Connection) -> DbErgebnis<Self> {
+    fn einrichten(verbindung: Connection, migrationen: &[&str]) -> DbErgebnis<Self> {
         verbindung
             .execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;")
             .map_err(fehler)?;
         let stand: usize =
             verbindung.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).map_err(fehler)? as usize;
-        for (i, sql) in MIGRATIONEN.iter().enumerate().skip(stand) {
+        for (i, sql) in migrationen.iter().enumerate().skip(stand) {
             verbindung
                 .execute_batch(&format!("BEGIN; {sql}; PRAGMA user_version = {}; COMMIT;", i + 1))
                 .map_err(fehler)?;
@@ -107,7 +57,7 @@ impl Db {
         Ok(Self(Arc::new(Mutex::new(verbindung))))
     }
 
-    pub(crate) fn mit<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> DbErgebnis<T> {
+    pub fn mit<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> DbErgebnis<T> {
         let verbindung = self.0.lock().map_err(|_| "Datenbank: Sperre verloren".to_string())?;
         f(&verbindung).map_err(fehler)
     }
@@ -156,7 +106,7 @@ mod tests {
 
     #[test]
     fn sitzung_lebt_bis_zum_ablauf() {
-        let db = Db::im_speicher().unwrap();
+        let db = Db::im_speicher(&[SITZUNG_SCHEMA]).unwrap();
         db.pruefen().unwrap();
         db.sitzung_anlegen("abc", 100, 200).unwrap();
         assert!(db.sitzung_gueltig("abc", 150).unwrap());
@@ -172,8 +122,8 @@ mod tests {
     fn migration_ist_wiederholbar() {
         let dir = tempfile::tempdir().unwrap();
         let pfad = dir.path().join("t.db");
-        Db::oeffnen(&pfad).unwrap().sitzung_anlegen("a", 1, 9).unwrap();
-        let db = Db::oeffnen(&pfad).unwrap();
+        Db::oeffnen(&pfad, &[SITZUNG_SCHEMA]).unwrap().sitzung_anlegen("a", 1, 9).unwrap();
+        let db = Db::oeffnen(&pfad, &[SITZUNG_SCHEMA]).unwrap();
         assert!(db.sitzung_gueltig("a", 2).unwrap(), "Daten bleiben beim zweiten Start erhalten");
     }
 }
