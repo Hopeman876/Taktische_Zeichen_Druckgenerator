@@ -23,6 +23,7 @@ tz-core (crates/tz-core)              gesamte Fachlogik, ohne GUI, testbar
   │   ├── pdf.rs    svg2pdf-Chunks als Form-XObjects, Seiten mit pdf-writer
   │   ├── raster.rs PNG-Export, Vorschau, Miniaturen (resvg)
   │   └── bogen.rs  A4-Raster für Schnittbögen (Hoch-/Querformat automatisch)
+  ├── schriftcheck.rs  Schriften-Check aller Vorlagen (fehlt/ersetzt/vorhanden, Dateien) und Export
   ├── spiel.rs      Spiele Memory, Quiz und Bingo: Karten, Seitenplan, PDF, Seitenvorschau
   ├── bingo.rs      Bingo ohne Darstellung: Zufall mit Startwert, Auslosung der Karten, Gewinnprüfung
   └── job.rs        Export-Auftrag: parallel komponieren, Dateien schreiben, Bericht

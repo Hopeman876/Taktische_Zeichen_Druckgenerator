@@ -1,12 +1,14 @@
 <script lang="ts">
   // Einstellungen des Spiele-Servers: nur, was die Spiele betrifft (Kartengroesse, Seitenrand,
   // Schrift der Namen). Feld, Joker, Spielerkarten und Quiz-Spalten stehen direkt im Spiel.
+  import SchriftenDialog from "../components/SchriftenDialog.svelte";
   import { api, fehlerText } from "../lib/api";
   import { store } from "../lib/store.svelte";
 
   let { schliessen }: { schliessen: () => void } = $props();
 
   let schriften = $state<string[]>([]);
+  let pruefenOffen = $state(false);
   let fehler = $state<string[]>([]);
   api
     .schriften()
@@ -31,7 +33,7 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && !store.rueckfrage && schliessen()} />
+<svelte:window onkeydown={(e) => e.key === "Escape" && !store.rueckfrage && !pruefenOffen && schliessen()} />
 
 <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && schliessen()}>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="einst-titel">
@@ -66,11 +68,16 @@
     </div>
     <footer>
       <button onclick={werkseinstellungen}>Werkseinstellungen</button>
+      <button onclick={() => (pruefenOffen = true)}>Schriften prüfen…</button>
       <span class="spacer"></span>
       <button class="primary" onclick={schliessen}>Fertig</button>
     </footer>
   </div>
 </div>
+
+{#if pruefenOffen}
+  <SchriftenDialog schliessen={() => (pruefenOffen = false)} />
+{/if}
 
 <style>
   .overlay {

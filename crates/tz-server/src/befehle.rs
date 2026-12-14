@@ -257,6 +257,9 @@ pub async fn ausfuehren(z: Geteilt, name: &str, a: Value) -> BefehlErgebnis<Valu
         }
         "katalog_laden" => blocking(move || json(katalog::scan(&z.konfig.vorlagen).map_err(fehler)?)).await,
         "schriften" => blocking(move || json(z.fonts().familien())).await,
+        "schriften_bericht" => {
+            blocking(move || json(tz_befehle::schriften_bericht(&z.konfig.vorlagen, &z.fonts())?)).await
+        }
         "vorschau" => {
             let a: VorschauArgs = args(a)?;
             pruefe_vorlage(&z, &a.zeichen.vorlage)?;
@@ -311,7 +314,7 @@ pub async fn ausfuehren(z: Geteilt, name: &str, a: Value) -> BefehlErgebnis<Valu
             let pfad = args::<PfadArgs>(a)?.pfad;
             json(pfad == z.konfig.vorlagen && pfad.is_dir())
         }
-        "pfad_oeffnen" | "ordner_oeffnen" | "json_laden" => Err(NUR_DESKTOP.into()),
+        "pfad_oeffnen" | "ordner_oeffnen" | "json_laden" | "schriften_exportieren" => Err(NUR_DESKTOP.into()),
         _ => Err(format!("Unbekannter Befehl: {name}")),
     }
 }

@@ -122,6 +122,7 @@ Images auf behebbare Schwachstellen ([docs/schwachstellen.md](docs/schwachstelle
 cargo run -p tz-cli -- config                    # Werkseinstellungen als JSON
 cargo run -p tz-cli -- scan <vorlagenordner>     # Katalog als JSON
 cargo run -p tz-cli -- pruefen <vorlagenordner>  # alle Vorlagen laden: Lesefehler, fehlende Schriften
+cargo run -p tz-cli -- schriften <vorlagenordner> [--export <ziel>]  # Schriften-Check, benötigte Schriften kopieren
 cargo run -p tz-cli -- export auftrag.json       # Export laut Auftrag
 cargo run -p tz-cli -- vorschau zeichen.json vorschau.png 800
 cargo run -p tz-cli -- spiel spiel.json          # Memory/Quiz/Bingo als PDF

@@ -4,7 +4,7 @@
 //! damit Layout-Berechnung und Ausgabe exakt uebereinstimmen.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use usvg::fontdb::{self, Database, Family, Query};
@@ -81,6 +81,23 @@ impl Fonts {
     }
 
     /// Ob die Familie installiert ist.
+    /// Schriftdateien, aus denen eine Familie stammt (alle Schnitte, z. B. normal und fett).
+    /// Schriften ohne eigene Datei (aus dem Speicher geladen) fehlen in der Liste.
+    pub fn dateien(&self, family: &str) -> Vec<PathBuf> {
+        let mut dateien: Vec<PathBuf> = self
+            .db
+            .faces()
+            .filter(|f| f.families.iter().any(|(n, _)| n.eq_ignore_ascii_case(family)))
+            .filter_map(|f| match &f.source {
+                fontdb::Source::File(p) | fontdb::Source::SharedFile(p, _) => Some(p.clone()),
+                _ => None,
+            })
+            .collect();
+        dateien.sort();
+        dateien.dedup();
+        dateien
+    }
+
     pub fn hat_familie(&self, family: &str) -> bool {
         has_family(&self.db, family)
     }

@@ -186,6 +186,10 @@ Zusätzlich zur Windows-App gibt es zwei **Container**, z. B. für eine Synology
 
 Einrichtung, Online-Bingo und Schriften: **[docs/WEB.md](docs/WEB.md)**.
 
+> **Tipp:** Über **?-Menü → „Schriften prüfen …“** zeigt der Druckgenerator, welche Schriften deine
+> Vorlagen brauchen und welche fehlen. Die Desktop-App kopiert auf Wunsch nur diese Schriftdateien in
+> einen Ordner – z. B. für die NAS, statt des ganzen Windows-Schriftenordners.
+
 ## Häufige Fragen
 
 **Wird ein weißer Hintergrund mitgedruckt?**

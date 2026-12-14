@@ -96,6 +96,7 @@ const BEFEHLE: &[&str] = &[
     "cache_leeren",
     "schriften",
     "schriften_pruefen",
+    "schriften_bericht",
     "miniatur",
     "spiel_raster",
     "spiel_vorschau",

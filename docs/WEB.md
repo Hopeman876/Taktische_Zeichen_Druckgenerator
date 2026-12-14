@@ -45,6 +45,23 @@ Texte **in den Vorlagen** (z. B. „MTW“ in einem Fahrzeugzeichen) werden mit 
 - Fehlt eine Schrift, meldet das Programm sie, auch wenn die Vorlage eine Ersatzschrift nennt:
   „Roboto Slab (ersetzt durch Arial)“ – in der Vorschau, im Export und im Log des Containers.
 
+### Nur die benötigten Schriften (statt des ganzen Fonts-Ordners)
+
+Ein kompletter Windows-Schriftenordner ist schnell 800 MB groß – gebraucht werden meist nur
+wenige Schriften. So findest du sie:
+
+1. In der **Desktop-App** im **?-Menü → „Schriften prüfen …“** öffnen. Die Liste zeigt jede
+   Schrift, die in den Vorlagen vorkommt, ob sie vorhanden ist und aus welcher Datei sie stammt.
+2. **„Benötigte Schriften exportieren…“** kopiert nur diese Dateien (plus
+   `Schriften-Bericht.txt`) in einen Ordner. Diesen Ordner als `SCHRIFTEN_DIR` auf die NAS
+   kopieren. Bitte die Lizenz der jeweiligen Schrift beachten.
+3. Auf dem Server prüfen: im Druckgenerator ebenfalls **?-Menü → „Schriften prüfen …“**, im
+   Spiele-Server **Einstellungen → „Schriften prüfen…“**. Dort lässt sich der Bericht
+   herunterladen.
+
+Für Admins gibt es dasselbe auf der Kommandozeile: `tzdg schriften <Vorlagenordner>
+[--export <Zielordner>]`.
+
 ## Spiele-Server
 
 Nach der Anmeldung mit dem Zugangscode öffnet sich direkt die Spieleseite (wie der Dialog

@@ -13,6 +13,8 @@ import type {
   Fortschritt,
   Kategorie,
   PostenPruefung,
+  SchriftBericht,
+  SchriftExport,
   SchriftProblem,
   SpielAuftrag,
   MassblattAntwort,
@@ -123,6 +125,9 @@ export const api = {
   exportieren: (auftrag: ExportAuftrag) => aufruf<ExportBericht>("exportieren", { auftrag }),
   auftragPruefen: (zeichen: ZeichenSpec[], config: DruckConfig) =>
     aufruf<PostenPruefung[]>("auftrag_pruefen", { zeichen, config }),
+  schriftenBericht: (ordner: string) => aufruf<SchriftBericht>("schriften_bericht", { ordner }),
+  schriftenExportieren: (ordner: string, ziel: string) =>
+    aufruf<SchriftExport>("schriften_exportieren", { ordner, ziel }),
   schriftenPruefen: (vorlagen: VorlageRef[]) => aufruf<SchriftProblem[]>("schriften_pruefen", { vorlagen }),
   exportAbbrechen: () => aufruf<void>("export_abbrechen"),
   cacheLeeren: () => aufruf<void>("cache_leeren"),

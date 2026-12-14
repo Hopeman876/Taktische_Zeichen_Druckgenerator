@@ -1,6 +1,10 @@
 <script lang="ts">
-  // ?-Menue: Benutzerhandbuch (folgt), Einfuehrungstour, Ueber.
-  let { tourStarten, ueberZeigen }: { tourStarten: () => void; ueberZeigen: () => void } = $props();
+  // ?-Menue: Benutzerhandbuch (folgt), Einfuehrungstour, Schriften pruefen, Ueber.
+  let {
+    tourStarten,
+    ueberZeigen,
+    schriftenPruefen,
+  }: { tourStarten: () => void; ueberZeigen: () => void; schriftenPruefen: () => void } = $props();
 
   let offen = $state(false);
   let wurzel: HTMLElement | undefined = $state();
@@ -25,6 +29,7 @@
         Benutzerhandbuch <span class="muted">(folgt)</span>
       </button>
       <button role="menuitem" onclick={() => waehle(tourStarten)}>Einführungstour</button>
+      <button role="menuitem" onclick={() => waehle(schriftenPruefen)}>Schriften prüfen …</button>
       <div class="trenn"></div>
       <button role="menuitem" onclick={() => waehle(ueberZeigen)}>Über …</button>
     </div>

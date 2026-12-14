@@ -289,3 +289,28 @@ export interface Session {
   config: DruckConfig;
   posten: (Omit<Posten, "id" | "kategorie"> & { kategorie?: string })[];
 }
+
+/** Schriften-Check (tz_core::schriftcheck). */
+export type SchriftStatus = "fehlt" | "ersetzt" | "vorhanden";
+
+export interface SchriftEintrag {
+  familie: string;
+  status: SchriftStatus;
+  ersetzt_durch: string[];
+  vorlagen: number;
+  beispiele: string[];
+  dateien: string[];
+}
+
+export interface SchriftBericht {
+  vorlagen: number;
+  nicht_lesbar: string[];
+  schriften: SchriftEintrag[];
+  /** Bericht als Text (zum Speichern). */
+  text: string;
+}
+
+export interface SchriftExport {
+  dateien: number;
+  ordner: string;
+}

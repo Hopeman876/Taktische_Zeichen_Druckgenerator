@@ -46,6 +46,8 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
 - [x] Eigenständiger Spiele-Server (eigenes Image, eigener Vorlagenordner, Zeichen-Sets,
       Spiele als PDF und online); Druckgenerator im Browser ohne Online-Spiele
 - [x] Schriften-Prüfung meldet auch still ersetzte Schriften („X (ersetzt durch Y)“)
+- [x] Schriften-Check für den ganzen Vorlagenordner (Desktop, beide Server, CLI `tzdg schriften`);
+      Desktop exportiert nur die benötigten Schriftdateien (z. B. für die NAS)
 - [x] Online-Bingo (Spiele-Server): ein Teilnahme-Link mit QR-Code, Warteraum mit temporären
       Namen, Start nach Bestätigung der Leitung, mehrere Runden, Modus vor Ort/verteilt,
       Beamer-Ansicht, Geräte-Übernahme nur mit Zustimmung; Meldungs-Fenster mit Karte und

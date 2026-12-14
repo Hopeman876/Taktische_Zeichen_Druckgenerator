@@ -65,6 +65,13 @@ export async function exportOeffnen(pfad: string): Promise<void> {
 }
 
 /** Ordner waehlen (nur Desktop; im Browser bestimmt der Server die Ordner). */
+/** Text als Datei herunterladen (Browser). */
+export function textHerunterladen(text: string, dateiname: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  herunterladen(url, dateiname);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export async function ordnerWaehlen(titel: string, start: string): Promise<string | null> {
   if (istWeb) return null;
   const o = await open({ directory: true, defaultPath: start, title: titel });

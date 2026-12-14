@@ -6,6 +6,7 @@
   import HilfeMenu from "./components/HilfeMenu.svelte";
   import KategorieBaum from "./components/KategorieBaum.svelte";
   import Rueckfrage from "./components/Rueckfrage.svelte";
+  import SchriftenDialog from "./components/SchriftenDialog.svelte";
   import SpielDialog from "./components/SpielDialog.svelte";
   import Splash from "./components/Splash.svelte";
   import Tour from "./components/Tour.svelte";
@@ -21,7 +22,7 @@
 
   const SESSION_FILTER = [{ name: "Druckgenerator-Session", extensions: ["tzdg.json", "json"] }];
 
-  let dialog = $state<"einstellungen" | "export" | "spiel" | "ueber" | null>(null);
+  let dialog = $state<"einstellungen" | "export" | "spiel" | "ueber" | "schriften" | null>(null);
 
   // ---------------------------------------------------------------------------------------------
   // Schmale Bildschirme (Telefon): statt der Spalten ein Bereich mit Reitern.
@@ -289,7 +290,11 @@
           Exportieren ({store.anzahlZeichen})
         </button>
         {#if istWeb}<button onclick={abmelden} title="Sitzung beenden">Abmelden</button>{/if}
-        <HilfeMenu tourStarten={() => (tour = { ersterStart: false })} ueberZeigen={() => (dialog = "ueber")} />
+        <HilfeMenu
+          tourStarten={() => (tour = { ersterStart: false })}
+          ueberZeigen={() => (dialog = "ueber")}
+          schriftenPruefen={() => (dialog = "schriften")}
+        />
       </div>
     </header>
 
@@ -378,6 +383,8 @@
   <SpielDialog schliessen={() => (dialog = null)} />
 {:else if dialog === "ueber"}
   <UeberDialog schliessen={() => (dialog = null)} />
+{:else if dialog === "schriften"}
+  <SchriftenDialog schliessen={() => (dialog = null)} />
 {/if}
 
 {#if tour && !splash}
