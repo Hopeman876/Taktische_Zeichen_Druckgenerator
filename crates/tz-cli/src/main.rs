@@ -7,6 +7,7 @@
 //! tzdg spiel-vorschau <spiel.json> <seite> <aus.png> [dpi]  Eine Seite des Spiels als PNG (Seite ab 1)
 //! tzdg scan    <vorlagenordner>               Katalog als JSON ausgeben
 //! tzdg pruefen <vorlagenordner>               Alle Vorlagen laden, Fehler/fehlende Schriften melden
+//! tzdg schriften <vorlagenordner> [--export <ziel>]  Schriften-Check; optional benoetigte Schriften kopieren
 //! tzdg config                                 Werkseinstellungen als JSON ausgeben
 //! ```
 
@@ -147,10 +148,23 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("{} Vorlagen, {fehler} nicht lesbar, {schriften} mit fehlenden Schriften", pfade.len());
             Ok(())
         }
+        Some("schriften") => {
+            // Welche Schriften brauchen die Vorlagen, welche fehlen? Optional exportieren.
+            let dir = PathBuf::from(args.get(1).ok_or("Ordner fehlt")?);
+            let fonts = Fonts::system();
+            let bericht = tz_core::schriftcheck::pruefe(&dir, &fonts).map_err(|e| e.to_string())?;
+            print!("{}", tz_core::schriftcheck::text(&bericht));
+            if args.get(2).map(String::as_str) == Some("--export") {
+                let ziel = PathBuf::from(args.get(3).ok_or("Zielordner fehlt")?);
+                let n = tz_core::schriftcheck::exportiere(&bericht, &ziel).map_err(|e| e.to_string())?;
+                println!("\n{} Schriftdatei(en) nach {} kopiert", n.len(), ziel.display());
+            }
+            Ok(())
+        }
         Some("config") => {
             println!("{}", serde_json::to_string_pretty(&DruckConfig::default()).map_err(|e| e.to_string())?);
             Ok(())
         }
-        _ => Err("Verwendung: tzdg export <auftrag.json> | spiel <spiel.json> | spiel-vorschau <spiel.json> <seite> <aus.png> | vorschau <zeichen.json> <aus.png> [px] | scan <ordner> | config".into()),
+        _ => Err("Verwendung: tzdg export <auftrag.json> | spiel <spiel.json> | spiel-vorschau <spiel.json> <seite> <aus.png> | vorschau <zeichen.json> <aus.png> [px] | scan <ordner> | pruefen <ordner> | schriften <ordner> [--export <ziel>] | config".into()),
     }
 }

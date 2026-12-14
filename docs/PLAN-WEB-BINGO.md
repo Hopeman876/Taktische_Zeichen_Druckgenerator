@@ -1,6 +1,6 @@
 # Plan: Web-Version (Docker) und Bingo
 
-Stand: 2026-12-13 · Status: **freigegeben**; Phase 1 bis 3 umgesetzt, Phase 4 (Doku-Abschluss) offen
+Stand: 2026-12-13 · Status: **abgeschlossen**; Online-Bingo ist seit 2026-12-14 Teil des eigenständigen Spiele-Servers (`docs/PLAN-SPIELE-SERVER.md`)
 
 Kennzeichnung: **[fest]** = von dir vorgegeben · **[Standard]** = aus dem Webapp-Baukasten
 bzw. den Projektregeln · **[offen]** = noch zu klären (Fragen am Ende des Chats).

@@ -7,7 +7,8 @@ Svelte-Oberfläche (app/src)          Zustand: lib/store.svelte.ts, Typen: lib/t
         │  lib/api.ts: invoke() (App)  (keine Fachlogik, keine Modus-Labels im Code)
         │  oder fetch()/SSE (Browser)
 Tauri-Kommandos (app/src-tauri)       Einstellungen, Dateidialoge, Threads, Fortschritt
-  bzw. Web-Server (crates/tz-web)     Anmeldung, Downloads, Pfadprüfung, Aufräumen
+  bzw. Server (crates/tz-web,         Druckgenerator bzw. Spiele-Server; gemeinsame Bausteine
+  crates/tz-spiele)                   (Anmeldung, Downloads, Pfadprüfung) in crates/tz-server
         │
 tz-befehle (crates/tz-befehle)        gemeinsame Befehle beider Hüllen (Vorschau, Spiele, Einstellungen)
         │
@@ -22,6 +23,7 @@ tz-core (crates/tz-core)              gesamte Fachlogik, ohne GUI, testbar
   │   ├── pdf.rs    svg2pdf-Chunks als Form-XObjects, Seiten mit pdf-writer
   │   ├── raster.rs PNG-Export, Vorschau, Miniaturen (resvg)
   │   └── bogen.rs  A4-Raster für Schnittbögen (Hoch-/Querformat automatisch)
+  ├── schriftcheck.rs  Schriften-Check aller Vorlagen (fehlt/ersetzt/vorhanden, Dateien) und Export
   ├── spiel.rs      Spiele Memory, Quiz und Bingo: Karten, Seitenplan, PDF, Seitenvorschau
   ├── bingo.rs      Bingo ohne Darstellung: Zufall mit Startwert, Auslosung der Karten, Gewinnprüfung
   └── job.rs        Export-Auftrag: parallel komponieren, Dateien schreiben, Bericht
@@ -155,20 +157,34 @@ Export-Reihenfolge und die Nummerierung in `Hinweise.txt`.
   Ausgabeordner ab (UI-Seite, weil Name und Kategorie der Posten nur dort bekannt sind)
 - Die Modus-Namen sind identisch zur Python-Version (`ov_staerke`, `ohne_text`, …)
 
-## Web-Version (Docker)
+## Server im Container (Druckgenerator und Spiele-Server)
 
-Ein Container mit dem Rust-Server `tz-web` (axum), der die gebaute Oberfläche ausliefert und
-dieselben Befehle wie die Desktop-App unter `POST /api/befehl/<name>` anbietet. Die
-Oberfläche ist für beide Hüllen dieselbe; Unterschiede kapseln `lib/api.ts` (Transport) und
-`lib/plattform.ts` (Dateien: Dialoge in der App, Download/Upload im Browser).
+Zwei getrennte Images aus einem Dockerfile (Ziele `web` und `spiele`), festgelegt in
+`docs/PLAN-SPIELE-SERVER.md`:
+
+- **`tz-web`** – Druckgenerator im Browser: dieselben Befehle wie die Desktop-App unter
+  `POST /api/befehl/<name>`, Startseite `index.html`.
+- **`tz-spiele`** – eigenständiger Spiele-Server mit eigenem Vorlagenordner, eigenen
+  Schriften und eigenem Zugangscode: nur die Befehle des Spiele-Dialogs (Allowlist in
+  `main.rs`), Zeichen-Sets und Online-Bingo, Startseite `spiele.html`.
+- **`tz-server`** – gemeinsame Bausteine: Konfiguration, Anmeldung, SQLite (jeder Server
+  bringt seine Migrationen mit; Schritt 1 ist immer die Sitzungstabelle), Befehle,
+  Downloads, Sicherheits-Header, Router-Rahmen (`server::router`), Start mit Aufräumen,
+  `health` und `selbsttest`. Server mit eigenem Zustand (Spiele) halten die gemeinsame
+  `Basis` und reichen sie per `Deref` weiter.
+
+Die Oberfläche ist eine Codebasis mit zwei Einstiegen (`index.html`, `spiele.html`, Vite
+Multi-Page). Unterschiede kapseln `lib/api.ts` (Transport, `istWeb`, `istSpieleServer`) und
+`lib/plattform.ts` (Dateien: Dialoge in der App, Download/Upload im Browser). Der
+Spiele-Server zeigt den Spiele-Dialog als ganze Seite (`SpielDialog` mit `alsSeite`).
 
 | Was | Wo im Container | Variable |
 |---|---|---|
-| Datenbank (Sitzungen, Online-Bingo) | `/app/data/tzdg-web.db` | `DATA_DIR` |
+| Datenbank (Sitzungen; Spiele: Sets, Online-Bingo) | `/app/data/tzdg-web.db` bzw. `tzdg-spiele.db` | `DATA_DIR` |
 | Einstellungen | `/app/data/settings.json` | `DATA_DIR` |
 | Exporte (24 h, dann gelöscht) | `/app/data/exporte/<zufällig>/` | `DATA_DIR` |
 | Vorlagen (nur lesend) | `/app/vorlagen` | `VORLAGEN_DIR` |
-| Zusätzliche Schriften | `/app/schriften` | `SCHRIFTEN_DIR` |
+| Schriften der Vorlagen | `/app/schriften` | `SCHRIFTEN_DIR` |
 
 **Technikentscheidungen** (Abweichungen vom Webapp-Baukasten, der Node/Python und Vue vorsieht)
 - **Rust statt Node/Python:** Der Rendering-Kern ist Rust; ein eigener Server-Stack hätte ihn
@@ -186,14 +202,23 @@ Oberfläche ist für beide Hüllen dieselbe; Unterschiede kapseln `lib/api.ts` (
 - **CSP** ohne Fremdquellen; `style-src 'unsafe-inline'` ist nötig, weil Svelte Stile
   als `style`-Attribute setzt (Rasterbreiten, Zoom), `img-src data:` für Vorschaubilder.
 - **Telefon:** Unter 760 px Breite zeigt die Oberfläche die Bereiche als Reiter
-  (Ordner, Vorlagen, Auftrag, Vorschau); Dialoge füllen den Bildschirm.
+  (Ordner, Vorlagen, Auftrag, Vorschau; im Spiele-Dialog Vorlagen, Auswahl, Vorschau);
+  Dialoge füllen den Bildschirm.
+- **Schriften:** gemeldet wird, sobald die zuerst genannte Schrift einer Vorlage fehlt,
+  auch wenn eine in der Vorlage genannte Ersatzschrift greift („X (ersetzt durch Y)“).
+  Beim Start schreibt der Server die Anzahl geladener Schriftfamilien ins Log.
+- **Zeichen-Sets (Spiele-Server):** Pfade relativ zum Vorlagenordner; beim Laden wird jeder
+  Pfad wieder auf den Vorlagenordner geprüft, fehlende werden gemeldet und übersprungen.
+- **Datenbank des Druckgenerators:** Schema 2 enthielt früher Online-Bingo; Schritt 3 löscht
+  diese Tabellen, damit bestehende Installationen sauber bleiben.
 
-**Betrieb:** Multi-Stage-Dockerfile (Node → Rust → `debian:trixie-slim`), Nutzer 1000:1000,
-tini als PID 1, Build-Probe `tz-web selbsttest`, Healthcheck `tz-web health` (alle 2 Minuten),
-erste Logzeile mit Version und Build-Datum. Image auf GHCR, Trivy-Scan, Neubau des letzten
-Releases alle zwei Wochen, Dependabot für cargo, npm, Docker und Actions.
+**Betrieb:** Multi-Stage-Dockerfile (Node → Rust → gemeinsame Laufzeit `debian:trixie-slim`
+→ je Server ein Ziel), Nutzer 1000:1000, tini als PID 1, Build-Probe `selbsttest`,
+Healthcheck `health` (alle 2 Minuten), erste Logzeile mit Version und Build-Datum. Images auf
+GHCR, Trivy-Scan, Neubau des letzten Releases alle zwei Wochen, Dependabot für cargo, npm,
+Docker und Actions. Compose-Vorlagen unter `deploy/`.
 
-### Online-Bingo (`crates/tz-web/src/bingo.rs`, `db_bingo.rs`, `app/src/bingo/`)
+### Online-Bingo (`crates/tz-spiele/src/bingo.rs`, `db_bingo.rs`, `app/src/bingo/`)
 
 Eine **Spielsitzung** hat einen Leitungs-Link und einen gemeinsamen Teilnahme-Link; darin
 werden nacheinander **Runden** gespielt (Festlegungen: `docs/PLAN-WEB-BINGO.md`, Phase 3).

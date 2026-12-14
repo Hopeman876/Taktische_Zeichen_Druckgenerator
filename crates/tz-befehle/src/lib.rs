@@ -277,6 +277,39 @@ pub fn massblatt_vorschau(
     Ok(MassblattAntwort { bild: data_url(&png), breite_mm: m.seite_w_mm, hoehe_mm: m.seite_h_mm })
 }
 
+/// Schriften-Check eines Vorlagenordners samt Text zum Speichern.
+#[derive(Serialize)]
+pub struct SchriftBerichtAntwort {
+    #[serde(flatten)]
+    pub bericht: tz_core::schriftcheck::SchriftBericht,
+    pub text: String,
+}
+
+/// Prueft, welche Schriften die Vorlagen unter `ordner` verwenden und welche fehlen.
+pub fn schriften_bericht(ordner: &Path, fonts: &Fonts) -> BefehlErgebnis<SchriftBerichtAntwort> {
+    let bericht = tz_core::schriftcheck::pruefe(ordner, fonts).map_err(fehler)?;
+    let text = tz_core::schriftcheck::text(&bericht);
+    Ok(SchriftBerichtAntwort { bericht, text })
+}
+
+/// Ergebnis des Schriften-Exports (nur Desktop-App).
+#[derive(Serialize)]
+pub struct SchriftExportAntwort {
+    pub dateien: usize,
+    pub ordner: PathBuf,
+}
+
+/// Kopiert die Dateien der verwendeten, vorhandenen Schriften nach `ziel` (mit Bericht).
+pub fn schriften_exportieren(
+    ordner: &Path,
+    ziel: &Path,
+    fonts: &Fonts,
+) -> BefehlErgebnis<SchriftExportAntwort> {
+    let bericht = tz_core::schriftcheck::pruefe(ordner, fonts).map_err(fehler)?;
+    let dateien = tz_core::schriftcheck::exportiere(&bericht, ziel).map_err(fehler)?;
+    Ok(SchriftExportAntwort { dateien: dateien.len(), ordner: ziel.to_path_buf() })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

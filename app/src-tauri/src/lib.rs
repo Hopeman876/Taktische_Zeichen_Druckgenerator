@@ -245,6 +245,27 @@ async fn schriften_pruefen(
     blocking(move || Ok(job::pruefe_schriften(&vorlagen, &fonts, &cache))).await
 }
 
+/// Schriften-Check des Vorlagenordners.
+#[tauri::command]
+async fn schriften_bericht(
+    state: State<'_, AppState>,
+    ordner: PathBuf,
+) -> CmdResult<tz_befehle::SchriftBerichtAntwort> {
+    let fonts = state.fonts();
+    blocking(move || tz_befehle::schriften_bericht(&ordner, &fonts)).await
+}
+
+/// Kopiert die benoetigten Schriftdateien in einen Ordner (z. B. fuer die NAS).
+#[tauri::command]
+async fn schriften_exportieren(
+    state: State<'_, AppState>,
+    ordner: PathBuf,
+    ziel: PathBuf,
+) -> CmdResult<tz_befehle::SchriftExportAntwort> {
+    let fonts = state.fonts();
+    blocking(move || tz_befehle::schriften_exportieren(&ordner, &ziel, &fonts)).await
+}
+
 #[tauri::command]
 fn export_abbrechen(state: State<'_, AppState>) {
     state.abbruch.store(true, Ordering::Relaxed);
@@ -352,6 +373,8 @@ pub fn run() {
             miniatur,
             exportieren,
             schriften_pruefen,
+            schriften_bericht,
+            schriften_exportieren,
             auftrag_pruefen,
             export_abbrechen,
             cache_leeren,

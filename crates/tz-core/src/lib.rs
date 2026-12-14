@@ -27,6 +27,7 @@ pub mod grafik;
 pub mod job;
 pub mod katalog;
 pub mod modus;
+pub mod schriftcheck;
 pub mod spiel;
 pub mod svg;
 pub mod units;

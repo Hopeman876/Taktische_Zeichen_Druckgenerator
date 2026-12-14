@@ -167,22 +167,33 @@ fn groesstes_rasterbild(group: &usvg::Group) -> Option<(u32, u32)> {
     best
 }
 
-/// Sucht Text-Elemente, deren benannte Schriften alle fehlen. Generische Familien
-/// (`sans-serif` ...) gelten als vorhanden; gemeldet wird die erste benannte Familie.
-fn fehlende_schriften(group: &usvg::Group, fonts: &Fonts) -> Vec<String> {
-    let mut fehlend = std::collections::BTreeSet::new();
-    sammle_fehlende_schriften(group, fonts, &mut fehlend);
-    fehlend.into_iter().collect()
+/// Eine in einer Vorlage verwendete Schrift (die zuerst genannte Familie eines Textes).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SchriftVerwendung {
+    /// Zuerst genannte Familie, z. B. "Roboto Slab".
+    pub familie: String,
+    /// Ist sie installiert bzw. im Schriften-Ordner?
+    pub vorhanden: bool,
+    /// Fehlt sie: weitere in der Vorlage genannte Familie, die stattdessen greift.
+    pub ersatz: Option<String>,
 }
 
-fn sammle_fehlende_schriften(
+/// Alle Schriften, die die Texte unter `group` verwenden. Generische Familien
+/// (`sans-serif` ...) zaehlen nicht; je Text gilt die zuerst genannte benannte Familie.
+fn verwendete_schriften(group: &usvg::Group, fonts: &Fonts) -> Vec<SchriftVerwendung> {
+    let mut alle = std::collections::BTreeSet::new();
+    sammle_schriften(group, fonts, &mut alle);
+    alle.into_iter().collect()
+}
+
+fn sammle_schriften(
     group: &usvg::Group,
     fonts: &Fonts,
-    fehlend: &mut std::collections::BTreeSet<String>,
+    alle: &mut std::collections::BTreeSet<SchriftVerwendung>,
 ) {
     for node in group.children() {
         match node {
-            Node::Group(g) => sammle_fehlende_schriften(g, fonts, fehlend),
+            Node::Group(g) => sammle_schriften(g, fonts, alle),
             Node::Text(text) => {
                 for span in text.chunks().iter().flat_map(|c| c.spans()) {
                     let benannt: Vec<&str> = span
@@ -194,16 +205,48 @@ fn sammle_fehlende_schriften(
                             _ => None,
                         })
                         .collect();
+                    // Massgeblich ist die zuerst genannte Schrift: Greift still eine Ersatzschrift
+                    // aus der Vorlage (z. B. "Roboto Slab, Arial"), sieht das Zeichen anders aus.
                     if let Some(erste) = benannt.first() {
-                        if !benannt.iter().any(|n| fonts.hat_familie(n)) {
-                            fehlend.insert((*erste).to_string());
-                        }
+                        let vorhanden = fonts.hat_familie(erste);
+                        let ersatz = if vorhanden {
+                            None
+                        } else {
+                            benannt.iter().skip(1).find(|n| fonts.hat_familie(n)).map(|n| (*n).to_string())
+                        };
+                        alle.insert(SchriftVerwendung { familie: (*erste).to_string(), vorhanden, ersatz });
                     }
                 }
             }
             _ => {}
         }
     }
+}
+
+/// Fehlende Schriften fuer Hinweise: "Familie" oder "Familie (ersetzt durch Ersatz)".
+fn fehlende_schriften(group: &usvg::Group, fonts: &Fonts) -> Vec<String> {
+    verwendete_schriften(group, fonts)
+        .into_iter()
+        .filter(|s| !s.vorhanden)
+        .map(|s| match s.ersatz {
+            Some(e) => format!("{} (ersetzt durch {e})", s.familie),
+            None => s.familie,
+        })
+        .collect()
+}
+
+/// Schriften einer Vorlagendatei, ohne die Vorlage fuer die Vorschau aufzubereiten
+/// (schnell genug fuer Tausende Vorlagen). PNG/JPG enthalten keine Schriften.
+pub fn schriften_der_vorlage(pfad: &Path, fonts: &Fonts) -> Result<Vec<SchriftVerwendung>> {
+    if format_von(pfad) != Some(VorlageFormat::Svg) {
+        return Ok(Vec::new());
+    }
+    let data = steuerzeichen_entfernen(std::fs::read(pfad).map_err(|e| Error::io(pfad, e))?);
+    let mut opts = usvg_options(fonts);
+    opts.resources_dir = pfad.parent().map(|p| p.to_path_buf());
+    let tree = Tree::from_data(&data, &opts)
+        .map_err(|e| Error::Svg { path: pfad.to_path_buf(), message: e.to_string() })?;
+    Ok(verwendete_schriften(tree.root(), fonts))
 }
 
 /// Ermittelt den sichtbaren Bereich ueber ein Hilfsraster.
@@ -300,6 +343,26 @@ mod tests {
         .unwrap();
         let g = lade(&p, &fonts()).unwrap();
         assert_eq!(g.fehlende_schriften, vec!["Gibt-Es-Nicht-Font".to_string()]);
+    }
+
+    #[test]
+    fn ersatzschrift_aus_der_vorlage_wird_gemeldet() {
+        let f = fonts();
+        // Eine installierte Schrift mit schlichtem Namen (Sonderzeichen stoeren im font-family-Attribut)
+        let schlicht = |n: &String| n.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ');
+        let Some(vorhanden) = f.familien().into_iter().find(schlicht) else { return };
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("t.svg");
+        std::fs::write(
+            &p,
+            format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">
+                <text x="5" y="30" font-family="Gibt-Es-Nicht-Font, '{vorhanden}'">A</text></svg>"#
+            ),
+        )
+        .unwrap();
+        let g = lade(&p, &f).unwrap();
+        assert_eq!(g.fehlende_schriften, vec![format!("Gibt-Es-Nicht-Font (ersetzt durch {vorhanden})")]);
     }
 
     #[test]

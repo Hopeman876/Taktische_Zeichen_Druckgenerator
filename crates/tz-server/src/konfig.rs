@@ -8,7 +8,6 @@ const STANDARD_DATEN: &str = "/app/data";
 const STANDARD_VORLAGEN: &str = "/app/vorlagen";
 const STANDARD_SCHRIFTEN: &str = "/app/schriften";
 const STANDARD_STATIC: &str = "/app/static";
-const STANDARD_APP_NAME: &str = "Taktische Zeichen Druckgenerator";
 const STANDARD_SITZUNG_STUNDEN: u64 = 48;
 /// Kuerzester erlaubter Zugangscode (Zeichen).
 pub const ZUGANG_CODE_MIN: usize = 8;
@@ -85,14 +84,15 @@ fn zugang_code() -> Result<String, String> {
 
 impl Konfig {
     /// Liest die Umgebung. Der Zugangscode ist Pflicht (die App ist aus dem Internet erreichbar).
-    pub fn aus_umgebung() -> Result<Self, String> {
+    /// `standard_name`: Anzeigename, wenn `APP_NAME` fehlt.
+    pub fn aus_umgebung(standard_name: &str) -> Result<Self, String> {
         Ok(Self {
             port: zahl("PORT", STANDARD_PORT)?,
             daten: pfad("DATA_DIR", STANDARD_DATEN),
             vorlagen: pfad("VORLAGEN_DIR", STANDARD_VORLAGEN),
             schriften: pfad("SCHRIFTEN_DIR", STANDARD_SCHRIFTEN),
             statisch: pfad("STATIC_DIR", STANDARD_STATIC),
-            app_name: text("APP_NAME").unwrap_or_else(|| STANDARD_APP_NAME.to_string()),
+            app_name: text("APP_NAME").unwrap_or_else(|| standard_name.to_string()),
             zugang_code: zugang_code()?,
             sitzung_stunden: zahl("SESSION_MAX_AGE_HOURS", STANDARD_SITZUNG_STUNDEN)?.max(1),
             cookie_secure: schalter("COOKIE_SECURE", true)?,
@@ -101,7 +101,7 @@ impl Konfig {
         })
     }
 
-    /// Nur der Port (fuer die Pruefung `tz-web health`, ohne Zugangscode).
+    /// Nur der Port (fuer die Pruefung `health`, ohne Zugangscode).
     pub fn port() -> u16 {
         zahl("PORT", STANDARD_PORT).unwrap_or(STANDARD_PORT)
     }
@@ -111,8 +111,9 @@ impl Konfig {
         self.daten.join("exporte")
     }
 
-    pub fn datenbank(&self) -> PathBuf {
-        self.daten.join("tzdg-web.db")
+    /// Datenbankdatei im Datenordner (jeder Server hat seine eigene).
+    pub fn datenbank(&self, datei: &str) -> PathBuf {
+        self.daten.join(datei)
     }
 }
 

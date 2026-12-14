@@ -43,7 +43,12 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
 - [x] Alte Python-Version entfernt (liegt in der Git-Historie, letzter Stand: Commit `5499f7a`)
 - [x] Web-Version im Docker-Container: gleicher Funktionsumfang im Browser (Downloads statt
       Ausgabeordner), gemeinsamer Zugangscode, Telefon-Ansicht, Image auf GHCR
-- [x] Online-Bingo (Web-Version): ein Teilnahme-Link mit QR-Code, Warteraum mit temporären
+- [x] Eigenständiger Spiele-Server (eigenes Image, eigener Vorlagenordner, Zeichen-Sets,
+      Spiele als PDF und online); Druckgenerator im Browser ohne Online-Spiele
+- [x] Schriften-Prüfung meldet auch still ersetzte Schriften („X (ersetzt durch Y)“)
+- [x] Schriften-Check für den ganzen Vorlagenordner (Desktop, beide Server, CLI `tzdg schriften`);
+      Desktop exportiert nur die benötigten Schriftdateien (z. B. für die NAS)
+- [x] Online-Bingo (Spiele-Server): ein Teilnahme-Link mit QR-Code, Warteraum mit temporären
       Namen, Start nach Bestätigung der Leitung, mehrere Runden, Modus vor Ort/verteilt,
       Beamer-Ansicht, Geräte-Übernahme nur mit Zustimmung; Meldungs-Fenster mit Karte und
       Signalton, Markieren höchstens so oft wie gezogen
@@ -64,6 +69,8 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
 - [ ] Alternativ prüfen, ob `krilla` (Typst-Projekt) PDF/X direkt kann
 
 ## Später
+
+- [ ] Weitere Online-Spiele im Spiele-Server (Memory, Quiz) – Datenmodell hat schon eine Spielart je Sitzung
 
 - [ ] Excel/CSV-Import für Massenaufträge (`calamine`)
 - [ ] Import alter Python-Sessions (vorerst nicht benötigt)

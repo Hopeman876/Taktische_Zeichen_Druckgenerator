@@ -21,7 +21,7 @@ function option(name, standard) {
 const ZIEL = resolve(option("ziel", join(APP, "src-tauri", "LIZENZEN-DRITTANBIETER.txt")));
 const ZIEL_PLATTFORM = option("plattform", "x86_64-pc-windows-msvc");
 const APP_PAKET = option("paket", "tz-app");
-const EIGENE_PAKETE = new Set(["tz-app", "tz-core", "tz-cli", "tz-befehle", "tz-web"]);
+const EIGENE_PAKETE = new Set(["tz-app", "tz-core", "tz-cli", "tz-befehle", "tz-server", "tz-web", "tz-spiele"]);
 const LIZENZ_DATEI = /^(licen[cs]e|copying|notice)/i;
 const TRENNER = "=".repeat(78);
 

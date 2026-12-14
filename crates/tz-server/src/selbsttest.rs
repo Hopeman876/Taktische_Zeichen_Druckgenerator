@@ -11,7 +11,7 @@ use tz_core::katalog::VorlageRef;
 use tz_core::modus::Modus;
 use tz_core::DruckConfig;
 
-use crate::db::Db;
+use crate::db::{Db, SITZUNG_SCHEMA};
 
 /// Kleine Testvorlage (Rahmen mit Diagonalen).
 const TEST_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
@@ -47,7 +47,7 @@ pub fn ausfuehren() -> i32 {
 
 /// Datenbank als Datei (WAL) anlegen, Schema einrichten und abfragen.
 fn sqlite(ordner: &Path) -> Result<String, String> {
-    let db = Db::oeffnen(&ordner.join("test.db"))?;
+    let db = Db::oeffnen(&ordner.join("test.db"), &[SITZUNG_SCHEMA])?;
     db.pruefen().map_err(|e| e.to_string())?;
     Ok(format!("Version {}", rusqlite::version()))
 }

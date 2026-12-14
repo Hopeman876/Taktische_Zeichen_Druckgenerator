@@ -26,9 +26,10 @@ use tz_core::config::grenzen;
 use tz_core::katalog::VorlageRef;
 use tz_core::spiel::SpielZeichen;
 
-use crate::befehle::im_ordner;
-use crate::db_bingo::{Geraet, Karte, Runde, Sitzung, Teilnehmer};
-use crate::zugang::{self, hash_hex, jetzt, neues_token};
+use tz_server::befehle::im_ordner;
+use tz_server::zugang::{self, hash_hex, jetzt, neues_token};
+
+use crate::db_bingo::{BingoDb, Geraet, Karte, Runde, Sitzung, Teilnehmer};
 use crate::zustand::Geteilt;
 
 const LEITUNG_HEADER: &str = "x-bingo-leitung";
@@ -732,7 +733,7 @@ pub async fn beitreten(
     headers: HeaderMap,
     Json(b): Json<Beitritt>,
 ) -> Ergebnis<Response> {
-    let adresse = zugang::adresse(&z, &headers, Some(peer));
+    let adresse = zugang::adresse(&z.basis, &headers, Some(peer));
     if z.fehlversuche.gesperrt(&adresse) {
         return Err(fehler(
             StatusCode::TOO_MANY_REQUESTS,
@@ -829,7 +830,7 @@ pub async fn bingo_melden(State(z): State<Geteilt>, headers: HeaderMap) -> Ergeb
 }
 
 /// Spielsitzungen ohne Aktivitaet seit [`INAKTIV_TAGE`] loeschen.
-pub fn aufraeumen(z: &Geteilt) -> Result<usize, String> {
+pub fn aufraeumen(z: &crate::zustand::Zustand) -> Result<usize, String> {
     z.db.bingo_aufraeumen(jetzt() - INAKTIV_TAGE * SEKUNDEN_JE_TAG)
 }
 
