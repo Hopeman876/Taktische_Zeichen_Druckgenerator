@@ -17,13 +17,13 @@ tz-befehle = { path = "crates/tz-befehle" }
 tz-server = { path = "crates/tz-server" }
 # svg2pdf 0.13 ist an usvg/resvg 0.45 gebunden - Versionen gemeinsam anheben!
 svg2pdf = "0.13"
-usvg = "0.45"
-resvg = "0.45"
-pdf-writer = "0.12"
+usvg = "0.51"
+resvg = "0.51"
+pdf-writer = "0.15"
 rustybuzz = "0.20"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
-png = "0.17"
-base64 = "0.22"
+png = "0.18"
+base64 = "0.23"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
