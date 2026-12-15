@@ -250,6 +250,8 @@ export interface AppInfo {
   werkseinstellungen: DruckConfig;
   daten_ordner: string;
   standard_oberflaeche: Oberflaeche;
+  /** Bietet der Server Online-Bingo an? (Desktop-App: nie) */
+  online_bingo: boolean;
 }
 
 export interface AppEinstellungen {

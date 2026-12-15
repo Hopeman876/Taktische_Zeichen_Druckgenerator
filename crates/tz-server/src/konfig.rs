@@ -30,6 +30,8 @@ pub struct Konfig {
     /// Oeffentliche Adresse (z. B. `https://bingo.example.org`) fuer Links und QR-Codes.
     /// Ohne Angabe gilt die Adresse, unter der die Seite gerade aufgerufen wurde.
     pub app_url: Option<String>,
+    /// Online-Bingo anbieten (`ONLINE_BINGO`, Standard an). Der Spiele-Server bietet es immer an.
+    pub online_bingo: bool,
 }
 
 fn text(name: &str) -> Option<String> {
@@ -98,6 +100,7 @@ impl Konfig {
             cookie_secure: schalter("COOKIE_SECURE", true)?,
             proxy_vertrauen: schalter("PROXY_VERTRAUEN", false)?,
             app_url: app_url()?,
+            online_bingo: schalter("ONLINE_BINGO", true)?,
         })
     }
 

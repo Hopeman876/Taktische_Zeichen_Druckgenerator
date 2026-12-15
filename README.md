@@ -178,7 +178,7 @@ Zusätzlich zur Windows-App gibt es zwei **Container**, z. B. für eine Synology
 
 | | Druckgenerator (Web) | Spiele-Server |
 |---|---|---|
-| Wofür | Zeichen drucken wie in der Desktop-App, im Browser | Memory, Quiz und Bingo als PDF und **Online-Bingo am Handy** |
+| Wofür | Zeichen drucken wie in der Desktop-App, im Browser; wahlweise mit Online-Bingo | Memory, Quiz und Bingo als PDF und **Online-Bingo am Handy** – eigenständig |
 | Image | `ghcr.io/hopeman876/taktische-zeichen-druckgenerator-web` | `ghcr.io/hopeman876/taktische-zeichen-spiele` |
 | Port | 18946 | 18947 |
 | Vorlagen | dein kompletter Vorlagenordner | ein eigener, kleiner Ordner nur für die Spiele |

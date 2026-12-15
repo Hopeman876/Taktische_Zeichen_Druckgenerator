@@ -61,9 +61,44 @@ async function webAnfrage<T>(methode: "GET" | "POST" | "DELETE", pfad: string, b
   return daten as T;
 }
 
+/**
+ * Fuellt Luecken in `wert` (null, leere oder ungueltige Zahlen) mit dem Wert aus `werk`.
+ * Ein geleertes Zahlenfeld liefert in Svelte `null`; der Kern lehnt die ganze Konfiguration
+ * dann ab ("invalid type: null, expected u32").
+ */
+export function fuelleLuecken<T>(wert: T, werk: T): T {
+  if (werk === null || typeof werk !== "object" || Array.isArray(werk)) {
+    if (wert === null || wert === undefined) return werk;
+    if (typeof werk === "number" && (typeof wert !== "number" || !Number.isFinite(wert))) return werk;
+    return wert;
+  }
+  if (wert === null || typeof wert !== "object" || Array.isArray(wert)) return werk;
+  const aus: Record<string, unknown> = { ...(wert as Record<string, unknown>) };
+  for (const [k, w] of Object.entries(werk as Record<string, unknown>)) aus[k] = fuelleLuecken(aus[k], w);
+  return aus as T;
+}
+
+/** Werkseinstellungen (aus app_info) zum Auffuellen von Luecken vor jeder Anfrage. */
+let werkseinstellungen: DruckConfig | null = null;
+export function werkseinstellungenSetzen(w: DruckConfig): void {
+  werkseinstellungen = w;
+}
+
+/** `config` (auch in `auftrag.config`) vor dem Senden lueckenlos machen. */
+function argsBereinigen(args: Record<string, unknown>): Record<string, unknown> {
+  if (!werkseinstellungen) return args;
+  const w = werkseinstellungen;
+  const aus = { ...args };
+  if (aus.config) aus.config = fuelleLuecken(aus.config as DruckConfig, w);
+  const auftrag = aus.auftrag as { config?: DruckConfig } | undefined;
+  if (auftrag?.config) aus.auftrag = { ...auftrag, config: fuelleLuecken(auftrag.config, w) };
+  return aus;
+}
+
 /** Ruft ein Kommando auf: in der Desktop-App ueber Tauri, im Browser ueber den Web-Server. */
 function aufruf<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
-  return istWeb ? webAnfrage<T>("POST", `/api/befehl/${name}`, args) : invoke<T>(name, args);
+  const a = argsBereinigen(args);
+  return istWeb ? webAnfrage<T>("POST", `/api/befehl/${name}`, a) : invoke<T>(name, a);
 }
 
 /** Anmeldung am Web-Server (nur im Browser). */
