@@ -5,6 +5,12 @@ Zurück zur [Übersicht](README.md). Einrichtung des Containers: [Betrieb mit Do
 Die Web-App ist der Druckgenerator der [PC-App](pc-app.md) im Browser. Bedienung, Modi,
 Einstellungen und Export sind gleich. Hier stehen nur die Unterschiede.
 
+> Die Bilder in diesem Kapitel zeigen schlichte Beispielzeichen, keine echten taktischen Zeichen.
+
+<p align="center">
+  <img src="../bilder/web_hauptansicht.png" alt="Web-App im Browser mit Vorlagen, Auftrag und Vorschau" width="900">
+</p>
+
 ## Anmelden
 
 1. Die Adresse aufrufen, die dein Administrator eingerichtet hat (im LAN z. B.
@@ -31,6 +37,10 @@ seit dem ersten Fehlversuch vergangen sind.
 
 Bei schmalen Bildschirmen (unter 760 px) zeigt die Web-App vier Reiter statt der
 nebeneinanderliegenden Bereiche: **Ordner**, **Vorlagen**, **Auftrag**, **Vorschau**.
+
+<p align="center">
+  <img src="../bilder/web_telefon.png" alt="Web-App am Telefon mit Reitern" width="300">
+</p>
 
 ## Online-Bingo
 

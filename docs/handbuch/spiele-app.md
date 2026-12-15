@@ -6,6 +6,8 @@ Die Spiele-App läuft **eigenständig**: eigener Container, eigener kleiner Vorl
 Zugangscode. PC-App oder Web-App werden dafür nicht gebraucht. Sie bietet **Memory**, **Quiz** und
 **Bingo** als Druckbögen und **Online-Bingo** am Handy.
 
+> Die Bilder in diesem Kapitel zeigen schlichte Beispielzeichen, keine echten taktischen Zeichen.
+
 Wer was braucht:
 
 | Rolle | braucht | Kapitel |
@@ -19,6 +21,10 @@ Adresse aufrufen (im LAN z. B. `http://<NAS-IP>:18947`), Zugangscode eingeben. D
 sich direkt die Spieleseite.
 
 ## Spiele drucken
+
+<p align="center">
+  <img src="../bilder/spiele_auswahl.png" alt="Spiele-App: Zeichen auswählen, Namen korrigieren, Vorschau der Druckbögen" width="900">
+</p>
 
 1. **Spielart wählen:** Memory, Quiz oder Bingo.
 2. **Zeichen auswählen:** links Ordner öffnen oder suchen und Zeichen anklicken. Oder
@@ -63,10 +69,18 @@ Quiz-Spalten stellst du direkt im Spiel ein.
    - **Vor Ort:** gezogene Zeichen sieht nur die Spielleitung, z. B. am Beamer.
    - **Verteilt:** gezogene Zeichen erscheinen auch auf allen Handys.
 3. Den **Teilnahme-Link** weitergeben („Link kopieren“) oder den **QR-Code** zeigen.
+
+<p align="center">
+  <img src="../bilder/bingo_leitung_warten.png" alt="Leitungsseite mit QR-Code, Teilnehmern und Start der ersten Runde" width="800">
+</p>
 4. Sind alle da: Feldgröße, Joker und Zeichen festlegen und
    **„Alle sind da – Runde starten“**. Erst jetzt bekommt jeder seine Karte.
 5. **„Zeichen ziehen“** zieht das nächste Zeichen. **„Groß anzeigen“** zeigt es
    bildschirmfüllend für den Beamer.
+
+<p align="center">
+  <img src="../bilder/bingo_leitung_runde.png" alt="Leitungsseite während der Runde: zuletzt gezogenes Zeichen und Stand der Teilnehmer" width="800">
+</p>
 6. Meldet jemand **Bingo**, erscheint ein Fenster mit Signalton und seiner Karte; die
    Gewinnreihe ist hervorgehoben. Dann „Weiterspielen“ oder „Runde beenden“.
 7. Unter demselben Link sind **beliebig viele Runden** möglich.
@@ -80,6 +94,10 @@ Gültig ist ein Bingo, wenn eine Reihe, Spalte oder Diagonale vollständig marki
 markierten Zeichen darin gezogen wurden.
 
 ### Für Teilnehmer
+
+<p align="center">
+  <img src="../bilder/bingo_teilnehmer.png" alt="Bingo-Karte eines Teilnehmers am Handy" width="300">
+</p>
 
 1. Teilnahme-Link öffnen oder QR-Code scannen. Ein Konto oder Zugangscode ist nicht nötig.
 2. Einen **Namen** eingeben und **„Beitreten“**. Der Name gilt nur für dieses Spiel.
