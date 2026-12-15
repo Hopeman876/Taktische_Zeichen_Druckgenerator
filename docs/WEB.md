@@ -12,7 +12,11 @@ Vorlagen, eigene Daten und einen eigenen Zugangscode.
 
 ## Einrichten (für beide gleich)
 
-1. **Ordner auf der NAS** anlegen:
+1. **Ordner auf der NAS** anlegen – am einfachsten mit den Befehlen aus
+   [`deploy/ordner-anlegen.sh`](../deploy/ordner-anlegen.sh): Pfade anpassen und als root
+   einfügen – in der Dockhand-Konsole (Benutzer root, ohne `sudo`) oder per SSH nach `sudo -i`.
+   Die erste Zeile prüft, ob die Konsole die NAS-Ordner unter `/volume1` sieht. Kann ein Container Vorlagen oder Schriften nicht
+   lesen, in der File Station Leserechte für alle geben. Im Einzelnen:
    - Datenordner (je Container ein eigener), per SSH dem Dienstkonto geben:
      `mkdir -p <Ordner> && chown -R 1000:1000 <Ordner>`
    - Vorlagenordner (Unterordner werden zu Kategorien). Für den Spiele-Server reicht ein

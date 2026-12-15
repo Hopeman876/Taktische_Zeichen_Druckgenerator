@@ -20,7 +20,7 @@ on:
     paths-ignore:
       - "**.md"
       - "docs/**"
-      - "**/.env.example"
+      - "deploy/**"
   schedule:
     # Montags frueh (UTC), wirksam nur in geraden Wochen (siehe Job "zeitplan").
     - cron: "23 3 * * 1"

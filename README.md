@@ -184,6 +184,11 @@ Zusätzlich zur Windows-App gibt es zwei **Container**, z. B. für eine Synology
 | Vorlagen | dein kompletter Vorlagenordner | ein eigener, kleiner Ordner nur für die Spiele |
 | Vorlage für Dockhand | [`deploy/druckgenerator/`](deploy/druckgenerator/) | [`deploy/spiele/`](deploy/spiele/) |
 
+Für die NAS brauchst du nur den Ordner **[`deploy/`](deploy/)**: je Container eine `docker-compose.yml`
+und eine `.env.example`, dazu **[`ordner-anlegen.sh`](deploy/ordner-anlegen.sh)** mit den Befehlen, die die
+nötigen Ordner auf der NAS anlegen. Das `Dockerfile` im Hauptordner ist nur die Bauanleitung der Images und wird
+für den Betrieb nicht gebraucht.
+
 Einrichtung, Online-Bingo und Schriften: **[docs/WEB.md](docs/WEB.md)**.
 
 > **Tipp:** Über **?-Menü → „Schriften prüfen …“** zeigt der Druckgenerator, welche Schriften deine
