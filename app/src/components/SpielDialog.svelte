@@ -170,6 +170,7 @@
 
   let zufallOffen = $state(false);
   let auswahlListe: HTMLDivElement | undefined = $state();
+  let fussLeiste: HTMLElement | undefined = $state();
   /** Position des gerade gezogenen Eintrags (null = es wird nicht gezogen). */
   let ziehIndex = $state<number | null>(null);
 
@@ -180,12 +181,28 @@
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
 
-  /** Verschiebt den gezogenen Eintrag auf die Zeile unter dem Zeiger; scrollt am Listenrand. */
+  /** Naechstes Element, das wirklich scrollt: am PC die Liste selbst, am Telefon die ganze Seite. */
+  function scrollBereich(el: HTMLElement): HTMLElement {
+    for (let p: HTMLElement | null = el; p; p = p.parentElement) {
+      const o = getComputedStyle(p).overflowY;
+      if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) return p;
+    }
+    return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+  }
+
+  /** Verschiebt den gezogenen Eintrag auf die Zeile unter dem Zeiger; scrollt am sichtbaren Rand. */
   function ziehBewegen(e: PointerEvent): void {
     if (ziehIndex === null || !auswahlListe) return;
-    const rahmen = auswahlListe.getBoundingClientRect();
-    if (e.clientY < rahmen.top + ZIEH_RAND_PX) auswahlListe.scrollTop -= ZIEH_SCROLL_PX;
-    else if (e.clientY > rahmen.bottom - ZIEH_RAND_PX) auswahlListe.scrollTop += ZIEH_SCROLL_PX;
+    const bereich = scrollBereich(auswahlListe);
+    const istSeite = bereich === document.scrollingElement || bereich === document.documentElement;
+    const liste = auswahlListe.getBoundingClientRect();
+    const sicht = istSeite ? { top: 0, bottom: window.innerHeight } : bereich.getBoundingClientRect();
+    // Am Telefon bleibt die Fusszeile unten stehen und verdeckt den Rand der Liste
+    const fussOben = fussLeiste?.getBoundingClientRect().top ?? Infinity;
+    const oben = Math.max(liste.top, sicht.top);
+    const unten = Math.min(liste.bottom, sicht.bottom, fussOben);
+    if (e.clientY < oben + ZIEH_RAND_PX) bereich.scrollTop -= ZIEH_SCROLL_PX;
+    else if (e.clientY > unten - ZIEH_RAND_PX) bereich.scrollTop += ZIEH_SCROLL_PX;
     const zeilen = [...auswahlListe.querySelectorAll<HTMLElement>(".eintrag")];
     if (zeilen.length === 0) return;
     let ziel = e.clientY < zeilen[0].getBoundingClientRect().top ? 0 : zeilen.length - 1;
@@ -757,7 +774,7 @@
       </section>
     </div>
 
-    <footer>
+    <footer bind:this={fussLeiste}>
       {#if !istWeb}
         <div class="ziel">
           <span class="muted">Ziel:</span>
@@ -1229,6 +1246,46 @@
     .beschreibung {
       min-width: 0;
       flex-basis: 100%;
+    }
+    /* Die ganze Seite scrollt statt eines schmalen Streifens zwischen Kopf und Fuss;
+       Drucken & Co. bleiben unten stehen. */
+    .overlay {
+      display: block;
+      overflow-y: auto;
+    }
+    .overlay.seite {
+      height: auto;
+      overflow: visible;
+    }
+    .dialog,
+    .dialog.seite {
+      height: auto;
+      min-height: 100dvh;
+      max-height: none;
+    }
+    .dialog.seite {
+      min-height: 0;
+    }
+    .inhalt {
+      flex: none;
+      grid-template-rows: auto;
+    }
+    .liste {
+      flex: none;
+      overflow: visible;
+    }
+    /* Das virtuelle Raster scrollt selbst und braucht eine feste Hoehe */
+    .raster-liste {
+      height: 75dvh;
+      overflow: hidden;
+    }
+    footer {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      background: var(--panel);
+      padding: 8px 12px;
+      gap: 8px;
     }
   }
   .online {
