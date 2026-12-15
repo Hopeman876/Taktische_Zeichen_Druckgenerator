@@ -16,6 +16,24 @@
   Kostenlos und quelloffen für Feuerwehr, THW, Rettungsdienst und alle anderen Hilfsorganisationen.
 </p>
 
+<table align="center">
+  <tr>
+    <th>💻 PC-App</th>
+    <th>🌐 Web-App (Self-Hosting)</th>
+    <th>🎲 Spiele-App (Self-Hosting)</th>
+  </tr>
+  <tr>
+    <td>Windows 10/11, portabel ohne Installation</td>
+    <td>Der Druckgenerator im Browser, als Docker-Container auf deiner NAS oder deinem Server – auch am Telefon</td>
+    <td>Memory, Quiz und Bingo zum Drucken plus <b>Online-Bingo am Handy</b>, als eigenständiger Docker-Container</td>
+  </tr>
+  <tr>
+    <td><a href="docs/handbuch/pc-app.md">Handbuch</a> · <a href="#download-und-start">Download</a></td>
+    <td><a href="docs/handbuch/web-app.md">Handbuch</a> · <a href="docs/handbuch/betrieb.md">Einrichtung</a></td>
+    <td><a href="docs/handbuch/spiele-app.md">Handbuch</a> · <a href="docs/handbuch/betrieb.md">Einrichtung</a></td>
+  </tr>
+</table>
+
 > [!IMPORTANT]
 > **Die taktischen Zeichen sind nicht im Download enthalten.** Das Programm beschriftet deine eigenen
 > Vorlagen. Woher du eine kostenlose Sammlung bekommst, steht unter
@@ -70,7 +88,8 @@ oder in der App über **„Vorlagenordner…“** einen anderen Ordner wählen.
 > dann größer als vorgesehen.
 
 Unterstützt werden **SVG**, **PNG** und **JPG**. Für den Druck sind SVG-Vorlagen ideal; bei
-PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe zu gering ist.
+PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe unter **300 DPI** liegt
+(Details: [Vorlagen, Schriften und Druckqualität](docs/handbuch/vorlagen-und-druck.md)).
 
 ## Was kann es?
 
@@ -189,7 +208,9 @@ und eine `.env.example`, dazu **[`ordner-anlegen.sh`](deploy/ordner-anlegen.sh)*
 nötigen Ordner auf der NAS anlegen. Das `Dockerfile` im Hauptordner ist nur die Bauanleitung der Images und wird
 für den Betrieb nicht gebraucht.
 
-Einrichtung, Online-Bingo und Schriften: **[docs/WEB.md](docs/WEB.md)**.
+Einrichtung, Einstellungen, Updates und Datensicherung: **[Betrieb mit Docker](docs/handbuch/betrieb.md)**.
+Bedienung: **[Web-App](docs/handbuch/web-app.md)** und **[Spiele-App](docs/handbuch/spiele-app.md)**
+(inkl. Anleitung für Bingo-Teilnehmer).
 
 > **Tipp:** Über **?-Menü → „Schriften prüfen …“** zeigt der Druckgenerator, welche Schriften deine
 > Vorlagen brauchen und welche fehlen. Die Desktop-App kopiert auf Wunsch nur diese Schriftdateien in
@@ -233,4 +254,4 @@ Fehler und Wünsche bitte als [Issue](../../issues)
 melden. Falls du das Programm kommerziell einsetzt, freuen wir uns über eine kurze Mitteilung
 (keine Pflicht), z.B. als [Issue](../../issues).
 
-Informationen für Entwickler: **[ENTWICKLUNG.md](ENTWICKLUNG.md)**
+Ausführliche Anleitungen: **[Handbuch](docs/handbuch/README.md)** · Informationen für Entwickler: **[ENTWICKLUNG.md](ENTWICKLUNG.md)**
