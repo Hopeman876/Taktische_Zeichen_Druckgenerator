@@ -4,8 +4,10 @@
 
 pub mod basis;
 pub mod befehle;
+pub mod bingo;
 pub mod dateien;
 pub mod db;
+pub mod db_bingo;
 pub mod konfig;
 pub mod selbsttest;
 pub mod server;

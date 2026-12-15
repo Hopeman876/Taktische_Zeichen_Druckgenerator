@@ -3,6 +3,11 @@
 Neben der Windows-App gibt es zwei Container. Sie sind unabhängig voneinander; jeder hat eigene
 Vorlagen, eigene Daten und einen eigenen Zugangscode.
 
+**Online-Bingo** gibt es in beiden: im Spiele-Server immer, im Druckgenerator wahlweise
+(`ONLINE_BINGO=true`, Standard). Wer nur einen Container betreiben möchte, nimmt den
+Druckgenerator mit Online-Bingo. Wer Bingo getrennt betreiben will (kleiner Vorlagenordner,
+Zeichen-Sets), nimmt den Spiele-Server und setzt im Druckgenerator `ONLINE_BINGO=false`.
+
 | | Druckgenerator (Web) | Spiele-Server |
 |---|---|---|
 | Wofür | Zeichen drucken wie in der Desktop-App | Memory, Quiz und Bingo als PDF, Online-Bingo am Handy |
@@ -12,7 +17,11 @@ Vorlagen, eigene Daten und einen eigenen Zugangscode.
 
 ## Einrichten (für beide gleich)
 
-1. **Ordner auf der NAS** anlegen:
+1. **Ordner auf der NAS** anlegen – am einfachsten mit den Befehlen aus
+   [`deploy/ordner-anlegen.sh`](../deploy/ordner-anlegen.sh): Pfade anpassen und als root
+   einfügen – in der Dockhand-Konsole (Benutzer root, ohne `sudo`) oder per SSH nach `sudo -i`.
+   Die erste Zeile prüft, ob die Konsole die NAS-Ordner unter `/volume1` sieht. Kann ein Container Vorlagen oder Schriften nicht
+   lesen, in der File Station Leserechte für alle geben. Im Einzelnen:
    - Datenordner (je Container ein eigener), per SSH dem Dienstkonto geben:
      `mkdir -p <Ordner> && chown -R 1000:1000 <Ordner>`
    - Vorlagenordner (Unterordner werden zu Kategorien). Für den Spiele-Server reicht ein
@@ -106,4 +115,8 @@ Namen korrigieren), dann **„Drucken (PDF erstellen)“** oder bei Bingo **„O
 Bedienung wie die Desktop-App, am Telefon mit Reitern für Ordner, Vorlagen, Auftrag und
 Vorschau. Exporte und Spiele-PDFs werden **heruntergeladen** (PDF bzw. ZIP) und bleiben
 24 Stunden auf dem Server. Alle mit dem Zugangscode arbeiten mit denselben Einstellungen.
-Online-Spiele gibt es nur im Spiele-Server.
+
+**Online-Bingo** (`ONLINE_BINGO=true`, Standard): im Dialog „Spiele…“ bei Bingo „Online
+spielen…“ – Ablauf wie im Spiele-Server (siehe oben), mit den Vorlagen des Druckgenerators.
+Dafür `APP_URL` setzen und `/bingo` von außen erreichbar machen. Mit `ONLINE_BINGO=false` gibt
+es den Knopf und die Bingo-Seiten nicht.

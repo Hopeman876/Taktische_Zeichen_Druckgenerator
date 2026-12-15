@@ -784,7 +784,7 @@
         </div>
       {/if}
       <span class="spacer"></span>
-      {#if istSpieleServer && spiel.art === "bingo"}
+      {#if (istSpieleServer || store.info?.online_bingo) && spiel.art === "bingo"}
         <span class="online" title="Bingo am Handy: ein Link für alle, Karten nach Bestätigung der Spielleitung">
           <select bind:value={onlineModus} aria-label="Modus für Online-Bingo" disabled={onlineLaeuft}>
             {#each BINGO_MODI as m (m.id)}<option value={m.id} title={m.text}>{m.label}</option>{/each}

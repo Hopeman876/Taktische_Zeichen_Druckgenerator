@@ -17,7 +17,7 @@ use tz_server::befehle::im_ordner;
 use tz_server::db::{Db, DbErgebnis};
 use tz_server::zugang::jetzt;
 
-use crate::zustand::Geteilt;
+use tz_server::Geteilt;
 
 /// Laengster Name eines Sets (Zeichen).
 const MAX_NAME: usize = 60;

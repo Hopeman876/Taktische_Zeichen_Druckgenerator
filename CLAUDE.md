@@ -20,9 +20,10 @@ crates/tz-cli/    CLI `tzdg` (export from JSON job, preview, catalog)
 crates/tz-befehle/ commands shared by desktop app and servers (preview, games, settings)
 crates/tz-server/ shared server parts: config, access code + sessions, SQLite (migrations per server),
                   `/api/befehl` commands, downloads, security headers, `health`/`selbsttest`
-crates/tz-web/    Druckgenerator in the browser (Docker image `...-druckgenerator-web`, port 18946)
+crates/tz-web/    Druckgenerator in the browser (Docker image `...-druckgenerator-web`, port 18946),
+                  Online-Bingo optional via `ONLINE_BINGO` (default on)
 crates/tz-spiele/ standalone games server (image `taktische-zeichen-spiele`, port 18947): games as PDF,
-                  character sets (`sets.rs`), Online-Bingo (`bingo.rs` long-polling, `db_bingo.rs`);
+                  character sets (`sets.rs`), Online-Bingo always (code in tz-server `bingo.rs`, `db_bingo.rs`);
                   only an allowlist of `/api/befehl` commands; UI `app/spiele.html` -> `src/spiele/`,
                   Bingo pages `app/src/bingo/` (route `/bingo#l=`/`#t=`, no access code)
 app/src/          UI (Svelte 5 runes): lib/store.svelte.ts (state), lib/api.ts, lib/types.ts

@@ -8,79 +8,17 @@
 //! tz-spiele selbsttest  Funktionsprobe beim Docker-Build (SQLite, Schriften, PDF, Zeitzone)
 //! ```
 
-mod bingo;
-mod db_bingo;
 mod sets;
-mod zustand;
-
-use std::sync::Arc;
 
 use axum::routing::{get, post};
 use axum::Router;
+use tz_server::bingo;
 use tz_server::db::SITZUNG_SCHEMA;
 use tz_server::server::{self, Programm};
-
-use crate::zustand::{Geteilt, Zustand};
-
-/// Online-Bingo: Spielsitzung mit Zeichen-Pool, Teilnehmern und Runden.
-const BINGO_SCHEMA: &str = "CREATE TABLE bingo_sitzung (
-        id             TEXT PRIMARY KEY,
-        leitung_hash   TEXT NOT NULL UNIQUE,
-        teilnahme_hash TEXT NOT NULL UNIQUE,
-        modus          TEXT NOT NULL,
-        angelegt       INTEGER NOT NULL,
-        aktiv          INTEGER NOT NULL
-    );
-    CREATE INDEX bingo_sitzung_aktiv ON bingo_sitzung(aktiv);
-    CREATE TABLE bingo_zeichen (
-        sitzung_id TEXT NOT NULL REFERENCES bingo_sitzung(id) ON DELETE CASCADE,
-        nr         INTEGER NOT NULL,
-        name       TEXT NOT NULL,
-        bild       TEXT NOT NULL,
-        PRIMARY KEY (sitzung_id, nr)
-    );
-    CREATE TABLE bingo_teilnehmer (
-        id              INTEGER PRIMARY KEY,
-        sitzung_id      TEXT NOT NULL REFERENCES bingo_sitzung(id) ON DELETE CASCADE,
-        name            TEXT NOT NULL COLLATE NOCASE,
-        geraet_hash     TEXT UNIQUE,
-        uebernahme_hash TEXT UNIQUE,
-        aktiv           INTEGER NOT NULL DEFAULT 0,
-        angelegt        INTEGER NOT NULL,
-        UNIQUE (sitzung_id, name)
-    );
-    CREATE TABLE bingo_runde (
-        id          INTEGER PRIMARY KEY,
-        sitzung_id  TEXT NOT NULL REFERENCES bingo_sitzung(id) ON DELETE CASCADE,
-        nr          INTEGER NOT NULL,
-        groesse     INTEGER NOT NULL,
-        joker       INTEGER NOT NULL,
-        reihenfolge TEXT NOT NULL,
-        gezogen     INTEGER NOT NULL DEFAULT 0,
-        laeuft      INTEGER NOT NULL DEFAULT 1
-    );
-    CREATE INDEX bingo_runde_sitzung ON bingo_runde(sitzung_id, nr);
-    CREATE TABLE bingo_karte (
-        runde_id      INTEGER NOT NULL REFERENCES bingo_runde(id) ON DELETE CASCADE,
-        teilnehmer_id INTEGER NOT NULL REFERENCES bingo_teilnehmer(id) ON DELETE CASCADE,
-        felder        TEXT NOT NULL,
-        markiert      TEXT NOT NULL DEFAULT '[]',
-        PRIMARY KEY (runde_id, teilnehmer_id)
-    );
-    CREATE TABLE bingo_meldung (
-        id            INTEGER PRIMARY KEY,
-        runde_id      INTEGER NOT NULL REFERENCES bingo_runde(id) ON DELETE CASCADE,
-        teilnehmer_id INTEGER NOT NULL REFERENCES bingo_teilnehmer(id) ON DELETE CASCADE,
-        nach_ziehung  INTEGER NOT NULL,
-        gueltig       INTEGER NOT NULL,
-        zeitpunkt     INTEGER NOT NULL
-    );";
-
-/// Spielart je Sitzung: Vorbereitung fuer weitere Online-Spiele (bisher nur Bingo).
-const SPIELART_SCHEMA: &str = "ALTER TABLE bingo_sitzung ADD COLUMN spielart TEXT NOT NULL DEFAULT 'bingo'";
+use tz_server::Geteilt;
 
 /// Schema der Datenbank (nur anhaengen, nie aendern).
-pub const MIGRATIONEN: &[&str] = &[SITZUNG_SCHEMA, BINGO_SCHEMA, sets::SCHEMA, SPIELART_SCHEMA];
+pub const MIGRATIONEN: &[&str] = &[SITZUNG_SCHEMA, bingo::SCHEMA, sets::SCHEMA, bingo::SPIELART_SCHEMA];
 
 /// Startseite der Oberflaeche im `STATIC_DIR`.
 const STARTSEITE: &str = "spiele.html";
@@ -105,37 +43,22 @@ const BEFEHLE: &[&str] = &[
 ];
 
 fn router(z: Geteilt) -> Router {
+    let (bingo_geschuetzt, bingo_oeffentlich) = bingo::routen(z.clone());
     let geschuetzt = Router::new()
-        .route("/api/bingo/sitzung", post(bingo::anlegen))
         .route("/api/spiele/sets", get(sets::alle).post(sets::neu))
         .route("/api/spiele/sets/{id}", get(sets::laden).delete(sets::loeschen))
         .route("/api/spiele/sets/{id}/name", post(sets::umbenennen))
-        .with_state(z.clone());
-    // Online-Bingo: Leitung per Token im Header, Teilnehmer per Link-Token und Geraete-Cookie
-    let oeffentlich = Router::new()
-        .route("/api/bingo/leitung", get(bingo::leitung_lesen))
-        .route("/api/bingo/leitung/zeichen", get(bingo::leitung_zeichen))
-        .route("/api/bingo/leitung/aktion", post(bingo::leitung_aktion))
-        .route("/api/bingo/leitung/qr", post(bingo::leitung_qr))
-        .route("/api/bingo/beitreten", post(bingo::beitreten))
-        .route("/api/bingo/spieler", get(bingo::spieler_lesen))
-        .route("/api/bingo/spieler/bilder", get(bingo::spieler_bilder))
-        .route("/api/bingo/spieler/markieren", post(bingo::markieren))
-        .route("/api/bingo/spieler/bingo", post(bingo::bingo_melden))
-        .with_state(z.clone());
-    server::router(z.basis.clone(), Some(BEFEHLE), geschuetzt, oeffentlich, STARTSEITE)
+        .with_state(z.clone())
+        .merge(bingo_geschuetzt);
+    server::router(z, Some(BEFEHLE), geschuetzt, bingo_oeffentlich, STARTSEITE)
 }
 
-fn zustand(basis: tz_server::Geteilt) -> Geteilt {
-    Arc::new(Zustand { basis, bingo: bingo::Staende::default() })
+fn zustand(basis: Geteilt) -> Geteilt {
+    basis
 }
 
-fn aufraeumen(z: &Zustand) {
-    match bingo::aufraeumen(z) {
-        Ok(n) if n > 0 => log::info!("{n} inaktive Bingo-Spielsitzung(en) geloescht"),
-        Ok(_) => {}
-        Err(e) => log::error!("{e}"),
-    }
+fn aufraeumen(z: &tz_server::Basis) {
+    bingo::aufraeumen_melden(z);
 }
 
 fn main() {
@@ -159,6 +82,7 @@ mod tests {
     use axum::response::Response;
     use http_body_util::BodyExt;
     use std::net::SocketAddr;
+    use std::sync::Arc;
     use tower::ServiceExt;
     use tz_server::db::Db;
     use tz_server::konfig::Konfig;
@@ -181,10 +105,11 @@ mod tests {
             cookie_secure: false,
             proxy_vertrauen: false,
             app_url: None,
+            online_bingo: true,
         };
         std::fs::create_dir_all(konfig.exporte()).unwrap();
         let db = Db::oeffnen(&konfig.datenbank("test.db"), MIGRATIONEN).unwrap();
-        router(zustand(Arc::new(Basis::new(konfig, db))))
+        router(Arc::new(Basis::new(konfig, db)))
     }
 
     async fn anfrage(app: &Router, methode: &str, pfad: &str, cookie: Option<&str>, body: &str) -> Response {

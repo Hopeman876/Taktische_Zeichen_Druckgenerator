@@ -163,7 +163,8 @@ Zwei getrennte Images aus einem Dockerfile (Ziele `web` und `spiele`), festgeleg
 `docs/PLAN-SPIELE-SERVER.md`:
 
 - **`tz-web`** – Druckgenerator im Browser: dieselben Befehle wie die Desktop-App unter
-  `POST /api/befehl/<name>`, Startseite `index.html`.
+  `POST /api/befehl/<name>`, Startseite `index.html`; Online-Bingo per `ONLINE_BINGO`
+  (Standard an, gemeldet an die Oberfläche über `app_info.online_bingo`).
 - **`tz-spiele`** – eigenständiger Spiele-Server mit eigenem Vorlagenordner, eigenen
   Schriften und eigenem Zugangscode: nur die Befehle des Spiele-Dialogs (Allowlist in
   `main.rs`), Zeichen-Sets und Online-Bingo, Startseite `spiele.html`.
@@ -171,7 +172,7 @@ Zwei getrennte Images aus einem Dockerfile (Ziele `web` und `spiele`), festgeleg
   bringt seine Migrationen mit; Schritt 1 ist immer die Sitzungstabelle), Befehle,
   Downloads, Sicherheits-Header, Router-Rahmen (`server::router`), Start mit Aufräumen,
   `health` und `selbsttest`. Server mit eigenem Zustand (Spiele) halten die gemeinsame
-  `Basis` und reichen sie per `Deref` weiter.
+  `Basis` (Online-Bingo liegt ebenfalls hier: `bingo.rs`, `db_bingo.rs`).
 
 Die Oberfläche ist eine Codebasis mit zwei Einstiegen (`index.html`, `spiele.html`, Vite
 Multi-Page). Unterschiede kapseln `lib/api.ts` (Transport, `istWeb`, `istSpieleServer`) und
@@ -209,8 +210,11 @@ Spiele-Server zeigt den Spiele-Dialog als ganze Seite (`SpielDialog` mit `alsSei
   Beim Start schreibt der Server die Anzahl geladener Schriftfamilien ins Log.
 - **Zeichen-Sets (Spiele-Server):** Pfade relativ zum Vorlagenordner; beim Laden wird jeder
   Pfad wieder auf den Vorlagenordner geprüft, fehlende werden gemeldet und übersprungen.
-- **Datenbank des Druckgenerators:** Schema 2 enthielt früher Online-Bingo; Schritt 3 löscht
-  diese Tabellen, damit bestehende Installationen sauber bleiben.
+- **Datenbank des Druckgenerators:** Schema 2 enthielt früher Online-Bingo, Schritt 3 löschte
+  die Tabellen bei der Trennung; seit Online-Bingo als Schalter zurück ist, legen Schritt 4 und 5
+  sie in der aktuellen Form wieder an.
+- **Leere Zahlenfelder:** Ein geleertes Eingabefeld liefert `null`; `api.ts` füllt solche
+  Lücken vor jeder Anfrage mit den Werkseinstellungen (`fuelleLuecken`), auch beim Laden.
 
 **Betrieb:** Multi-Stage-Dockerfile (Node → Rust → gemeinsame Laufzeit `debian:trixie-slim`
 → je Server ein Ziel), Nutzer 1000:1000, tini als PID 1, Build-Probe `selbsttest`,
@@ -218,7 +222,7 @@ Healthcheck `health` (alle 2 Minuten), erste Logzeile mit Version und Build-Datu
 GHCR, Trivy-Scan, Neubau des letzten Releases alle zwei Wochen, Dependabot für cargo, npm,
 Docker und Actions. Compose-Vorlagen unter `deploy/`.
 
-### Online-Bingo (`crates/tz-spiele/src/bingo.rs`, `db_bingo.rs`, `app/src/bingo/`)
+### Online-Bingo (`crates/tz-server/src/bingo.rs`, `db_bingo.rs`, `app/src/bingo/`)
 
 Eine **Spielsitzung** hat einen Leitungs-Link und einen gemeinsamen Teilnahme-Link; darin
 werden nacheinander **Runden** gespielt (Festlegungen: `docs/PLAN-WEB-BINGO.md`, Phase 3).

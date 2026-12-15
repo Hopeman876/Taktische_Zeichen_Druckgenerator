@@ -1,7 +1,6 @@
 //! Gemeinsamer Zustand beider Server (Druckgenerator und Spiele-Server).
 //!
-//! Server mit eigenem Zustand (z. B. der Spiele-Server) halten eine [`Geteilt`] und geben sie
-//! ueber `Deref` bzw. `FromRef` an die gemeinsamen Handler weiter.
+//! Beide Server nutzen ihn unveraendert (auch die Live-Staende des Online-Bingos).
 
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
@@ -10,6 +9,7 @@ use tokio::sync::broadcast;
 use tz_core::fonts::Fonts;
 use tz_core::job::GrafikCache;
 
+use crate::bingo::Staende;
 use crate::db::Db;
 use crate::konfig::Konfig;
 use crate::zugang::Fehlversuche;
@@ -27,6 +27,8 @@ pub struct Basis {
     /// Fortschritt der Exporte als JSON (Server-Sent Events).
     pub fortschritt: broadcast::Sender<String>,
     pub fehlversuche: Fehlversuche,
+    /// Aenderungsstaende der Online-Bingo-Sitzungen (Live-Abfragen).
+    pub bingo: Staende,
 }
 
 pub type Geteilt = Arc<Basis>;
@@ -41,6 +43,7 @@ impl Basis {
             abbruch: Arc::new(AtomicBool::new(false)),
             fortschritt: broadcast::channel(FORTSCHRITT_PUFFER).0,
             fehlversuche: Fehlversuche::default(),
+            bingo: Staende::default(),
         }
     }
 

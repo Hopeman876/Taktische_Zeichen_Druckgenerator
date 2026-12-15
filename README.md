@@ -178,11 +178,16 @@ Zusätzlich zur Windows-App gibt es zwei **Container**, z. B. für eine Synology
 
 | | Druckgenerator (Web) | Spiele-Server |
 |---|---|---|
-| Wofür | Zeichen drucken wie in der Desktop-App, im Browser | Memory, Quiz und Bingo als PDF und **Online-Bingo am Handy** |
+| Wofür | Zeichen drucken wie in der Desktop-App, im Browser; wahlweise mit Online-Bingo | Memory, Quiz und Bingo als PDF und **Online-Bingo am Handy** – eigenständig |
 | Image | `ghcr.io/hopeman876/taktische-zeichen-druckgenerator-web` | `ghcr.io/hopeman876/taktische-zeichen-spiele` |
 | Port | 18946 | 18947 |
 | Vorlagen | dein kompletter Vorlagenordner | ein eigener, kleiner Ordner nur für die Spiele |
 | Vorlage für Dockhand | [`deploy/druckgenerator/`](deploy/druckgenerator/) | [`deploy/spiele/`](deploy/spiele/) |
+
+Für die NAS brauchst du nur den Ordner **[`deploy/`](deploy/)**: je Container eine `docker-compose.yml`
+und eine `.env.example`, dazu **[`ordner-anlegen.sh`](deploy/ordner-anlegen.sh)** mit den Befehlen, die die
+nötigen Ordner auf der NAS anlegen. Das `Dockerfile` im Hauptordner ist nur die Bauanleitung der Images und wird
+für den Betrieb nicht gebraucht.
 
 Einrichtung, Online-Bingo und Schriften: **[docs/WEB.md](docs/WEB.md)**.
 

@@ -5,7 +5,7 @@
 
 use rusqlite::{params, OptionalExtension, Row};
 
-use tz_server::db::{Db, DbErgebnis};
+use crate::db::{Db, DbErgebnis};
 
 /// Eine Spielsitzung (ohne Tokens).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -413,7 +413,10 @@ impl BingoDb for Db {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::MIGRATIONEN;
+    use crate::bingo::{SCHEMA, SPIELART_SCHEMA};
+    use crate::db::SITZUNG_SCHEMA;
+
+    const MIGRATIONEN: &[&str] = &[SITZUNG_SCHEMA, SCHEMA, SPIELART_SCHEMA];
 
     fn sitzung(db: &Db) -> Sitzung {
         let s = Sitzung { id: "s1".into(), modus: "vor_ort".into() };

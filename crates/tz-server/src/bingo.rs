@@ -18,7 +18,8 @@ use std::time::Duration;
 use axum::extract::{ConnectInfo, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::Json;
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use tz_core::bingo::{lose_karten, BingoFeld, BingoKarte, Zufall};
@@ -26,11 +27,10 @@ use tz_core::config::grenzen;
 use tz_core::katalog::VorlageRef;
 use tz_core::spiel::SpielZeichen;
 
-use tz_server::befehle::im_ordner;
-use tz_server::zugang::{self, hash_hex, jetzt, neues_token};
-
+use crate::basis::{Basis, Geteilt};
+use crate::befehle::im_ordner;
 use crate::db_bingo::{BingoDb, Geraet, Karte, Runde, Sitzung, Teilnehmer};
-use crate::zustand::Geteilt;
+use crate::zugang::{self, hash_hex, jetzt, neues_token};
 
 const LEITUNG_HEADER: &str = "x-bingo-leitung";
 const TEILNAHME_HEADER: &str = "x-bingo-teilnahme";
@@ -733,7 +733,7 @@ pub async fn beitreten(
     headers: HeaderMap,
     Json(b): Json<Beitritt>,
 ) -> Ergebnis<Response> {
-    let adresse = zugang::adresse(&z.basis, &headers, Some(peer));
+    let adresse = zugang::adresse(&z, &headers, Some(peer));
     if z.fehlversuche.gesperrt(&adresse) {
         return Err(fehler(
             StatusCode::TOO_MANY_REQUESTS,
@@ -830,8 +830,93 @@ pub async fn bingo_melden(State(z): State<Geteilt>, headers: HeaderMap) -> Ergeb
 }
 
 /// Spielsitzungen ohne Aktivitaet seit [`INAKTIV_TAGE`] loeschen.
-pub fn aufraeumen(z: &crate::zustand::Zustand) -> Result<usize, String> {
+pub fn aufraeumen(z: &Basis) -> Result<usize, String> {
     z.db.bingo_aufraeumen(jetzt() - INAKTIV_TAGE * SEKUNDEN_JE_TAG)
+}
+
+/// Online-Bingo: Spielsitzung mit Zeichen-Pool, Teilnehmern und Runden.
+pub const SCHEMA: &str = "CREATE TABLE bingo_sitzung (
+        id             TEXT PRIMARY KEY,
+        leitung_hash   TEXT NOT NULL UNIQUE,
+        teilnahme_hash TEXT NOT NULL UNIQUE,
+        modus          TEXT NOT NULL,
+        angelegt       INTEGER NOT NULL,
+        aktiv          INTEGER NOT NULL
+    );
+    CREATE INDEX bingo_sitzung_aktiv ON bingo_sitzung(aktiv);
+    CREATE TABLE bingo_zeichen (
+        sitzung_id TEXT NOT NULL REFERENCES bingo_sitzung(id) ON DELETE CASCADE,
+        nr         INTEGER NOT NULL,
+        name       TEXT NOT NULL,
+        bild       TEXT NOT NULL,
+        PRIMARY KEY (sitzung_id, nr)
+    );
+    CREATE TABLE bingo_teilnehmer (
+        id              INTEGER PRIMARY KEY,
+        sitzung_id      TEXT NOT NULL REFERENCES bingo_sitzung(id) ON DELETE CASCADE,
+        name            TEXT NOT NULL COLLATE NOCASE,
+        geraet_hash     TEXT UNIQUE,
+        uebernahme_hash TEXT UNIQUE,
+        aktiv           INTEGER NOT NULL DEFAULT 0,
+        angelegt        INTEGER NOT NULL,
+        UNIQUE (sitzung_id, name)
+    );
+    CREATE TABLE bingo_runde (
+        id          INTEGER PRIMARY KEY,
+        sitzung_id  TEXT NOT NULL REFERENCES bingo_sitzung(id) ON DELETE CASCADE,
+        nr          INTEGER NOT NULL,
+        groesse     INTEGER NOT NULL,
+        joker       INTEGER NOT NULL,
+        reihenfolge TEXT NOT NULL,
+        gezogen     INTEGER NOT NULL DEFAULT 0,
+        laeuft      INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE INDEX bingo_runde_sitzung ON bingo_runde(sitzung_id, nr);
+    CREATE TABLE bingo_karte (
+        runde_id      INTEGER NOT NULL REFERENCES bingo_runde(id) ON DELETE CASCADE,
+        teilnehmer_id INTEGER NOT NULL REFERENCES bingo_teilnehmer(id) ON DELETE CASCADE,
+        felder        TEXT NOT NULL,
+        markiert      TEXT NOT NULL DEFAULT '[]',
+        PRIMARY KEY (runde_id, teilnehmer_id)
+    );
+    CREATE TABLE bingo_meldung (
+        id            INTEGER PRIMARY KEY,
+        runde_id      INTEGER NOT NULL REFERENCES bingo_runde(id) ON DELETE CASCADE,
+        teilnehmer_id INTEGER NOT NULL REFERENCES bingo_teilnehmer(id) ON DELETE CASCADE,
+        nach_ziehung  INTEGER NOT NULL,
+        gueltig       INTEGER NOT NULL,
+        zeitpunkt     INTEGER NOT NULL
+    );";
+
+/// Spielart je Sitzung: Vorbereitung fuer weitere Online-Spiele (bisher nur Bingo).
+pub const SPIELART_SCHEMA: &str =
+    "ALTER TABLE bingo_sitzung ADD COLUMN spielart TEXT NOT NULL DEFAULT 'bingo'";
+
+/// Routen des Online-Bingos: (mit Anmeldung, ohne Anmeldung). Die Leitung weist sich per
+/// Token im Header aus, Teilnehmer per Link-Token und Geraete-Cookie.
+pub fn routen(z: Geteilt) -> (Router, Router) {
+    let geschuetzt = Router::new().route("/api/bingo/sitzung", post(anlegen)).with_state(z.clone());
+    let oeffentlich = Router::new()
+        .route("/api/bingo/leitung", get(leitung_lesen))
+        .route("/api/bingo/leitung/zeichen", get(leitung_zeichen))
+        .route("/api/bingo/leitung/aktion", post(leitung_aktion))
+        .route("/api/bingo/leitung/qr", post(leitung_qr))
+        .route("/api/bingo/beitreten", post(beitreten))
+        .route("/api/bingo/spieler", get(spieler_lesen))
+        .route("/api/bingo/spieler/bilder", get(spieler_bilder))
+        .route("/api/bingo/spieler/markieren", post(markieren))
+        .route("/api/bingo/spieler/bingo", post(bingo_melden))
+        .with_state(z);
+    (geschuetzt, oeffentlich)
+}
+
+/// Aufraeumen mit Log-Zeile (stuendlich aus dem Server-Rahmen).
+pub fn aufraeumen_melden(z: &Basis) {
+    match aufraeumen(z) {
+        Ok(n) if n > 0 => log::info!("{n} inaktive Bingo-Spielsitzung(en) geloescht"),
+        Ok(_) => {}
+        Err(e) => log::error!("{e}"),
+    }
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 //! Web-Server des Taktische Zeichen Druckgenerators: dieselbe Oberflaeche wie die Desktop-App,
 //! im Browser, fuer den Betrieb in einem Container (Docker, Dockhand auf der Synology).
-//! Online-Spiele liefert der eigenstaendige Spiele-Server (`tz-spiele`).
+//! Online-Bingo laesst sich mit `ONLINE_BINGO=false` abschalten (z. B. wenn dafuer der
+//! eigenstaendige Spiele-Server `tz-spiele` laeuft).
 //!
 //! ```text
 //! tz-web             Server starten (Einstellungen ueber Umgebungsvariablen, siehe tz-server)
@@ -11,6 +12,7 @@
 use std::sync::Arc;
 
 use axum::Router;
+use tz_server::bingo;
 use tz_server::db::SITZUNG_SCHEMA;
 use tz_server::server::{self, Programm};
 use tz_server::Geteilt;
@@ -26,11 +28,15 @@ const BINGO_ENTFERNEN: &str = "DROP TABLE IF EXISTS bingo_meldung;
     DROP TABLE IF EXISTS bingo_zeichen;
     DROP TABLE IF EXISTS bingo_sitzung";
 
-/// Schema der Datenbank (nur anhaengen, nie aendern).
-const MIGRATIONEN: &[&str] = &[SITZUNG_SCHEMA, FRUEHER_BINGO, BINGO_ENTFERNEN];
+/// Schema der Datenbank (nur anhaengen, nie aendern). Online-Bingo kam nach der Trennung als
+/// Schalter zurueck: Schritt 4 und 5 legen die Tabellen wie im Spiele-Server wieder an.
+const MIGRATIONEN: &[&str] =
+    &[SITZUNG_SCHEMA, FRUEHER_BINGO, BINGO_ENTFERNEN, bingo::SCHEMA, bingo::SPIELART_SCHEMA];
 
 fn router(z: Arc<tz_server::Basis>) -> Router {
-    server::router(z, None, Router::new(), Router::new(), "index.html")
+    let (geschuetzt, oeffentlich) =
+        if z.konfig.online_bingo { bingo::routen(z.clone()) } else { (Router::new(), Router::new()) };
+    server::router(z, None, geschuetzt, oeffentlich, "index.html")
 }
 
 fn zustand(basis: Geteilt) -> Geteilt {
@@ -45,7 +51,7 @@ fn main() {
         migrationen: MIGRATIONEN,
         zustand,
         router,
-        aufraeumen: |_| {},
+        aufraeumen: bingo::aufraeumen_melden,
     }));
 }
 
@@ -66,6 +72,10 @@ mod tests {
     const CODE: &str = "richtiger-code";
 
     fn testserver(dir: &std::path::Path) -> Router {
+        testserver_mit(dir, true)
+    }
+
+    fn testserver_mit(dir: &std::path::Path, online_bingo: bool) -> Router {
         let vorlagen = dir.join("vorlagen");
         std::fs::create_dir_all(&vorlagen).unwrap();
         std::fs::write(
@@ -85,6 +95,7 @@ mod tests {
             cookie_secure: false,
             proxy_vertrauen: false,
             app_url: None,
+            online_bingo,
         };
         std::fs::create_dir_all(konfig.exporte()).unwrap();
         let db = Db::oeffnen(&konfig.datenbank("test.db"), MIGRATIONEN).unwrap();
@@ -108,26 +119,47 @@ mod tests {
     }
 
     #[test]
-    fn alte_bingo_tabellen_werden_entfernt() {
+    fn datenbank_vor_der_trennung_wird_neu_aufgebaut() {
         let dir = tempfile::tempdir().unwrap();
         let pfad = dir.path().join("alt.db");
-        // Stand vor der Trennung: Schema 2 mit einer Bingo-Tabelle
+        // Stand vor der Trennung: Schema 2 mit einer (alten) Bingo-Tabelle
         Db::oeffnen(&pfad, &[SITZUNG_SCHEMA, "CREATE TABLE bingo_sitzung (id TEXT)"]).unwrap();
         let db = Db::oeffnen(&pfad, MIGRATIONEN).unwrap();
-        let anzahl: i64 = db
-            .mit(|c| {
-                c.query_row("SELECT count(*) FROM sqlite_master WHERE name LIKE 'bingo_%'", [], |r| r.get(0))
-            })
+        let spalten: i64 = db
+            .mit(|c| c.query_row("SELECT count(*) FROM pragma_table_info('bingo_sitzung')", [], |r| r.get(0)))
             .unwrap();
-        assert_eq!(anzahl, 0);
+        assert!(spalten > 1, "alte Tabelle entfernt, aktuelle angelegt");
     }
 
     #[tokio::test]
-    async fn kein_online_bingo_mehr() {
+    async fn online_bingo_per_schalter() {
         let dir = tempfile::tempdir().unwrap();
-        let app = testserver(dir.path());
-        let r = anfrage(&app, "GET", "/api/bingo/spieler", None, "").await;
+        let an = testserver_mit(&dir.path().join("an"), true);
+        let r = anfrage(&an, "GET", "/api/bingo/leitung", None, "").await;
         assert_eq!(r.status(), StatusCode::NOT_FOUND);
+        assert!(text(r).await.contains("Spielsitzung"), "Bingo-Route vorhanden, nur ohne gueltiges Token");
+
+        let aus = testserver_mit(&dir.path().join("aus"), false);
+        let r = anfrage(&aus, "GET", "/api/bingo/leitung", None, "").await;
+        assert_eq!(r.status(), StatusCode::NOT_FOUND);
+        assert!(text(r).await.contains("Unbekannte Adresse"), "ONLINE_BINGO=false: keine Bingo-Routen");
+    }
+
+    #[test]
+    fn bingo_tabellen_nach_frueherem_entfernen_wieder_da() {
+        let dir = tempfile::tempdir().unwrap();
+        let pfad = dir.path().join("alt.db");
+        // Stand nach der Trennung: Schema 3 ohne Bingo-Tabellen
+        Db::oeffnen(&pfad, &MIGRATIONEN[..3]).unwrap();
+        let db = Db::oeffnen(&pfad, MIGRATIONEN).unwrap();
+        let anzahl: i64 = db
+            .mit(|c| {
+                c.query_row("SELECT count(*) FROM sqlite_master WHERE name = 'bingo_sitzung'", [], |r| {
+                    r.get(0)
+                })
+            })
+            .unwrap();
+        assert_eq!(anzahl, 1);
     }
 
     #[tokio::test]

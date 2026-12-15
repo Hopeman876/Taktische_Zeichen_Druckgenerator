@@ -198,14 +198,18 @@ struct JsonSpeichernArgs {
 /// Fuehrt einen Befehl aus.
 pub async fn ausfuehren(z: Geteilt, name: &str, a: Value) -> BefehlErgebnis<Value> {
     match name {
-        "app_info" => json(tz_befehle::app_info(
-            Plattform::Web,
-            Ordner {
-                vorlagen: z.konfig.vorlagen.clone(),
-                ausgabe: z.konfig.exporte(),
-                daten: z.konfig.daten.clone(),
-            },
-        )),
+        "app_info" => {
+            let mut info = tz_befehle::app_info(
+                Plattform::Web,
+                Ordner {
+                    vorlagen: z.konfig.vorlagen.clone(),
+                    ausgabe: z.konfig.exporte(),
+                    daten: z.konfig.daten.clone(),
+                },
+            );
+            info.online_bingo = z.konfig.online_bingo;
+            json(info)
+        }
         "einstellungen_laden" => {
             let mut e = tz_befehle::einstellungen_laden(&einstellungen_pfad(&z));
             // Ordner bestimmt der Server, nicht die gespeicherten Einstellungen

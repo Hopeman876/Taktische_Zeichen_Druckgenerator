@@ -105,6 +105,8 @@ pub struct AppInfo {
     pub daten_ordner: PathBuf,
     /// Standard-Bereichsgroessen (fuer "Ansicht zuruecksetzen").
     pub standard_oberflaeche: Oberflaeche,
+    /// Bietet der Server Online-Bingo an? (Desktop-App: nie)
+    pub online_bingo: bool,
 }
 
 /// Ordner, die eine Oberflaeche fuer `app_info` kennt.
@@ -129,6 +131,7 @@ pub fn app_info(plattform: Plattform, ordner: Ordner) -> AppInfo {
         werkseinstellungen: DruckConfig::default(),
         daten_ordner: ordner.daten,
         standard_oberflaeche: Oberflaeche::default(),
+        online_bingo: false,
     }
 }
 
