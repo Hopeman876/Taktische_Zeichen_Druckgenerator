@@ -37,7 +37,8 @@ ENTWICKLUNG.md    developer docs: build, CLI, release via "Run workflow", licens
 .github/workflows/build.yml   tests, clippy, frontend check; Windows build + release only via workflow_dispatch (input version)
 .github/workflows/docker-publish.yml   both images to GHCR (push development/claude/**, release via build.yml, biweekly rebuild)
 Dockerfile        one file, targets `web` (default) and `spiele`; deploy/<druckgenerator|spiele>/ compose + .env.example
-docs/WEB.md       operating both containers (Dockhand, fonts, Online-Bingo)
+docs/handbuch/    user + operator manual (German): README (overview), pc-app, web-app, spiele-app,
+                  betrieb (Docker), vorlagen-und-druck (fonts, 300 DPI)
 ```
 
 **Read `docs/ARCHITEKTUR.md` before changing layout or export code.**

@@ -1,0 +1,91 @@
+# Spiele-App (Spiele-Server)
+
+Zurück zur [Übersicht](README.md). Einrichtung des Containers: [Betrieb mit Docker](betrieb.md).
+
+Die Spiele-App läuft **eigenständig**: eigener Container, eigener kleiner Vorlagenordner, eigener
+Zugangscode. PC-App oder Web-App werden dafür nicht gebraucht. Sie bietet **Memory**, **Quiz** und
+**Bingo** als Druckbögen und **Online-Bingo** am Handy.
+
+Wer was braucht:
+
+| Rolle | braucht | Kapitel |
+|---|---|---|
+| Ausbilder / Spielleitung | Adresse und Zugangscode | [Spiele drucken](#spiele-drucken), [Online-Bingo](#online-bingo) |
+| Teilnehmer beim Online-Bingo | nur den Teilnahme-Link oder QR-Code | [Für Teilnehmer](#für-teilnehmer) |
+
+## Anmelden
+
+Adresse aufrufen (im LAN z. B. `http://<NAS-IP>:18947`), Zugangscode eingeben. Danach öffnet
+sich direkt die Spieleseite.
+
+## Spiele drucken
+
+1. **Spielart wählen:** Memory, Quiz oder Bingo.
+2. **Zeichen auswählen:** links Ordner öffnen oder suchen und Zeichen anklicken. Oder
+   **„Zufällig auswählen“**: Ordner ankreuzen, Anzahl vorgeben, rein zufällig oder gleichmäßig
+   über die Ordner verteilt.
+3. **Namen prüfen:** Der Name auf der Karte lässt sich korrigieren (leer = Dateiname).
+4. **Reihenfolge:** mischen oder per Ziehen bzw. Alt + ↑/↓ verschieben.
+5. **Vorschau prüfen:** rechts erscheinen die Druckbögen. Klick vergrößert eine Seite.
+6. **„Drucken (PDF erstellen)“**: Das PDF wird heruntergeladen. In tatsächlicher Größe (100 %)
+   drucken.
+
+Die App weist darauf hin, wenn für ein Spiel zu wenige oder zu viele Zeichen gewählt sind.
+
+| Spiel | Ergebnis | Standard |
+|---|---|---|
+| **Memory** | je Zeichen eine Karte mit Grafik und eine mit dem Namen | 40 Zeichen, Karten 50 mm |
+| **Quiz** | A4 quer, Raster mit Spalten A, B, C … und Zeilennummern; je Seite eine Quiz- und eine Lösungsseite | 32 Zeichen, 8 Spalten |
+| **Bingo** | Spielerkarten mit Grafiken, Ziehkarten mit Namen, Kontrollliste für die Spielleitung | 5 × 5 mit Joker, 10 Spielerkarten |
+
+**Bingo nachdrucken:** Gleicher **Startwert** und gleiche Auswahl ergeben dieselben Karten.
+„Neu würfeln“ lost andere Karten aus.
+
+### Zeichen-Sets
+
+Eine Auswahl lässt sich mit **„Als Set speichern…“** unter einem Namen ablegen (z. B.
+„Grundausbildung“) und später über **„Set laden“** wieder holen. Sets gelten für alle mit dem
+Zugangscode. Fehlt eine Vorlage später, wird sie beim Laden gemeldet und übersprungen.
+
+### Einstellungen
+
+Knopf **„Einstellungen“**: Kartengröße und Seitenrand für Memory, Schrift der Namen,
+**„Schriften prüfen…“** und „Werkseinstellungen“. Feldgröße, Joker, Spielerkarten und
+Quiz-Spalten stellst du direkt im Spiel ein.
+
+## Online-Bingo
+
+### Für die Spielleitung
+
+1. Bingo wählen, Zeichen auswählen und **„Online spielen…“** klicken. Es öffnet sich die Seite
+   der Spielleitung. Diese Adresse ist dein **Leitungs-Link**: als Lesezeichen speichern.
+2. **Modus** wählen:
+   - **Vor Ort:** gezogene Zeichen sieht nur die Spielleitung, z. B. am Beamer.
+   - **Verteilt:** gezogene Zeichen erscheinen auch auf allen Handys.
+3. Den **Teilnahme-Link** weitergeben („Link kopieren“) oder den **QR-Code** zeigen.
+4. Sind alle da: Feldgröße, Joker und Zeichen festlegen und
+   **„Alle sind da – Runde starten“**. Erst jetzt bekommt jeder seine Karte.
+5. **„Zeichen ziehen“** zieht das nächste Zeichen. **„Groß anzeigen“** zeigt es
+   bildschirmfüllend für den Beamer.
+6. Meldet jemand **Bingo**, erscheint ein Fenster mit Signalton und seiner Karte; die
+   Gewinnreihe ist hervorgehoben. Dann „Weiterspielen“ oder „Runde beenden“.
+7. Unter demselben Link sind **beliebig viele Runden** möglich.
+8. **„Spielsitzung beenden“** löscht alle Teilnehmer, Karten und Runden; der Link wird ungültig.
+   Ohne Aktivität wird eine Spielsitzung nach 7 Tagen automatisch gelöscht.
+
+Wechselt ein Teilnehmer das Gerät, fragt die Leitungsseite nach: **„Erlauben“** oder
+**„Ablehnen“**.
+
+Gültig ist ein Bingo, wenn eine Reihe, Spalte oder Diagonale vollständig markiert ist und alle
+markierten Zeichen darin gezogen wurden.
+
+### Für Teilnehmer
+
+1. Teilnahme-Link öffnen oder QR-Code scannen. Ein Konto oder Zugangscode ist nicht nötig.
+2. Einen **Namen** eingeben und **„Beitreten“**. Der Name gilt nur für dieses Spiel.
+3. Warten, bis die Spielleitung die Runde startet. Dann erscheint deine Karte.
+4. Gezogene Zeichen auf der Karte antippen. Du kannst höchstens so viele Felder markieren, wie
+   Zeichen gezogen wurden.
+5. Ist eine Reihe, Spalte oder Diagonale voll: **„Bingo!“** tippen. Die Spielleitung prüft.
+
+Wer während einer laufenden Runde beitritt, spielt ab der nächsten Runde mit.

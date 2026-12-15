@@ -115,7 +115,7 @@ veröffentlichten Release (`:<version>` und `:latest`, aufgerufen aus `build.yml
 zwei Wochen das letzte Release neu (Sicherheitsupdates der Basis). Danach prüft Trivy beide
 Images auf behebbare Schwachstellen ([docs/schwachstellen.md](docs/schwachstellen.md)).
 
-**Betrieb:** [docs/WEB.md](docs/WEB.md).
+**Betrieb:** [docs/handbuch/betrieb.md](docs/handbuch/betrieb.md).
 
 ## Kommandozeile `tzdg`
 
