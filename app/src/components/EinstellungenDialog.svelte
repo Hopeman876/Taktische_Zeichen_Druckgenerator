@@ -64,6 +64,10 @@
   let memoryRasterText = $state("");
   let quizRasterText = $state("");
   const QUIZ_SPALTEN_MAX = 12;
+  /** Bingo-Feldgroesse und Spielerkarten (Grenzen wie im Kern). */
+  const BINGO_FELD = { min: 3, max: 5 };
+  const BINGO_KARTEN = { min: 1, max: 500 };
+  let bingoText = $state("");
   $effect(() => {
     const c = $state.snapshot(store.config) as DruckConfig;
     api
@@ -79,6 +83,15 @@
             `Zellen ${mm(b.zeichen_w_mm)} × ${mm(b.zeichen_h_mm)} mm`),
       )
       .catch((e) => (quizRasterText = fehlerText(e)));
+    api
+      .spielRaster("bingo", c, 0)
+      .then(
+        (b) =>
+          (bingoText =
+            `Bingo: ${b.querformat ? "zwei Karten je A4 quer" : "eine Karte je A4 hoch"}, ` +
+            `Felder ${mm(b.zeichen_w_mm)} mm, mindestens ${b.spalten * b.zeilen - (c.spiel.bingo_joker && b.spalten % 2 === 1 ? 1 : 0)} Zeichen`),
+      )
+      .catch((e) => (bingoText = fehlerText(e)));
   });
 
   async function geaendert(): Promise<void> {
@@ -223,12 +236,19 @@
             <Zahl label="Bogenrand oben/unten" einheit="mm" bind:wert={cfg.export.bogen_rand_vertikal_mm} onchange={geaendert} />
           </fieldset>
           <fieldset>
-            <legend>Spiele (Memory, Quiz)</legend>
+            <legend>Spiele (Memory, Quiz, Bingo)</legend>
             <Zahl label="Memory: Kartengröße (quadratisch)" einheit="mm" bind:wert={cfg.spiel.karte_mm} onchange={geaendert} />
             <Zahl label="Memory: Seitenrand" einheit="mm" bind:wert={cfg.spiel.rand_mm} onchange={geaendert} />
             <p class="muted klein">{memoryRasterText}</p>
             <Zahl label="Quiz: Spalten" schritt={1} min={1} max={QUIZ_SPALTEN_MAX} bind:wert={cfg.spiel.quiz_spalten} onchange={geaendert} />
             <p class="muted klein">{quizRasterText}</p>
+            <Zahl label="Bingo: Feldgröße (3 = 3 × 3 … 5 = 5 × 5)" schritt={1} min={BINGO_FELD.min} max={BINGO_FELD.max} bind:wert={cfg.spiel.bingo_feld} onchange={geaendert} />
+            <label class="feld">
+              Bingo: Joker in der Mitte (nur 3 × 3 und 5 × 5)
+              <input type="checkbox" bind:checked={cfg.spiel.bingo_joker} onchange={geaendert} />
+            </label>
+            <Zahl label="Bingo: Spielerkarten" schritt={1} min={BINGO_KARTEN.min} max={BINGO_KARTEN.max} bind:wert={cfg.spiel.bingo_karten} onchange={geaendert} />
+            <p class="muted klein">{bingoText}</p>
           </fieldset>
           <fieldset>
             <legend>PNG</legend>
@@ -264,12 +284,14 @@
     </div>
     <footer>
       <button onclick={zuruecksetzen}>Werkseinstellungen</button>
-      <button
-        onclick={() => api.pfadOeffnen(store.info?.daten_ordner ?? "")}
-        title="Ordner mit settings.json und Logs: {store.info?.daten_ordner ?? ''}"
-      >
-        Daten- und Log-Ordner
-      </button>
+      {#if store.info?.plattform !== "web"}
+        <button
+          onclick={() => api.pfadOeffnen(store.info?.daten_ordner ?? "")}
+          title="Ordner mit settings.json und Logs: {store.info?.daten_ordner ?? ''}"
+        >
+          Daten- und Log-Ordner
+        </button>
+      {/if}
       <button
         onclick={() => {
           if (store.einstellungen && store.info) {
@@ -415,5 +437,35 @@
   }
   .feld input[type="text"] {
     width: 180px;
+  }
+  @media (max-width: 760px) {
+    .dialog {
+      width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+    }
+    footer {
+      flex-wrap: wrap;
+    }
+    .koerper {
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-rows: auto;
+      overflow: auto;
+    }
+    .inhalt,
+    .live {
+      overflow: visible;
+    }
+    .live {
+      border-left: none;
+      border-top: 1px solid var(--border);
+    }
+    nav {
+      flex-wrap: wrap;
+    }
+    .spalten {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>

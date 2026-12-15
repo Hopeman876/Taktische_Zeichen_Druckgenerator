@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { open, save } from "@tauri-apps/plugin-dialog";
+  import Anmeldung from "./components/Anmeldung.svelte";
   import AuftragListe from "./components/AuftragListe.svelte";
   import EinstellungenDialog from "./components/EinstellungenDialog.svelte";
   import ExportDialog from "./components/ExportDialog.svelte";
   import HilfeMenu from "./components/HilfeMenu.svelte";
   import KategorieBaum from "./components/KategorieBaum.svelte";
   import Rueckfrage from "./components/Rueckfrage.svelte";
+  import SchriftenDialog from "./components/SchriftenDialog.svelte";
   import SpielDialog from "./components/SpielDialog.svelte";
   import Splash from "./components/Splash.svelte";
   import Tour from "./components/Tour.svelte";
@@ -13,13 +14,46 @@
   import Trenner from "./components/Trenner.svelte";
   import VorlagenGrid from "./components/VorlagenGrid.svelte";
   import Vorschau from "./components/Vorschau.svelte";
-  import { api, fehlerText } from "./lib/api";
+  import { api, aufAbmeldung, fehlerText, istWeb, zugang } from "./lib/api";
+  import { jsonOeffnen, jsonSpeichernUnter, ordnerWaehlen as ordnerDialog } from "./lib/plattform";
   import { store } from "./lib/store.svelte";
+  import type { TourDialog } from "./lib/tour";
   import type { Layout, Session } from "./lib/types";
 
   const SESSION_FILTER = [{ name: "Druckgenerator-Session", extensions: ["tzdg.json", "json"] }];
 
-  let dialog = $state<"einstellungen" | "export" | "spiel" | "ueber" | null>(null);
+  let dialog = $state<"einstellungen" | "export" | "spiel" | "ueber" | "schriften" | null>(null);
+
+  // ---------------------------------------------------------------------------------------------
+  // Schmale Bildschirme (Telefon): statt der Spalten ein Bereich mit Reitern.
+  // Grenze passend zu den @media-Regeln in den Komponenten (max-width: 760px).
+  // ---------------------------------------------------------------------------------------------
+  const SCHMAL_MEDIA = "(max-width: 760px)";
+  type Bereich = "kategorien" | "vorlagen" | "auftrag" | "vorschau";
+  const BEREICHE: { id: Bereich; label: string }[] = [
+    { id: "kategorien", label: "Ordner" },
+    { id: "vorlagen", label: "Vorlagen" },
+    { id: "auftrag", label: "Auftrag" },
+    { id: "vorschau", label: "Vorschau" },
+  ];
+  const schmalAbfrage = window.matchMedia(SCHMAL_MEDIA);
+  let schmal = $state(schmalAbfrage.matches);
+  schmalAbfrage.addEventListener("change", (e) => (schmal = e.matches));
+  let bereich = $state<Bereich>("vorlagen");
+  // Auswahl im Katalog oder Auftrag zeigt am Telefon direkt die Vorschau
+  let letzteAnsicht: unknown = null;
+  $effect(() => {
+    const a = store.ansicht;
+    if (schmal && a && a !== letzteAnsicht) bereich = "vorschau";
+    letzteAnsicht = a;
+  });
+  // Ordnerwahl am Telefon fuehrt zu den Vorlagen
+  let letzterPfad = store.kategoriePfad;
+  $effect(() => {
+    const p = store.kategoriePfad;
+    if (schmal && p !== letzterPfad) bereich = "vorlagen";
+    letzterPfad = p;
+  });
 
   // ---------------------------------------------------------------------------------------------
   // Splash-Screen: bleibt sichtbar, bis alles geladen ist - mindestens SPLASH_MIN_MS.
@@ -29,6 +63,39 @@
   let splash = $state(true);
   let tour = $state<{ ersterStart: boolean } | null>(null);
 
+  // Im Browser zuerst anmelden (gemeinsamer Zugangscode); die Desktop-App startet sofort.
+  const STANDARD_APP_NAME = "Taktische Zeichen Druckgenerator";
+  let angemeldet = $state(!istWeb);
+  let appName = $state(STANDARD_APP_NAME);
+  if (istWeb) {
+    zugang
+      .status()
+      .then((s) => {
+        appName = s.app_name;
+        document.title = s.app_name;
+        angemeldet = s.angemeldet;
+        if (s.angemeldet) void starten();
+      })
+      .catch((e) => store.fehler(fehlerText(e)));
+    // Sitzung abgelaufen oder abgemeldet: neu anmelden, danach frisch laden
+    aufAbmeldung(() => (angemeldet = false));
+  } else {
+    void starten();
+  }
+
+  function nachAnmeldung(): void {
+    if (store.einstellungen) location.reload();
+    else {
+      angemeldet = true;
+      void starten();
+    }
+  }
+
+  async function abmelden(): Promise<void> {
+    await zugang.abmelden().catch(() => {});
+    location.reload();
+  }
+
   async function starten(): Promise<void> {
     const beginn = performance.now();
     await store.start();
@@ -37,6 +104,21 @@
     splash = false;
     // Einfuehrungstour beim ersten Start
     if (store.einstellungen && !store.einstellungen.tour_gesehen) tour = { ersterStart: true };
+  }
+
+  /** Hat die Tour den aktuellen Dialog geoeffnet? Nur dann schliesst sie ihn auch wieder. */
+  let dialogVonTour = false;
+
+  function tourDialog(d: TourDialog | null): void {
+    if (d) {
+      if (dialog !== d) {
+        dialog = d;
+        dialogVonTour = true;
+      }
+    } else if (dialogVonTour) {
+      dialog = null;
+      dialogVonTour = false;
+    }
   }
 
   function tourEnde(nichtMehrZeigen: boolean): void {
@@ -91,7 +173,6 @@
     return store.info?.standard_oberflaeche ?? null;
   }
 
-  starten();
 
   // Auftrag nach jeder Aenderung (Posten oder Druckeinstellungen) verzoegert pruefen
   const PRUEF_VERZOEGERUNG_MS = 300;
@@ -105,8 +186,8 @@
   });
 
   async function ordnerWaehlen(): Promise<void> {
-    const o = await open({ directory: true, defaultPath: store.vorlagenOrdner, title: "Vorlagenordner wählen" });
-    if (typeof o === "string" && store.einstellungen) {
+    const o = await ordnerDialog("Vorlagenordner wählen", store.vorlagenOrdner);
+    if (o && store.einstellungen) {
       store.einstellungen.vorlagen_ordner = o;
       store.kategoriePfad = "";
       store.speichern();
@@ -127,11 +208,9 @@
 
   async function sessionSpeichern(): Promise<void> {
     if (!(await store.darfWechseln())) return;
-    const pfad = await save({ filters: SESSION_FILTER, defaultPath: "Auftrag.tzdg.json" });
-    if (!pfad) return;
     try {
-      await api.jsonSpeichern(pfad, store.session());
-      store.hinweis(`Session gespeichert: ${pfad}`);
+      const pfad = await jsonSpeichernUnter(store.session(), "Auftrag.tzdg.json", SESSION_FILTER);
+      if (pfad) store.hinweis(`Session gespeichert: ${pfad}`);
     } catch (e) {
       store.fehler(fehlerText(e));
     }
@@ -144,10 +223,9 @@
       !(await store.bestaetigen("Session öffnen", "Der aktuelle Auftrag wird ersetzt.", "Weiter"))
     )
       return;
-    const pfad = await open({ filters: SESSION_FILTER, multiple: false });
-    if (typeof pfad !== "string") return;
     try {
-      const s = await api.jsonLaden<Session>(pfad);
+      const s = await jsonOeffnen<Session>(SESSION_FILTER);
+      if (!s) return;
       const mitConfig = await store.bestaetigen(
         "Druckeinstellungen",
         "Auch die Druckeinstellungen (Größen, Schrift, …) aus der Session übernehmen?",
@@ -161,7 +239,9 @@
   }
 </script>
 
-{#if splash}
+{#if !angemeldet}
+  <Anmeldung {appName} angemeldet={nachAnmeldung} />
+{:else if splash}
   <Splash />
 {:else if !store.einstellungen}
   <div class="laden">
@@ -174,10 +254,10 @@
 {:else}
   <div class="app">
     <header class="leiste">
-      <strong class="titel">Taktische Zeichen Druckgenerator</strong>
+      <strong class="titel">{appName}</strong>
       <span class="muted version">v{store.info?.version}</span>
       <div class="gruppe">
-        <button onclick={ordnerWaehlen} title={store.vorlagenOrdner}>Vorlagenordner…</button>
+        {#if !istWeb}<button onclick={ordnerWaehlen} title={store.vorlagenOrdner}>Vorlagenordner…</button>{/if}
         <button onclick={() => store.katalogNeuLaden()} title="Vorlagen neu einlesen (F5)">Neu laden</button>
       </div>
       <div class="gruppe" data-tour="layout">
@@ -186,7 +266,7 @@
         <button class:aktiv={store.config.layout === "s1"} onclick={() => layoutSetzen("s1")} title="Doppelschild mit Schreiblinien">S1</button>
       </div>
       <label class="gruppe">
-        <span class="muted">Standard-Modus</span>
+        <span class="muted modus-label">Standard-Modus</span>
         <select bind:value={store.einstellungen.standard_modus} onchange={() => store.speichern()}>
           {#each store.info?.modi ?? [] as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
         </select>
@@ -196,18 +276,25 @@
       <div class="gruppe">
         <button onclick={sessionLaden}>Session öffnen…</button>
         <button onclick={sessionSpeichern} disabled={store.posten.length === 0}>Session speichern…</button>
-        <button
-          onclick={() => api.ordnerOeffnen(store.ausgabeOrdner).catch((e) => store.fehler(fehlerText(e)))}
-          title="Ordner mit allen Exporten öffnen: {store.ausgabeOrdner}"
-        >
-          Ausgabeordner
-        </button>
-        <button onclick={() => (dialog = "spiel")} title="Memory und Quiz zum Ausbilden drucken" data-tour="spiele">Spiele…</button>
+        {#if !istWeb}
+          <button
+            onclick={() => api.ordnerOeffnen(store.ausgabeOrdner).catch((e) => store.fehler(fehlerText(e)))}
+            title="Ordner mit allen Exporten öffnen: {store.ausgabeOrdner}"
+          >
+            Ausgabeordner
+          </button>
+        {/if}
+        <button onclick={() => (dialog = "spiel")} title="Memory, Quiz und Bingo zum Ausbilden drucken" data-tour="spiele">Spiele…</button>
         <button onclick={() => (dialog = "einstellungen")} data-tour="einstellungen">Einstellungen</button>
         <button class="primary" onclick={exportOeffnen} disabled={store.posten.length === 0} data-tour="export">
           Exportieren ({store.anzahlZeichen})
         </button>
-        <HilfeMenu tourStarten={() => (tour = { ersterStart: false })} ueberZeigen={() => (dialog = "ueber")} />
+        {#if istWeb}<button onclick={abmelden} title="Sitzung beenden">Abmelden</button>{/if}
+        <HilfeMenu
+          tourStarten={() => (tour = { ersterStart: false })}
+          ueberZeigen={() => (dialog = "ueber")}
+          schriftenPruefen={() => (dialog = "schriften")}
+        />
       </div>
     </header>
 
@@ -218,9 +305,22 @@
       </div>
     {/if}
 
+    {#if schmal}
+      <nav class="reiter" aria-label="Bereich">
+        {#each BEREICHE as b (b.id)}
+          <button class:aktiv={bereich === b.id} onclick={() => (bereich = b.id)}>
+            {b.label}{#if b.id === "auftrag"}&nbsp;({store.posten.length}){/if}
+          </button>
+        {/each}
+      </nav>
+    {/if}
     <main
+      class:schmal
+      data-bereich={bereich}
       bind:this={hauptEl}
-      style:grid-template-columns="{ob?.kategorien_px ?? 240}px {GRENZEN.trenner}px minmax({GRENZEN.mitteMin}px, 1fr) {GRENZEN.trenner}px {ob?.vorschau_px ?? 400}px"
+      style:grid-template-columns={schmal
+        ? null
+        : `${ob?.kategorien_px ?? 240}px ${GRENZEN.trenner}px minmax(${GRENZEN.mitteMin}px, 1fr) ${GRENZEN.trenner}px ${ob?.vorschau_px ?? 400}px`}
     >
       <aside class="panel kategorien" data-tour="kategorien">
         <div class="panel-head"><h2>Kategorien</h2></div>
@@ -251,8 +351,9 @@
       <div
         class="mitte"
         bind:this={mitteEl}
-        style:grid-template-rows="minmax(120px, {ob?.vorlagen_anteil ?? 0.5}fr) {GRENZEN.trenner}px minmax(120px, {1 -
-          (ob?.vorlagen_anteil ?? 0.5)}fr)"
+        style:grid-template-rows={schmal
+          ? null
+          : `minmax(120px, ${ob?.vorlagen_anteil ?? 0.5}fr) ${GRENZEN.trenner}px minmax(120px, ${1 - (ob?.vorlagen_anteil ?? 0.5)}fr)`}
       >
         <div class="oben" data-tour="vorlagen"><VorlagenGrid /></div>
         <Trenner
@@ -282,10 +383,12 @@
   <SpielDialog schliessen={() => (dialog = null)} />
 {:else if dialog === "ueber"}
   <UeberDialog schliessen={() => (dialog = null)} />
+{:else if dialog === "schriften"}
+  <SchriftenDialog schliessen={() => (dialog = null)} />
 {/if}
 
 {#if tour && !splash}
-  <Tour ersterStart={tour.ersterStart} ende={tourEnde} />
+  <Tour ersterStart={tour.ersterStart} ende={tourEnde} dialogSetzen={tourDialog} />
 {/if}
 
 <Rueckfrage />
@@ -389,5 +492,59 @@
   .rechts {
     min-height: 0;
     min-width: 0;
+  }
+
+  /* Telefon: ein Bereich je Reiter, Trenner entfallen (Grenze wie SCHMAL_MEDIA) */
+  .reiter {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .reiter button {
+    padding: 8px 4px;
+  }
+  .reiter button.aktiv {
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+  }
+  main.schmal {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  main.schmal > :global(*),
+  main.schmal .mitte > :global(*) {
+    display: none;
+  }
+  main.schmal[data-bereich="vorschau"] > .rechts,
+  main.schmal[data-bereich="vorlagen"] > .mitte,
+  main.schmal[data-bereich="auftrag"] > .mitte,
+  main.schmal[data-bereich="vorlagen"] .mitte > .oben,
+  main.schmal[data-bereich="auftrag"] .mitte > .unten {
+    display: grid;
+  }
+  main.schmal .mitte {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  main.schmal[data-bereich="kategorien"] > .kategorien {
+    display: flex;
+  }
+  @media (max-width: 760px) {
+    .app {
+      padding: 6px;
+      gap: 6px;
+    }
+    .leiste {
+      gap: 6px;
+    }
+    .modus-label {
+      display: none;
+    }
+    .leiste .spacer {
+      display: none;
+    }
+    .gruppe {
+      flex-wrap: wrap;
+    }
   }
 </style>

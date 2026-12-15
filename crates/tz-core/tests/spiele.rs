@@ -136,3 +136,92 @@ fn nicht_lesbare_vorlagen_werden_gemeldet() {
         .to_string();
     assert!(fehler.contains("#1"), "{fehler}");
 }
+
+fn bingo_cfg(feld: u32, karten: u32, startwert: u32) -> DruckConfig {
+    let mut cfg = DruckConfig::default();
+    cfg.spiel.bingo_feld = feld;
+    cfg.spiel.bingo_karten = karten;
+    cfg.spiel.bingo_startwert = startwert;
+    cfg
+}
+
+#[test]
+fn bingo_hat_spielerkarten_ziehkarten_und_kontrollliste() {
+    let dir = tempfile::tempdir().unwrap();
+    let fonts = Fonts::system();
+    let cache = GrafikCache::new();
+    // 5x5 mit Joker: 24 Zeichen reichen, 3 Karten auf 3 Seiten (A4 hoch)
+    let z = zeichen(dir.path(), 24);
+    let spiel = Spiel::vorbereiten(Spielart::Bingo, &z, &bingo_cfg(5, 3, 7), &fonts, &cache).unwrap();
+    let arten: Vec<SeitenArt> = spiel.plan().iter().map(|p| p.art).collect();
+    assert_eq!(
+        arten,
+        [
+            SeitenArt::Spielerkarten,
+            SeitenArt::Spielerkarten,
+            SeitenArt::Spielerkarten,
+            SeitenArt::Ziehkarten,
+            SeitenArt::Ziehkarten,
+            SeitenArt::Kontrollliste
+        ]
+    );
+    assert_eq!(spiel.bingo_karten().len(), 3);
+    assert!(
+        spiel
+            .hinweise()
+            .iter()
+            .any(|h| h.position == 0 && h.hinweis.text.contains("Empfohlen sind mindestens 48")),
+        "wenige Zeichen werden gemeldet"
+    );
+    let png = spiel.vorschau_png(0, &fonts, 50.0).unwrap();
+    let bild = image::load_from_memory(&png).unwrap();
+    assert!(bild.height() > bild.width(), "5x5 auf A4 hoch");
+    let pdf = spiel.pdf(&fonts).unwrap();
+    assert_eq!(count(&pdf, b"/Type /Page\n") + count(&pdf, b"/Type /Page "), 6);
+    assert!(count(&pdf, b"/Subtype /Image") == 0, "Vektor bleibt Vektor");
+
+    // Gleicher Startwert ergibt dieselben Karten, ein anderer andere
+    let gleich = Spiel::vorbereiten(Spielart::Bingo, &z, &bingo_cfg(5, 3, 7), &fonts, &cache).unwrap();
+    assert_eq!(gleich.bingo_karten(), spiel.bingo_karten());
+    let anders = Spiel::vorbereiten(Spielart::Bingo, &z, &bingo_cfg(5, 3, 8), &fonts, &cache).unwrap();
+    assert_ne!(anders.bingo_karten(), spiel.bingo_karten());
+}
+
+#[test]
+fn bingo_kleine_felder_zu_zweit_quer_und_zu_wenige_zeichen() {
+    let dir = tempfile::tempdir().unwrap();
+    let fonts = Fonts::system();
+    let cache = GrafikCache::new();
+    let z = zeichen(dir.path(), 20);
+    let spiel = Spiel::vorbereiten(Spielart::Bingo, &z, &bingo_cfg(4, 3, 1), &fonts, &cache).unwrap();
+    let karten_seiten = spiel.plan().iter().filter(|p| p.art == SeitenArt::Spielerkarten).count();
+    assert_eq!(karten_seiten, 2, "3 Karten, zwei je Seite");
+    let png = spiel.vorschau_png(0, &fonts, 50.0).unwrap();
+    let bild = image::load_from_memory(&png).unwrap();
+    assert!(bild.width() > bild.height(), "4x4 auf A4 quer");
+
+    let e = Spiel::vorbereiten(Spielart::Bingo, &z[..15], &bingo_cfg(4, 3, 1), &fonts, &cache)
+        .err()
+        .expect("15 Zeichen reichen nicht fuer 4x4");
+    assert!(e.to_string().contains("mindestens 16"), "{e}");
+}
+
+#[test]
+fn bingo_export_schreibt_pdf_und_sitzung_mit_startwert() {
+    let dir = tempfile::tempdir().unwrap();
+    let fonts = Fonts::system();
+    let a = SpielAuftrag {
+        art: Spielart::Bingo,
+        zeichen: zeichen(dir.path(), 9),
+        config: bingo_cfg(3, 2, 4711),
+        ziel_ordner: dir.path().join("out"),
+    };
+    let bericht = exportiere_spiel(&a, &fonts, &GrafikCache::new(), &KeinFortschritt).unwrap();
+    // 1 Seite Spielerkarten (2 je Seite), 1 Seite Ziehkarten, 1 Seite Kontrollliste
+    assert_eq!(bericht.anzahl_seiten, 3);
+    assert!(bericht.dateien[0].to_string_lossy().contains("Bingo"));
+    let text = std::fs::read_to_string(bericht.session_datei.unwrap()).unwrap();
+    let zurueck: SpielAuftrag = serde_json::from_str(&text).unwrap();
+    assert_eq!(zurueck.config.spiel.bingo_startwert, 4711);
+    assert!(bericht.bericht_datei.is_some(), "Hinweis: Karten aehneln sich");
+}

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { open } from "@tauri-apps/plugin-dialog";
   import { onDestroy } from "svelte";
   import MassblattAnsicht from "./MassblattAnsicht.svelte";
-  import { api, fehlerText } from "../lib/api";
+  import { api, fehlerText, istWeb } from "../lib/api";
+  import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
   import { store } from "../lib/store.svelte";
   import type {
     BogenLayout,
@@ -67,8 +67,8 @@
   onDestroy(() => abmelden?.());
 
   async function zielWaehlen(): Promise<void> {
-    const o = await open({ directory: true, defaultPath: ziel, title: "Ausgabeordner wählen" });
-    if (typeof o === "string" && store.einstellungen) {
+    const o = await ordnerWaehlen("Ausgabeordner wählen", ziel);
+    if (o && store.einstellungen) {
       store.einstellungen.ausgabe_ordner = o;
       store.speichern();
     }
@@ -213,11 +213,15 @@
           <label class="feld"><span>Zeichen pro Datei</span><input type="number" min="1" bind:value={proDatei} disabled={laeuft} /></label>
         {/if}
       {/if}
-      <div class="ziel">
-        <span class="muted">Ziel:</span>
-        <code title={ziel}>{ziel}</code>
-        <button onclick={zielWaehlen} disabled={laeuft}>Ändern…</button>
-      </div>
+      {#if istWeb}
+        <div class="muted">Das Ergebnis wird nach dem Export zum Herunterladen angeboten (24 Stunden lang).</div>
+      {:else}
+        <div class="ziel">
+          <span class="muted">Ziel:</span>
+          <code title={ziel}>{ziel}</code>
+          <button onclick={zielWaehlen} disabled={laeuft}>Ändern…</button>
+        </div>
+      {/if}
 
       {#if laeuft}
         <div class="fortschritt">
@@ -231,12 +235,12 @@
           <strong>Fertig:</strong> {bericht.anzahl_zeichen} Zeichen, {bericht.anzahl_seiten}
           {format === "png" ? "Datei(en)" : bericht.anzahl_seiten === 1 ? "Seite" : "Seiten"} in
           {(bericht.dauer_ms / 1000).toFixed(1)} s
-          <button onclick={() => api.pfadOeffnen(bericht!.ordner)}>Ordner öffnen</button>
+          <button onclick={() => exportOeffnen(bericht!.ordner)}>{istWeb ? "Herunterladen (ZIP)" : "Ordner öffnen"}</button>
         </div>
         {#if sessionDatei}
           <div class="muted">
             Session gespeichert:
-            <button class="link" onclick={() => api.pfadOeffnen(sessionDatei!)}>{sessionDatei.split(/[\\/]/).pop()}</button>
+            <button class="link" onclick={() => exportOeffnen(sessionDatei!)}>{sessionDatei.split(/[\\/]/).pop()}</button>
             (zum späteren Wiederöffnen mit „Session öffnen…“)
           </div>
         {:else if sessionFehler}
@@ -248,7 +252,7 @@
               {bericht.hinweise.length} Hinweis(e)
               {#if bericht.bericht_datei}
                 – gespeichert in
-                <button class="link" onclick={() => api.pfadOeffnen(bericht!.bericht_datei!)}>Hinweise.txt</button>
+                <button class="link" onclick={() => exportOeffnen(bericht!.bericht_datei!)}>Hinweise.txt</button>
               {/if}
             </summary>
             {#each bericht.hinweise as h, i (i)}
@@ -377,5 +381,16 @@
   ul {
     margin: 4px 0 0;
     padding-left: 18px;
+  }
+  @media (max-width: 760px) {
+    .dialog {
+      width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+    }
+    footer {
+      flex-wrap: wrap;
+    }
   }
 </style>

@@ -8,7 +8,7 @@
 // - Aenderungen an Posten werden erst mit "Aenderung speichern" uebernommen;
 //   beim Wechsel mit ungespeicherten Aenderungen gibt es eine Rueckfrage.
 
-import { api, fehlerText } from "./api";
+import { api, fehlerText, fuelleLuecken, werkseinstellungenSetzen } from "./api";
 import type {
   Ansicht,
   AppEinstellungen,
@@ -68,7 +68,8 @@ function normiereText(t: string | null): string | null {
 class Store {
   info = $state<AppInfo | null>(null);
   einstellungen = $state<AppEinstellungen | null>(null);
-  katalog = $state<Kategorie | null>(null);
+  /** Nur lesend genutzt: $state.raw erspart Proxys fuer Tausende Vorlagen. */
+  katalog = $state.raw<Kategorie | null>(null);
   katalogFehler = $state<string | null>(null);
   /** Hinweis zum Vorlagenordner (z.B. leer), keine Fehlermeldung. */
   katalogHinweis = $state<string | null>(null);
@@ -253,8 +254,12 @@ class Store {
     try {
       this.ladeStatus = "Einstellungen werden geladen …";
       this.info = await api.appInfo();
-      // Fehlende Felder fuellt das Backend (serde default) mit Werkseinstellungen auf.
-      this.einstellungen = await api.einstellungenLaden();
+      werkseinstellungenSetzen(this.info.werkseinstellungen);
+      // Fehlende Felder fuellt das Backend (serde default) mit Werkseinstellungen auf, frueher
+      // gespeicherte leere Zahlenfelder (null) die Oberflaeche.
+      const e = await api.einstellungenLaden();
+      e.config = fuelleLuecken(e.config, this.info.werkseinstellungen);
+      this.einstellungen = e;
       this.ladeStatus = "Schriften werden geladen …";
       await api.schriften();
       this.ladeStatus = "Vorlagen werden eingelesen …";

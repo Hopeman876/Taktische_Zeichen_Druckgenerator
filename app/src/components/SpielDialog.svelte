@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { open } from "@tauri-apps/plugin-dialog";
   import { onDestroy } from "svelte";
-  import { api, fehlerText } from "../lib/api";
+  import { api, fehlerText, istSpieleServer, istWeb, zeichenSets, type ZeichenSet } from "../lib/api";
+  import { leitungsLink, MODI as BINGO_MODI, sitzungAnlegen, type BingoModus } from "../lib/bingo";
+  import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
   import { spiel, vorlagenSchluessel } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
+  import { filtereVorlagen, SUCHE_VERZOEGERUNG_MS } from "../lib/suche";
   import type {
     DruckConfig,
     ExportBericht,
@@ -14,8 +16,83 @@
     VorlageInfo,
   } from "../lib/types";
   import Miniatur from "./Miniatur.svelte";
+  import VirtuellesRaster from "./VirtuellesRaster.svelte";
+  import ZufallDialog from "./ZufallDialog.svelte";
 
-  let { schliessen }: { schliessen: () => void } = $props();
+  // alsSeite: im Spiele-Server ist der Dialog die ganze Seite (ohne Schliessen)
+  let { schliessen = () => {}, alsSeite = false }: { schliessen?: () => void; alsSeite?: boolean } = $props();
+
+  /** Bereich auf schmalen Bildschirmen (Telefon): je ein Bereich mit eigener Scrollflaeche. */
+  type Bereich = "waehlen" | "auswahl" | "vorschau";
+  const BEREICHE: { id: Bereich; label: string }[] = [
+    { id: "waehlen", label: "Vorlagen" },
+    { id: "auswahl", label: "Auswahl" },
+    { id: "vorschau", label: "Vorschau" },
+  ];
+  let bereich = $state<Bereich>("waehlen");
+
+  // ---------------------------------------------------------------------------------------------
+  // Zeichen-Sets (nur Spiele-Server): Auswahl unter einem Namen speichern und wieder laden
+  // ---------------------------------------------------------------------------------------------
+
+  let sets = $state<ZeichenSet[]>([]);
+  let setId = $state<number | null>(null);
+  let setName = $state("");
+  let setSpeichernOffen = $state(false);
+  let setMeldung = $state<string | null>(null);
+
+  async function setsLaden(): Promise<void> {
+    try {
+      sets = await zeichenSets.liste();
+    } catch (e) {
+      setMeldung = fehlerText(e);
+    }
+  }
+  if (istSpieleServer) void setsLaden();
+
+  async function setUebernehmen(id: number): Promise<void> {
+    if (spiel.auswahl.length > 0 && !(await store.bestaetigen("Set laden", "Die aktuelle Auswahl ersetzen?", "Ersetzen"))) {
+      setId = null;
+      return;
+    }
+    try {
+      const inhalt = await zeichenSets.laden(id);
+      spiel.uebernehmen(inhalt.zeichen, store.katalog);
+      setName = inhalt.name;
+      setMeldung =
+        inhalt.fehlend.length > 0
+          ? `${inhalt.fehlend.length} Vorlage(n) gibt es nicht mehr: ${inhalt.fehlend.join(", ")}`
+          : `Set „${inhalt.name}“ geladen (${inhalt.zeichen.length} Zeichen)`;
+    } catch (e) {
+      setMeldung = fehlerText(e);
+    }
+  }
+
+  async function setSpeichern(e: SubmitEvent): Promise<void> {
+    e.preventDefault();
+    try {
+      const r = await zeichenSets.speichern(setName, spiel.zeichen());
+      setSpeichernOffen = false;
+      setMeldung = `Set „${r.name}“ gespeichert`;
+      await setsLaden();
+      setId = r.id;
+    } catch (err) {
+      setMeldung = fehlerText(err);
+    }
+  }
+
+  async function setLoeschen(): Promise<void> {
+    const s = sets.find((x) => x.id === setId);
+    if (!s || !(await store.bestaetigen("Set löschen", `Set „${s.name}“ löschen? Die Auswahl bleibt erhalten.`, "Löschen"))) return;
+    try {
+      await zeichenSets.loeschen(s.id);
+      setId = null;
+      setMeldung = `Set „${s.name}“ gelöscht`;
+      await setsLaden();
+    } catch (e) {
+      setMeldung = fehlerText(e);
+    }
+  }
 
   /** Aufloesung der Seitenvorschau und der vergroesserten Ansicht (dpi). */
   const VORSCHAU_DPI = 90;
@@ -23,13 +100,26 @@
   const VORSCHAU_VERZOEGERUNG_MS = 300;
   const MINIATUR_PX = 96;
   const AUSWAHL_MINIATUR_PX = 36; // muss zur Breite von .mini-klein passen
+  const KACHEL_MIN_PX = 104;
+  /** Hoehe einer Kachel ueber das quadratische Bild hinaus: Polster, Abstand, zwei Namenszeilen. */
+  const KACHEL_ZUSATZ_PX = 34;
+  /** Abstand zum Listenrand, ab dem beim Ziehen gescrollt wird, und Schrittweite (px). */
+  const ZIEH_RAND_PX = 28;
+  const ZIEH_SCROLL_PX = 12;
 
   // ---------------------------------------------------------------------------------------------
   // Auswahl der Zeichen
   // ---------------------------------------------------------------------------------------------
 
   let kategoriePfad = $state("");
+  /** Inhalt des Suchfelds (sofort sichtbar) und der verzoegert uebernommene Suchtext. */
+  let eingabe = $state("");
   let suche = $state("");
+  $effect(() => {
+    const e = eingabe;
+    const t = setTimeout(() => (suche = e), SUCHE_VERZOEGERUNG_MS);
+    return () => clearTimeout(t);
+  });
 
   /** Kategorien als flache Liste fuer das Auswahlfeld (eingerueckt nach Tiefe). */
   function flach(k: Kategorie, tiefe = 0): { pfad: string; label: string }[] {
@@ -42,11 +132,8 @@
   }
 
   const kategorien = $derived(store.katalog ? flach(store.katalog) : []);
-  const vorlagen = $derived.by(() => {
-    const alle = sammle(findeKategorie(store.katalog, kategoriePfad));
-    const s = suche.trim().toLowerCase();
-    return s ? alle.filter((v) => v.name.toLowerCase().includes(s)) : alle;
-  });
+  const alle = $derived(sammle(findeKategorie(store.katalog, kategoriePfad)));
+  const vorlagen = $derived(filtereVorlagen(alle, suche));
 
   /** Klick auf ein Zeichen: entfernen oder hinzufuegen (ggf. nach Rueckfrage zur Anzahl). */
   async function umschalten(v: VorlageInfo): Promise<void> {
@@ -77,6 +164,54 @@
     if (await store.bestaetigen("Auswahl leeren", "Alle gewählten Zeichen entfernen?", "Leeren")) spiel.leeren();
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // Reihenfolge der Auswahl: Mischen, Ziehen am Griff, Pfeile (auch Alt + Pfeiltaste)
+  // ---------------------------------------------------------------------------------------------
+
+  let zufallOffen = $state(false);
+  let auswahlListe: HTMLDivElement | undefined = $state();
+  /** Position des gerade gezogenen Eintrags (null = es wird nicht gezogen). */
+  let ziehIndex = $state<number | null>(null);
+
+  function ziehStart(e: PointerEvent, i: number): void {
+    if (exportLaeuft || e.button !== 0) return;
+    e.preventDefault();
+    ziehIndex = i;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+
+  /** Verschiebt den gezogenen Eintrag auf die Zeile unter dem Zeiger; scrollt am Listenrand. */
+  function ziehBewegen(e: PointerEvent): void {
+    if (ziehIndex === null || !auswahlListe) return;
+    const rahmen = auswahlListe.getBoundingClientRect();
+    if (e.clientY < rahmen.top + ZIEH_RAND_PX) auswahlListe.scrollTop -= ZIEH_SCROLL_PX;
+    else if (e.clientY > rahmen.bottom - ZIEH_RAND_PX) auswahlListe.scrollTop += ZIEH_SCROLL_PX;
+    const zeilen = [...auswahlListe.querySelectorAll<HTMLElement>(".eintrag")];
+    if (zeilen.length === 0) return;
+    let ziel = e.clientY < zeilen[0].getBoundingClientRect().top ? 0 : zeilen.length - 1;
+    for (let j = 0; j < zeilen.length; j++) {
+      if (e.clientY <= zeilen[j].getBoundingClientRect().bottom) {
+        ziel = j;
+        break;
+      }
+    }
+    if (ziel !== ziehIndex) {
+      spiel.verschieben(ziehIndex, ziel);
+      ziehIndex = ziel;
+    }
+  }
+
+  function ziehEnde(): void {
+    ziehIndex = null;
+  }
+
+  /** Alt + Pfeil hoch/runter verschiebt den Eintrag um einen Platz. */
+  function tasteZeile(e: KeyboardEvent, i: number): void {
+    if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    spiel.verschieben(i, e.key === "ArrowUp" ? i - 1 : i + 1);
+  }
+
   function artWechseln(art: Spielart): void {
     spiel.art = art;
     // Ohne Auswahl gilt wieder der Standard der neuen Spielart
@@ -94,7 +229,7 @@
   const QUIZ_SPALTEN_STANDARD = 8;
 
   $effect(() => {
-    // Standard der Spielart (Memory: mind. 2 volle Seitenbloecke, Quiz: 1 volle Seite) folgt den Einstellungen
+    // Standard der Spielart (Memory: mind. 2 volle Seitenbloecke, Quiz: 1 volle Seite, Bingo: 2 x Felder) folgt den Einstellungen
     const art = spiel.art;
     const config = $state.snapshot(store.config) as DruckConfig;
     api
@@ -104,6 +239,32 @@
       })
       .catch(() => {});
   });
+
+  /** Bingo: Feldgroessen, Grenzen der Spielerkarten und des Startwerts (der Kern prueft ebenfalls). */
+  const BINGO_FELDER = [3, 4, 5];
+  const BINGO_KARTEN_MAX = 500;
+  const STARTWERT_MAX = 999_999;
+
+  /** Ganzzahl in [min, max], sonst `ersatz`. */
+  function begrenzt(wert: unknown, min: number, max: number, ersatz: number): number {
+    const n = Math.round(Number(wert));
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : ersatz;
+  }
+
+  function bingoGeaendert(): void {
+    const c = store.config.spiel;
+    c.bingo_karten = begrenzt(c.bingo_karten, 1, BINGO_KARTEN_MAX, 1);
+    c.bingo_startwert = begrenzt(c.bingo_startwert, 0, STARTWERT_MAX, 1);
+    store.speichern();
+  }
+
+  /** Neuer zufaelliger Startwert: andere Karten. */
+  function neuWuerfeln(): void {
+    store.config.spiel.bingo_startwert = 1 + Math.floor(Math.random() * STARTWERT_MAX);
+    store.speichern();
+  }
+
+  const bingoJokerMoeglich = $derived(store.config.spiel.bingo_feld % 2 === 1);
 
   function spaltenGeaendert(): void {
     const c = store.config.spiel;
@@ -192,8 +353,8 @@
   onDestroy(() => abmelden?.());
 
   async function zielWaehlen(): Promise<void> {
-    const o = await open({ directory: true, defaultPath: store.ausgabeOrdner, title: "Ausgabeordner wählen" });
-    if (typeof o === "string" && store.einstellungen) {
+    const o = await ordnerWaehlen("Ausgabeordner wählen", store.ausgabeOrdner);
+    if (o && store.einstellungen) {
       store.einstellungen.ausgabe_ordner = o;
       store.speichern();
     }
@@ -249,6 +410,47 @@
     if (!exportLaeuft) schliessen();
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // Online-Bingo (nur Web-Version): Spielsitzung mit der Auswahl anlegen, Leitung im neuen Tab
+  // ---------------------------------------------------------------------------------------------
+
+  /** Kleinste Karte (3 x 3 mit Joker) braucht so viele Zeichen. */
+  const ONLINE_MIN_ZEICHEN = 8;
+  let onlineModus = $state<BingoModus>("vor_ort");
+  let onlineLaeuft = $state(false);
+
+  async function onlineStarten(): Promise<void> {
+    if (onlineLaeuft) return;
+    if (spiel.auswahl.length < ONLINE_MIN_ZEICHEN) {
+      exportFehler = `Für Online-Bingo bitte mindestens ${ONLINE_MIN_ZEICHEN} Zeichen auswählen.`;
+      return;
+    }
+    // Tab sofort öffnen (sonst blockiert der Browser das Popup nach dem await)
+    const tab = window.open("", "_blank");
+    onlineLaeuft = true;
+    exportFehler = null;
+    try {
+      const token = await sitzungAnlegen(spiel.zeichen(), onlineModus);
+      if (tab) tab.location.href = leitungsLink(token);
+      else location.href = leitungsLink(token);
+    } catch (e) {
+      tab?.close();
+      exportFehler = fehlerText(e);
+    } finally {
+      onlineLaeuft = false;
+    }
+  }
+
+  // Gleiche Namen auf Karten sind nicht unterscheidbar (z. B. nach Zufallsauswahl aus mehreren Ordnern)
+  const kartenNamen = $derived(
+    spiel.auswahl.map((z, i) => (z.name.trim() || vorschau?.namen[i] || z.info.name.replace(/_/g, " ")).toLowerCase()),
+  );
+  const doppelt = $derived.by(() => {
+    const anzahl = new Map<string, number>();
+    for (const n of kartenNamen) anzahl.set(n, (anzahl.get(n) ?? 0) + 1);
+    return new Set(kartenNamen.flatMap((n, i) => ((anzahl.get(n) ?? 0) > 1 ? [i] : [])));
+  });
+
   const aktuelleSeite = $derived(vorschau?.seiten[seite] ?? "");
   const statusText = $derived(
     spiel.status === "zu_wenig"
@@ -261,17 +463,17 @@
 
 <svelte:window
   onkeydown={(e) => {
-    if (e.key !== "Escape" || store.rueckfrage) return;
+    if (e.key !== "Escape" || store.rueckfrage || zufallOffen) return;
     if (gross) gross = false;
-    else zu();
+    else if (!alsSeite) zu();
   }}
 />
 
-<div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && zu()}>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="spiel-titel">
+<div class="overlay" class:seite={alsSeite} role="presentation" onclick={(e) => !alsSeite && e.target === e.currentTarget && zu()}>
+  <div class="dialog" class:seite={alsSeite} role={alsSeite ? "region" : "dialog"} aria-modal={alsSeite ? undefined : true} aria-labelledby="spiel-titel">
     <header>
       <h3 id="spiel-titel">Spiele</h3>
-      <div class="segment" role="group" aria-label="Spielart">
+      <div class="segment" role="group" aria-label="Spielart" data-tour="spiel-art">
         {#each store.info?.spiele ?? [] as s (s.id)}
           <button class:aktiv={spiel.art === s.id} onclick={() => artWechseln(s.id)} disabled={exportLaeuft}>
             {s.label}
@@ -279,10 +481,10 @@
         {/each}
       </div>
       <span class="spacer"></span>
-      <button class="ghost" onclick={zu} disabled={exportLaeuft} aria-label="Schließen">✕</button>
+      {#if !alsSeite}<button class="ghost" onclick={zu} disabled={exportLaeuft} aria-label="Schließen">✕</button>{/if}
     </header>
 
-    <div class="kopf">
+    <div class="kopf" data-tour="spiel-anzahl">
       <span class="muted beschreibung">{store.info?.spiele.find((s) => s.id === spiel.art)?.beschreibung}</span>
       <label class="anzahl">
         <span>Anzahl Zeichen</span>
@@ -309,63 +511,213 @@
           />
         </label>
       {/if}
+      {#if spiel.art === "bingo"}
+        <label class="anzahl" title="Felder je Zeile und Spalte der Spielerkarten">
+          <span>Feld</span>
+          <select bind:value={store.config.spiel.bingo_feld} onchange={bingoGeaendert} disabled={exportLaeuft}>
+            {#each BINGO_FELDER as f (f)}<option value={f}>{f} × {f}</option>{/each}
+          </select>
+        </label>
+        <label class="anzahl" title={bingoJokerMoeglich ? "Mittleres Feld ist frei (zählt als getroffen)" : "Bei 4 × 4 gibt es keine Mitte"}>
+          <input
+            type="checkbox"
+            bind:checked={store.config.spiel.bingo_joker}
+            onchange={bingoGeaendert}
+            disabled={exportLaeuft || !bingoJokerMoeglich}
+          />
+          <span>Joker</span>
+        </label>
+        <label class="anzahl" title="Anzahl der Spielerkarten">
+          <span>Spielerkarten</span>
+          <input
+            type="number"
+            min="1"
+            max={BINGO_KARTEN_MAX}
+            step="1"
+            bind:value={store.config.spiel.bingo_karten}
+            onchange={bingoGeaendert}
+            disabled={exportLaeuft}
+          />
+        </label>
+        <label class="anzahl" title="Gleicher Startwert und gleiche Auswahl ergeben dieselben Karten (Nachdruck)">
+          <span>Startwert</span>
+          <input
+            type="number"
+            min="0"
+            max={STARTWERT_MAX}
+            step="1"
+            bind:value={store.config.spiel.bingo_startwert}
+            onchange={bingoGeaendert}
+            disabled={exportLaeuft}
+          />
+        </label>
+        <button onclick={neuWuerfeln} disabled={exportLaeuft} title="Neuen Startwert auslosen (andere Karten)">Neu würfeln</button>
+      {/if}
       <span class="status" class:warn={spiel.status !== "passt"}>{statusText}</span>
     </div>
 
+    <nav class="reiter" aria-label="Bereich">
+      {#each BEREICHE as b (b.id)}
+        <button class:aktiv={bereich === b.id} onclick={() => (bereich = b.id)}>
+          {b.label}{#if b.id === "auswahl"}&nbsp;({spiel.auswahl.length}){/if}
+        </button>
+      {/each}
+    </nav>
     <div class="inhalt">
-      <section class="spalte waehlen">
+      <section class="spalte waehlen" class:sichtbar={bereich === "waehlen"} data-tour="spiel-waehlen">
         <div class="leiste">
           <select bind:value={kategoriePfad} aria-label="Kategorie">
             {#each kategorien as k (k.pfad)}<option value={k.pfad}>{k.label}</option>{/each}
           </select>
-          <input type="text" placeholder="Suchen…" bind:value={suche} aria-label="Vorlagen durchsuchen" />
+          <input
+            type="text"
+            placeholder="Suchen…"
+            bind:value={eingabe}
+            onkeydown={(e) => e.key === "Enter" && (suche = eingabe)}
+            aria-label="Vorlagen durchsuchen"
+          />
         </div>
-        <div class="liste">
+        <div class="liste raster-liste">
           {#if vorlagen.length === 0}
             <p class="muted leer">Keine Vorlagen gefunden.</p>
           {:else}
-            <div class="grid">
-              {#each vorlagen as v (vorlagenSchluessel(v))}
+            <VirtuellesRaster
+              eintraege={vorlagen}
+              schluessel={vorlagenSchluessel}
+              minBreite={KACHEL_MIN_PX}
+              zusatzHoehe={KACHEL_ZUSATZ_PX}
+            >
+              {#snippet kachel(v: VorlageInfo)}
+                {@const drin = spiel.enthaelt(v)}
                 <button
                   class="kachel"
-                  class:gewaehlt={spiel.enthaelt(v)}
+                  class:gewaehlt={drin}
                   onclick={() => umschalten(v)}
                   disabled={exportLaeuft}
-                  title={spiel.enthaelt(v) ? `${v.name} – Klick entfernt das Zeichen` : `${v.name} – Klick wählt das Zeichen`}
+                  title={drin ? `${v.name} – Klick entfernt das Zeichen` : `${v.name} – Klick wählt das Zeichen`}
                 >
                   <Miniatur vorlage={v} px={MINIATUR_PX} />
                   <span class="name">{v.name}</span>
-                  {#if spiel.enthaelt(v)}<span class="haken" aria-hidden="true">✓</span>{/if}
+                  {#if drin}<span class="haken" aria-hidden="true">✓</span>{/if}
                 </button>
-              {/each}
-            </div>
+              {/snippet}
+            </VirtuellesRaster>
           {/if}
         </div>
       </section>
 
-      <section class="spalte auswahl">
+      <section class="spalte auswahl" class:sichtbar={bereich === "auswahl"} data-tour="spiel-auswahl">
         <div class="leiste">
           <strong>Auswahl</strong>
           <span class="muted">{spiel.auswahl.length}</span>
           <span class="spacer"></span>
-          <button onclick={auswahlLeeren} disabled={spiel.auswahl.length === 0 || exportLaeuft}>Leeren</button>
+          <span class="knoepfe" data-tour="spiel-zufall">
+            <button
+              onclick={() => (zufallOffen = true)}
+              disabled={exportLaeuft || !store.katalog}
+              title="Zeichen zufällig aus ausgewählten Ordnern wählen"
+            >
+              Zufällig…
+            </button>
+            <button
+              onclick={() => spiel.mischen()}
+              disabled={spiel.auswahl.length < 2 || exportLaeuft}
+              title="Reihenfolge zufällig mischen (bestimmt die Plätze auf den Bögen)"
+            >
+              Mischen
+            </button>
+            <button onclick={auswahlLeeren} disabled={spiel.auswahl.length === 0 || exportLaeuft}>Leeren</button>
+          </span>
         </div>
-        <div class="liste">
+        {#if istSpieleServer}
+          <div class="leiste sets">
+            <select
+              aria-label="Gespeichertes Zeichen-Set laden"
+              value={setId ?? ""}
+              onchange={(e) => {
+                const id = Number(e.currentTarget.value);
+                setId = id || null;
+                if (id) void setUebernehmen(id);
+              }}
+              disabled={exportLaeuft}
+            >
+              <option value="">{sets.length === 0 ? "Keine gespeicherten Sets" : "Set laden …"}</option>
+              {#each sets as x (x.id)}<option value={x.id}>{x.name} ({x.anzahl})</option>{/each}
+            </select>
+            <button
+              onclick={() => (setSpeichernOffen = !setSpeichernOffen)}
+              disabled={spiel.auswahl.length === 0 || exportLaeuft}
+              title="Aktuelle Auswahl unter einem Namen speichern"
+            >
+              Als Set speichern…
+            </button>
+            {#if setId !== null}
+              <button class="ghost" onclick={setLoeschen} title="Gewähltes Set löschen">Set löschen</button>
+            {/if}
+          </div>
+          {#if setSpeichernOffen}
+            <form class="leiste sets" onsubmit={setSpeichern}>
+              <input bind:value={setName} maxlength="60" placeholder="Name des Sets, z. B. Grundausbildung" aria-label="Name des Sets" />
+              <button class="primary" type="submit" disabled={setName.trim() === ""}>Speichern</button>
+            </form>
+          {/if}
+          {#if setMeldung}<div class="hinweis set-meldung">{setMeldung}</div>{/if}
+        {/if}
+        {#if doppelt.size > 0}
+          <div class="hinweis doppelt-hinweis">
+            {doppelt.size} Zeichen haben denselben Namen (rot markiert) und sind auf den Karten nicht zu unterscheiden.
+            Bitte umbenennen.
+          </div>
+        {/if}
+        <div class="liste" bind:this={auswahlListe}>
           {#if spiel.auswahl.length === 0}
             <p class="muted leer">Wähle links die Zeichen aus. Der Name auf der Karte lässt sich hier korrigieren.</p>
           {:else}
             {#each spiel.auswahl as z, i (vorlagenSchluessel(z.info))}
-              <div class="eintrag">
+              <div class="eintrag" class:gezogen={ziehIndex === i}>
+                <button
+                  class="ghost icon griff"
+                  onpointerdown={(e) => ziehStart(e, i)}
+                  onpointermove={ziehBewegen}
+                  onpointerup={ziehEnde}
+                  onpointercancel={ziehEnde}
+                  onkeydown={(e) => tasteZeile(e, i)}
+                  disabled={exportLaeuft}
+                  title="Ziehen zum Verschieben (oder Alt + Pfeil hoch/runter)"
+                  aria-label="{z.info.name} verschieben"
+                >
+                  ⠿
+                </button>
                 <span class="nr muted">{i + 1}</span>
                 <span class="mini-klein"><Miniatur vorlage={z.info} px={AUSWAHL_MINIATUR_PX} /></span>
                 <input
                   type="text"
+                  class:doppelt={doppelt.has(i)}
                   bind:value={z.name}
                   placeholder={vorschau?.namen[i] ?? z.info.name}
                   title="Name auf der Karte (leer = Dateiname)"
                   aria-label="Name auf der Karte für {z.info.name}"
                   disabled={exportLaeuft}
+                  onkeydown={(e) => tasteZeile(e, i)}
                 />
+                <span class="pfeile">
+                  <button
+                    class="ghost icon"
+                    onclick={() => spiel.verschieben(i, i - 1)}
+                    disabled={i === 0 || exportLaeuft}
+                    aria-label="{z.info.name} nach oben"
+                  >
+                    ▲
+                  </button>
+                  <button
+                    class="ghost icon"
+                    onclick={() => spiel.verschieben(i, i + 1)}
+                    disabled={i === spiel.auswahl.length - 1 || exportLaeuft}
+                    aria-label="{z.info.name} nach unten"
+                  >
+                    ▼
+                  </button>
+                </span>
                 <button class="ghost icon" onclick={() => spiel.entfernen(z.info)} disabled={exportLaeuft} aria-label="{z.info.name} entfernen">✕</button>
               </div>
             {/each}
@@ -373,7 +725,7 @@
         </div>
       </section>
 
-      <section class="spalte vorschau">
+      <section class="spalte vorschau" class:sichtbar={bereich === "vorschau"} data-tour="spiel-vorschau">
         <div class="leiste">
           <button onclick={() => (seite = Math.max(0, seite - 1))} disabled={seite <= 0} aria-label="Vorherige Seite">‹</button>
           <span class="seitenname">{aktuelleSeite || "Vorschau"}</span>
@@ -388,11 +740,15 @@
               <img src={vorschau.bild} alt="Vorschau: {aktuelleSeite}" />
             </button>
             <p class="muted klein">
-              {vorschau.spalten} × {vorschau.zeilen} = {vorschau.pro_seite} Zeichen pro Seite · {vorschau.seiten.length} Seite(n) ·
-              Klick auf die Seite vergrößert sie
+              {#if spiel.art === "bingo"}
+                {store.config.spiel.bingo_karten} Spielerkarten mit {vorschau.spalten} × {vorschau.zeilen} Feldern ·
+              {:else}
+                {vorschau.spalten} × {vorschau.zeilen} = {vorschau.pro_seite} Zeichen pro Seite ·
+              {/if}
+              {vorschau.seiten.length} Seite(n) · Klick auf die Seite vergrößert sie
             </p>
             {#each vorschau.hinweise as h, i (i)}
-              <div class="hinweis">#{h.position} {h.zeichen}: {h.hinweis.text}</div>
+              <div class="hinweis">{#if h.position > 0}#{h.position} {h.zeichen}: {/if}{h.hinweis.text}</div>
             {/each}
           {:else}
             <p class="muted leer">Sobald Zeichen gewählt sind, erscheint hier die Vorschau der Druckbögen.</p>
@@ -402,11 +758,13 @@
     </div>
 
     <footer>
-      <div class="ziel">
-        <span class="muted">Ziel:</span>
-        <code title={store.ausgabeOrdner}>{store.ausgabeOrdner}</code>
-        <button onclick={zielWaehlen} disabled={exportLaeuft}>Ändern…</button>
-      </div>
+      {#if !istWeb}
+        <div class="ziel">
+          <span class="muted">Ziel:</span>
+          <code title={store.ausgabeOrdner}>{store.ausgabeOrdner}</code>
+          <button onclick={zielWaehlen} disabled={exportLaeuft}>Ändern…</button>
+        </div>
+      {/if}
       {#if exportLaeuft}
         <div class="fortschritt">
           <progress max={fortschritt?.gesamt ?? 1} value={fortschritt?.fertig ?? 0}></progress>
@@ -418,21 +776,40 @@
       {#if bericht}
         <div class="ergebnis">
           <strong>Fertig:</strong> {bericht.anzahl_seiten} Seiten in {(bericht.dauer_ms / 1000).toFixed(1)} s
-          <button onclick={() => api.pfadOeffnen(bericht!.dateien[0])}>PDF öffnen</button>
-          <button onclick={() => api.pfadOeffnen(bericht!.ordner)}>Ordner öffnen</button>
+          <button onclick={() => exportOeffnen(bericht!.dateien[0])}>{istWeb ? "PDF herunterladen" : "PDF öffnen"}</button>
+          <button onclick={() => exportOeffnen(bericht!.ordner)}>{istWeb ? "Alles als ZIP" : "Ordner öffnen"}</button>
           {#if bericht.session_datei}
             <span class="muted">Session gespeichert: {bericht.session_datei.split(/[\\/]/).pop()}</span>
           {/if}
         </div>
       {/if}
       <span class="spacer"></span>
-      <button onclick={zu} disabled={exportLaeuft}>Schließen</button>
-      <button class="primary" onclick={drucken} disabled={exportLaeuft || spiel.auswahl.length === 0}>
+      {#if (istSpieleServer || store.info?.online_bingo) && spiel.art === "bingo"}
+        <span class="online" title="Bingo am Handy: ein Link für alle, Karten nach Bestätigung der Spielleitung">
+          <select bind:value={onlineModus} aria-label="Modus für Online-Bingo" disabled={onlineLaeuft}>
+            {#each BINGO_MODI as m (m.id)}<option value={m.id} title={m.text}>{m.label}</option>{/each}
+          </select>
+          <button onclick={onlineStarten} disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}>
+            Online spielen…
+          </button>
+        </span>
+      {/if}
+      {#if !alsSeite}<button onclick={zu} disabled={exportLaeuft}>Schließen</button>{/if}
+      <button
+        class="primary"
+        onclick={drucken}
+        disabled={exportLaeuft || spiel.auswahl.length === 0}
+        data-tour="spiel-drucken"
+      >
         Drucken (PDF erstellen)
       </button>
     </footer>
   </div>
 </div>
+
+{#if zufallOffen}
+  <ZufallDialog schliessen={() => (zufallOffen = false)} />
+{/if}
 
 {#if gross}
   <div class="gross" role="presentation" onclick={(e) => e.target === e.currentTarget && (gross = false)}>
@@ -540,7 +917,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(260px, 1fr) minmax(240px, 300px) minmax(300px, 1fr);
+    grid-template-columns: minmax(260px, 1fr) minmax(260px, 340px) minmax(300px, 1fr);
     gap: 1px;
     background: var(--border);
   }
@@ -557,6 +934,14 @@
     gap: 8px;
     padding: 8px 10px;
     border-bottom: 1px solid var(--border);
+  }
+  .knoepfe {
+    display: flex;
+    gap: 6px;
+  }
+  .auswahl .leiste {
+    flex-wrap: wrap;
+    row-gap: 6px;
   }
   .leiste select {
     flex: 1;
@@ -578,13 +963,17 @@
     font-size: 12px;
     margin: 6px 0;
   }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-    gap: 8px;
+  .raster-liste {
+    padding: 0;
+    overflow: hidden;
+  }
+  .raster-liste .leer {
+    padding: 16px;
   }
   .kachel {
     position: relative;
+    height: 100%;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -629,6 +1018,26 @@
   .eintrag input {
     flex: 1;
     min-width: 0;
+  }
+  .eintrag.gezogen {
+    opacity: 0.6;
+  }
+  .griff {
+    cursor: grab;
+    touch-action: none;
+    padding: 2px 3px;
+  }
+  .eintrag.gezogen .griff {
+    cursor: grabbing;
+  }
+  .pfeile {
+    display: flex;
+    flex-direction: column;
+  }
+  .pfeile button {
+    font-size: 9px;
+    line-height: 1;
+    padding: 1px 4px;
   }
   .mini-klein {
     flex: none;
@@ -742,5 +1151,96 @@
     max-height: none;
     max-width: none;
     cursor: zoom-out;
+  }
+  .reiter {
+    display: none;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .reiter button {
+    padding: 8px 4px;
+  }
+  .reiter button.aktiv {
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+  }
+  .anzahl input[type="checkbox"] {
+    width: auto;
+  }
+  .sets {
+    flex-wrap: wrap;
+  }
+  .sets select,
+  .sets input {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+  .set-meldung {
+    margin: 6px 10px 0;
+    white-space: normal;
+  }
+  /* Im Spiele-Server ist der Dialog die ganze Seite */
+  .overlay.seite {
+    position: static;
+    inset: auto;
+    background: none;
+    display: block;
+    height: 100%;
+  }
+  .dialog.seite {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  @media (max-width: 760px) {
+    .dialog {
+      width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+    }
+    .segment {
+      flex-wrap: wrap;
+    }
+    .segment button,
+    .segment button:first-child,
+    .segment button:last-child {
+      border-radius: var(--radius);
+      margin-left: 0;
+    }
+    /* Je ein Bereich (Reiter), damit Listen und Knoepfe im sichtbaren Bereich bleiben */
+    .reiter {
+      display: grid;
+    }
+    .inhalt {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .spalte {
+      display: none;
+    }
+    .spalte.sichtbar {
+      display: flex;
+    }
+    .beschreibung {
+      min-width: 0;
+      flex-basis: 100%;
+    }
+  }
+  .online {
+    display: flex;
+    gap: 4px;
+  }
+  input.doppelt {
+    border-color: var(--danger);
+    background: var(--danger-soft);
+  }
+  .doppelt-hinweis {
+    margin: 6px 10px 0;
+    font-size: 12px;
   }
 </style>

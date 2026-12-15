@@ -14,14 +14,30 @@ and PNG. The former Python/PyQt version (up to v0.8.x) lives in git history (las
 
 ```
 crates/tz-core/   Rendering core, no GUI, fully tested (start here for any print/layout logic)
-                  Games (Memory/Quiz): `spiel.rs`; UI: `SpielDialog.svelte`, `lib/spiel.svelte.ts`
+                  Games (Memory/Quiz/Bingo): `spiel.rs`, `bingo.rs`; UI: `SpielDialog.svelte`, `lib/spiel.svelte.ts`
+                  Font check of a template folder: `schriftcheck.rs`; UI `SchriftenDialog.svelte`, CLI `tzdg schriften`
 crates/tz-cli/    CLI `tzdg` (export from JSON job, preview, catalog)
+crates/tz-befehle/ commands shared by desktop app and servers (preview, games, settings)
+crates/tz-server/ shared server parts: config, access code + sessions, SQLite (migrations per server),
+                  `/api/befehl` commands, downloads, security headers, `health`/`selbsttest`
+crates/tz-web/    Druckgenerator in the browser (Docker image `...-druckgenerator-web`, port 18946),
+                  Online-Bingo optional via `ONLINE_BINGO` (default on)
+crates/tz-spiele/ standalone games server (image `taktische-zeichen-spiele`, port 18947): games as PDF,
+                  character sets (`sets.rs`), Online-Bingo always (code in tz-server `bingo.rs`, `db_bingo.rs`);
+                  only an allowlist of `/api/befehl` commands; UI `app/spiele.html` -> `src/spiele/`,
+                  Bingo pages `app/src/bingo/` (route `/bingo#l=`/`#t=`, no access code)
 app/src/          UI (Svelte 5 runes): lib/store.svelte.ts (state), lib/api.ts, lib/types.ts
+                  runs in Tauri AND in the browser: lib/api.ts switches invoke/fetch (`istWeb`,
+                  `istSpieleServer`), lib/plattform.ts wraps file dialogs vs. download/upload;
+                  phone layout < 760px; two Vite entries: index.html and spiele.html
 app/src-tauri/    Thin Tauri command layer over tz-core (settings, dialogs, threads, progress)
 docs/             ARCHITEKTUR.md (architecture, layout rules), ROADMAP.md (open items), bilder/ (README images)
 README.md         user-facing project page (German, with screenshots) - keep technical details in ENTWICKLUNG.md
 ENTWICKLUNG.md    developer docs: build, CLI, release via "Run workflow", licenses, portable files
 .github/workflows/build.yml   tests, clippy, frontend check; Windows build + release only via workflow_dispatch (input version)
+.github/workflows/docker-publish.yml   both images to GHCR (push development/claude/**, release via build.yml, biweekly rebuild)
+Dockerfile        one file, targets `web` (default) and `spiele`; deploy/<druckgenerator|spiele>/ compose + .env.example
+docs/WEB.md       operating both containers (Dockhand, fonts, Online-Bingo)
 ```
 
 **Read `docs/ARCHITEKTUR.md` before changing layout or export code.**
@@ -35,8 +51,10 @@ ENTWICKLUNG.md    developer docs: build, CLI, release via "Run workflow", licens
    - Serde names of modes must stay compatible with the Python version (`ov_staerke`, `ohne_text`, ...).
 2. **Keep the pipeline vector.** Templates and overlay are separate layers; never rasterize for PDF.
 3. **Quality gates (must pass before commit):**
-   `cargo fmt --all --check`, `cargo clippy -p tz-core -p tz-cli --all-targets -- -D warnings`,
-   `cargo test`, and in `app/`: `npm run check`.
+   `cargo fmt --all --check`, `cargo clippy -p tz-core -p tz-cli -p tz-befehle -p tz-server -p tz-web -p tz-spiele --all-targets -- -D warnings`,
+   `cargo test -p tz-core -p tz-cli -p tz-befehle -p tz-server -p tz-web -p tz-spiele`, and in `app/`: `npm run check`.
+   New Tauri command = also add it to `crates/tz-server/src/befehle.rs` (same name and args);
+   the games server only offers commands listed in `crates/tz-spiele/src/main.rs` (BEFEHLE).
 4. **Code style:** German domain terms and doc comments (as in existing code), English Rust/TS idioms.
    No magic numbers: named `const` in the module. No `unwrap()` on user data; return `tz_core::Error`.
    Typed TS (no `any`); UI texts may contain umlauts.
@@ -51,7 +69,9 @@ ENTWICKLUNG.md    developer docs: build, CLI, release via "Run workflow", licens
 ## Quick Commands
 
 ```bash
-cargo test                                # core + CLI tests (no GUI deps needed)
+cargo test -p tz-core -p tz-cli -p tz-befehle -p tz-server -p tz-web -p tz-spiele   # no GUI deps needed
+ZUGANG_CODE=testcode123 COOKIE_SECURE=false STATIC_DIR=app/dist VORLAGEN_DIR=<dir> DATA_DIR=<dir> cargo run -p tz-web
+ZUGANG_CODE=spielcode123 COOKIE_SECURE=false PORT=18947 STATIC_DIR=app/dist VORLAGEN_DIR=<dir> DATA_DIR=<dir> cargo run -p tz-spiele
 cargo run -p tz-cli -- export job.json    # headless export
 cd app && npm install && npx tauri dev    # run the app (Linux needs libwebkit2gtk-4.1-dev)
 cd app && npx tauri build                 # release build (Windows: NSIS installer + exe)

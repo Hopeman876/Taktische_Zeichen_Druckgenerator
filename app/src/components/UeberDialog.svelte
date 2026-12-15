@@ -21,11 +21,18 @@
       <dt>Lizenz</dt>
       <dd>{info?.lizenz} – freie Software (GNU General Public License)</dd>
       <dt>Technik</dt>
-      <dd>Rust (resvg, svg2pdf), Tauri, Svelte – Lizenztexte aller Komponenten in LIZENZEN-DRITTANBIETER.txt neben dem Programm</dd>
-      <dt>Daten &amp; Logs</dt>
-      <dd>
-        <button class="link" onclick={() => api.pfadOeffnen(info?.daten_ordner ?? "")}>{info?.daten_ordner}</button>
-      </dd>
+      {#if info?.plattform === "web"}
+        <dd>
+          Rust (resvg, svg2pdf, axum), Svelte – Lizenztexte aller Komponenten:
+          <a href="/LIZENZEN-DRITTANBIETER.txt" target="_blank" rel="noopener">LIZENZEN-DRITTANBIETER.txt</a>
+        </dd>
+      {:else}
+        <dd>Rust (resvg, svg2pdf), Tauri, Svelte – Lizenztexte aller Komponenten in LIZENZEN-DRITTANBIETER.txt neben dem Programm</dd>
+        <dt>Daten &amp; Logs</dt>
+        <dd>
+          <button class="link" onclick={() => api.pfadOeffnen(info?.daten_ordner ?? "")}>{info?.daten_ordner}</button>
+        </dd>
+      {/if}
     </dl>
     <div class="knoepfe"><button class="primary" onclick={schliessen}>Schließen</button></div>
   </div>
@@ -90,5 +97,13 @@
     display: flex;
     justify-content: flex-end;
     margin-top: 12px;
+  }
+  @media (max-width: 760px) {
+    .dialog {
+      width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+    }
   }
 </style>

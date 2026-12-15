@@ -110,10 +110,18 @@ PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe zu g
 - **Quiz:** A4 quer im „Schiffe versenken“-Stil (Standard 32 Zeichen = 8 Spalten A–H × 4 Zeilen, bis zu 12 Spalten)
   mit Spalten- und Zeilenbeschriftung; je Seite eine Quiz- und eine gleich angeordnete Lösungsseite,
   bei vielen Zeichen laufen die Zeilennummern auf den Folgeseiten weiter
-- Standardanzahl: Memory 40 Zeichen (mindestens 2 volle Bögen), Quiz 32; jeder Spiel-Export legt eine
+- **Bingo:** Spielerkarten mit ausgelosten Grafiken (3 × 3 bis 5 × 5, Standard 5 × 5 mit Joker in der Mitte),
+  Ziehkarten mit den Namen zum Ausschneiden und eine Kontrollliste für die Spielleitung; 5 × 5 liegt einzeln auf
+  A4 hoch, 3 × 3 und 4 × 4 zu zweit auf A4 quer. Gleicher **Startwert** ergibt dieselben Karten (Nachdruck),
+  „Neu würfeln“ lost neue aus
+- Standardanzahl: Memory 40 Zeichen (mindestens 2 volle Bögen), Quiz 32, Bingo doppelt so viele wie Felder
+  (5 × 5 mit Joker: 48); jeder Spiel-Export legt eine
   Sitzungsdatei `*.tzdg-spiel.json` ab (auch per `tzdg spiel` einlesbar)
 - Zeichen aus dem Katalog wählen, Anzahl vorgeben (mit Hinweis bei zu wenigen oder zu vielen Zeichen),
   Namen auf den Karten korrigieren und die Druckbögen vor dem Drucken in der **Vorschau** prüfen
+- **Zufällig auswählen:** Ordner ankreuzen, Anzahl vorgeben – rein zufällig oder gleichmäßig über die
+  Ordner verteilt, als Ersatz oder Ergänzung der bisherigen Auswahl
+- Reihenfolge der Karten **mischen** oder per Ziehen bzw. ▲▼ (Alt + Pfeiltaste) verschieben
 - Kartengröße (Standard 50 mm, 20 Karten je A4-Seite) und Seitenrand sind einstellbar
 
 **Einzel- und Doppelschilder**
@@ -162,6 +170,30 @@ Schreiblinien.
    jederzeit im **?-Menü**
 
 **Systemvoraussetzungen:** Windows 10 oder 11 (64 Bit). Alles Weitere ist enthalten.
+
+## Im Browser und auf der NAS (Docker)
+
+Zusätzlich zur Windows-App gibt es zwei **Container**, z. B. für eine Synology-NAS mit
+**Dockhand**. Beide sind unabhängig voneinander – du kannst einen oder beide betreiben:
+
+| | Druckgenerator (Web) | Spiele-Server |
+|---|---|---|
+| Wofür | Zeichen drucken wie in der Desktop-App, im Browser; wahlweise mit Online-Bingo | Memory, Quiz und Bingo als PDF und **Online-Bingo am Handy** – eigenständig |
+| Image | `ghcr.io/hopeman876/taktische-zeichen-druckgenerator-web` | `ghcr.io/hopeman876/taktische-zeichen-spiele` |
+| Port | 18946 | 18947 |
+| Vorlagen | dein kompletter Vorlagenordner | ein eigener, kleiner Ordner nur für die Spiele |
+| Vorlage für Dockhand | [`deploy/druckgenerator/`](deploy/druckgenerator/) | [`deploy/spiele/`](deploy/spiele/) |
+
+Für die NAS brauchst du nur den Ordner **[`deploy/`](deploy/)**: je Container eine `docker-compose.yml`
+und eine `.env.example`, dazu **[`ordner-anlegen.sh`](deploy/ordner-anlegen.sh)** mit den Befehlen, die die
+nötigen Ordner auf der NAS anlegen. Das `Dockerfile` im Hauptordner ist nur die Bauanleitung der Images und wird
+für den Betrieb nicht gebraucht.
+
+Einrichtung, Online-Bingo und Schriften: **[docs/WEB.md](docs/WEB.md)**.
+
+> **Tipp:** Über **?-Menü → „Schriften prüfen …“** zeigt der Druckgenerator, welche Schriften deine
+> Vorlagen brauchen und welche fehlen. Die Desktop-App kopiert auf Wunsch nur diese Schriftdateien in
+> einen Ordner – z. B. für die NAS, statt des ganzen Windows-Schriftenordners.
 
 ## Häufige Fragen
 

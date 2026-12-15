@@ -1,4 +1,5 @@
-// Typisierte Wrapper um die Tauri-Kommandos (src-tauri/src/lib.rs).
+// Typisierte Wrapper um die Kommandos: Desktop-App ueber Tauri (src-tauri/src/lib.rs), im Browser
+// ueber den Web-Server (crates/tz-web, gleiche Namen und Argumente).
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -12,6 +13,8 @@ import type {
   Fortschritt,
   Kategorie,
   PostenPruefung,
+  SchriftBericht,
+  SchriftExport,
   SchriftProblem,
   SpielAuftrag,
   MassblattAntwort,
@@ -24,39 +27,157 @@ import type {
   ZeichenSpec,
 } from "./types";
 
+/** Laeuft die Oberflaeche in der Desktop-App (Tauri) oder im Browser (Web-Server tz-web)? */
+export const istWeb = typeof window === "undefined" || !("__TAURI_INTERNALS__" in window);
+
+/** Laeuft die Oberflaeche im Spiele-Server (spiele.html) statt im Druckgenerator? */
+export const istSpieleServer =
+  typeof document !== "undefined" && document.documentElement.dataset.anwendung === "spiele";
+
+/** Wird aufgerufen, wenn der Web-Server die Sitzung nicht (mehr) kennt. */
+let beiAbmeldung: () => void = () => {};
+export function aufAbmeldung(cb: () => void): void {
+  beiAbmeldung = cb;
+}
+
+/** Antwort des Web-Servers im Fehlerfall. */
+interface FehlerAntwort {
+  fehler?: string;
+}
+
+async function webAnfrage<T>(methode: "GET" | "POST" | "DELETE", pfad: string, body?: unknown): Promise<T> {
+  const antwort = await fetch(pfad, {
+    method: methode,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: "same-origin",
+  });
+  const text = await antwort.text();
+  const daten: unknown = text ? JSON.parse(text) : null;
+  if (!antwort.ok) {
+    if (antwort.status === 401 && (pfad.startsWith("/api/befehl/") || pfad.startsWith("/api/spiele/"))) beiAbmeldung();
+    throw (daten as FehlerAntwort | null)?.fehler ?? `Fehler ${antwort.status}`;
+  }
+  return daten as T;
+}
+
+/**
+ * Fuellt Luecken in `wert` (null, leere oder ungueltige Zahlen) mit dem Wert aus `werk`.
+ * Ein geleertes Zahlenfeld liefert in Svelte `null`; der Kern lehnt die ganze Konfiguration
+ * dann ab ("invalid type: null, expected u32").
+ */
+export function fuelleLuecken<T>(wert: T, werk: T): T {
+  if (werk === null || typeof werk !== "object" || Array.isArray(werk)) {
+    if (wert === null || wert === undefined) return werk;
+    if (typeof werk === "number" && (typeof wert !== "number" || !Number.isFinite(wert))) return werk;
+    return wert;
+  }
+  if (wert === null || typeof wert !== "object" || Array.isArray(wert)) return werk;
+  const aus: Record<string, unknown> = { ...(wert as Record<string, unknown>) };
+  for (const [k, w] of Object.entries(werk as Record<string, unknown>)) aus[k] = fuelleLuecken(aus[k], w);
+  return aus as T;
+}
+
+/** Werkseinstellungen (aus app_info) zum Auffuellen von Luecken vor jeder Anfrage. */
+let werkseinstellungen: DruckConfig | null = null;
+export function werkseinstellungenSetzen(w: DruckConfig): void {
+  werkseinstellungen = w;
+}
+
+/** `config` (auch in `auftrag.config`) vor dem Senden lueckenlos machen. */
+function argsBereinigen(args: Record<string, unknown>): Record<string, unknown> {
+  if (!werkseinstellungen) return args;
+  const w = werkseinstellungen;
+  const aus = { ...args };
+  if (aus.config) aus.config = fuelleLuecken(aus.config as DruckConfig, w);
+  const auftrag = aus.auftrag as { config?: DruckConfig } | undefined;
+  if (auftrag?.config) aus.auftrag = { ...auftrag, config: fuelleLuecken(auftrag.config, w) };
+  return aus;
+}
+
+/** Ruft ein Kommando auf: in der Desktop-App ueber Tauri, im Browser ueber den Web-Server. */
+function aufruf<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+  const a = argsBereinigen(args);
+  return istWeb ? webAnfrage<T>("POST", `/api/befehl/${name}`, a) : invoke<T>(name, a);
+}
+
+/** Anmeldung am Web-Server (nur im Browser). */
+export const zugang = {
+  status: () => webAnfrage<{ angemeldet: boolean; app_name: string }>("GET", "/api/sitzung"),
+  anmelden: (code: string) => webAnfrage<{ angemeldet: boolean }>("POST", "/api/anmelden", { code }),
+  abmelden: () => webAnfrage<{ angemeldet: boolean }>("POST", "/api/abmelden", {}),
+};
+
+/** Gespeichertes Zeichen-Set des Spiele-Servers. */
+export interface ZeichenSet {
+  id: number;
+  name: string;
+  anzahl: number;
+  geaendert: number;
+}
+
+/** Inhalt eines Sets; `fehlend` = Vorlagen, die es im Vorlagenordner nicht mehr gibt. */
+export interface ZeichenSetInhalt {
+  id: number;
+  name: string;
+  zeichen: SpielZeichen[];
+  fehlend: string[];
+}
+
+/** Zeichen-Sets (nur Spiele-Server). */
+export const zeichenSets = {
+  liste: () => webAnfrage<ZeichenSet[]>("GET", "/api/spiele/sets"),
+  laden: (id: number) => webAnfrage<ZeichenSetInhalt>("GET", `/api/spiele/sets/${id}`),
+  speichern: (name: string, zeichen: SpielZeichen[]) =>
+    webAnfrage<{ id: number; name: string }>("POST", "/api/spiele/sets", { name, zeichen }),
+  loeschen: (id: number) => webAnfrage<{ ok: boolean }>("DELETE", `/api/spiele/sets/${id}`),
+};
+
+/** Adresse zum Herunterladen einer Exportdatei oder eines Export-Ordners (als ZIP). */
+export function downloadAdresse(pfad: string): string {
+  return `/api/download?pfad=${encodeURIComponent(pfad)}`;
+}
+
 export const api = {
-  appInfo: () => invoke<AppInfo>("app_info"),
-  einstellungenLaden: () => invoke<AppEinstellungen>("einstellungen_laden"),
+  appInfo: () => aufruf<AppInfo>("app_info"),
+  einstellungenLaden: () => aufruf<AppEinstellungen>("einstellungen_laden"),
   einstellungenSpeichern: (einstellungen: AppEinstellungen) =>
-    invoke<void>("einstellungen_speichern", { einstellungen }),
-  configPruefen: (config: DruckConfig) => invoke<string[]>("config_pruefen", { config }),
-  bogenLayout: (config: DruckConfig) => invoke<BogenLayout>("bogen_layout", { config }),
+    aufruf<void>("einstellungen_speichern", { einstellungen }),
+  configPruefen: (config: DruckConfig) => aufruf<string[]>("config_pruefen", { config }),
+  bogenLayout: (config: DruckConfig) => aufruf<BogenLayout>("bogen_layout", { config }),
   spielRaster: (art: Spielart, config: DruckConfig, anzahl: number) =>
-    invoke<SpielRasterAntwort>("spiel_raster", { art, config, anzahl }),
+    aufruf<SpielRasterAntwort>("spiel_raster", { art, config, anzahl }),
   spielVorschau: (art: Spielart, zeichen: SpielZeichen[], config: DruckConfig, seite: number, dpi: number) =>
-    invoke<SpielVorschauAntwort>("spiel_vorschau", { art, zeichen, config, seite, dpi }),
+    aufruf<SpielVorschauAntwort>("spiel_vorschau", { art, zeichen, config, seite, dpi }),
   massblattVorschau: (zeichen: ZeichenSpec, config: DruckConfig, dpi: number) =>
-    invoke<MassblattAntwort>("massblatt_vorschau", { zeichen, config, dpi }),
-  spielExportieren: (auftrag: SpielAuftrag) => invoke<ExportBericht>("spiel_exportieren", { auftrag }),
-  katalogLaden: (ordner: string) => invoke<Kategorie>("katalog_laden", { ordner }),
-  schriften: () => invoke<string[]>("schriften"),
+    aufruf<MassblattAntwort>("massblatt_vorschau", { zeichen, config, dpi }),
+  spielExportieren: (auftrag: SpielAuftrag) => aufruf<ExportBericht>("spiel_exportieren", { auftrag }),
+  katalogLaden: (ordner: string) => aufruf<Kategorie>("katalog_laden", { ordner }),
+  schriften: () => aufruf<string[]>("schriften"),
   vorschau: (zeichen: ZeichenSpec, config: DruckConfig, schnittlinien: boolean, maxPx: number) =>
-    invoke<VorschauAntwort>("vorschau", { zeichen, config, schnittlinien, maxPx }),
-  miniatur: (pfad: string, maxPx: number) => invoke<string>("miniatur", { pfad, maxPx }),
-  exportieren: (auftrag: ExportAuftrag) => invoke<ExportBericht>("exportieren", { auftrag }),
+    aufruf<VorschauAntwort>("vorschau", { zeichen, config, schnittlinien, maxPx }),
+  miniatur: (pfad: string, maxPx: number) => aufruf<string>("miniatur", { pfad, maxPx }),
+  exportieren: (auftrag: ExportAuftrag) => aufruf<ExportBericht>("exportieren", { auftrag }),
   auftragPruefen: (zeichen: ZeichenSpec[], config: DruckConfig) =>
-    invoke<PostenPruefung[]>("auftrag_pruefen", { zeichen, config }),
-  schriftenPruefen: (vorlagen: VorlageRef[]) => invoke<SchriftProblem[]>("schriften_pruefen", { vorlagen }),
-  exportAbbrechen: () => invoke<void>("export_abbrechen"),
-  cacheLeeren: () => invoke<void>("cache_leeren"),
-  pfadOeffnen: (pfad: string) => invoke<void>("pfad_oeffnen", { pfad }),
-  ordnerOeffnen: (pfad: string) => invoke<void>("ordner_oeffnen", { pfad }),
-  schriftEmpfehlung: (hoeheMm: number) => invoke<number>("schrift_empfehlung", { hoeheMm }),
-  jsonSpeichern: (pfad: string, daten: unknown) => invoke<void>("json_speichern", { pfad, daten }),
-  jsonLaden: <T>(pfad: string) => invoke<T>("json_laden", { pfad }),
-  ordnerExistiert: (pfad: string) => invoke<boolean>("ordner_existiert", { pfad }),
-  aufFortschritt: (cb: (f: Fortschritt) => void): Promise<UnlistenFn> =>
-    listen<Fortschritt>("export-fortschritt", (e) => cb(e.payload)),
+    aufruf<PostenPruefung[]>("auftrag_pruefen", { zeichen, config }),
+  schriftenBericht: (ordner: string) => aufruf<SchriftBericht>("schriften_bericht", { ordner }),
+  schriftenExportieren: (ordner: string, ziel: string) =>
+    aufruf<SchriftExport>("schriften_exportieren", { ordner, ziel }),
+  schriftenPruefen: (vorlagen: VorlageRef[]) => aufruf<SchriftProblem[]>("schriften_pruefen", { vorlagen }),
+  exportAbbrechen: () => aufruf<void>("export_abbrechen"),
+  cacheLeeren: () => aufruf<void>("cache_leeren"),
+  pfadOeffnen: (pfad: string) => aufruf<void>("pfad_oeffnen", { pfad }),
+  ordnerOeffnen: (pfad: string) => aufruf<void>("ordner_oeffnen", { pfad }),
+  schriftEmpfehlung: (hoeheMm: number) => aufruf<number>("schrift_empfehlung", { hoeheMm }),
+  jsonSpeichern: (pfad: string, daten: unknown) => aufruf<void>("json_speichern", { pfad, daten }),
+  jsonLaden: <T>(pfad: string) => aufruf<T>("json_laden", { pfad }),
+  ordnerExistiert: (pfad: string) => aufruf<boolean>("ordner_existiert", { pfad }),
+  aufFortschritt: (cb: (f: Fortschritt) => void): Promise<UnlistenFn> => {
+    if (!istWeb) return listen<Fortschritt>("export-fortschritt", (e) => cb(e.payload));
+    const quelle = new EventSource("/api/fortschritt");
+    quelle.onmessage = (e: MessageEvent<string>) => cb(JSON.parse(e.data) as Fortschritt);
+    return Promise.resolve(() => quelle.close());
+  },
 };
 
 /** Fehlertext aus einer Tauri-Exception. */

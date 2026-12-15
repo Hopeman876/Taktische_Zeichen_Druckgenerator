@@ -1,0 +1,64 @@
+# Druckgenerator im Browser, wahlweise mit Online-Bingo (Betrieb mit Dockhand auf der NAS).
+# Eigenständiger Spiele-Server: eigener Stack mit ../spiele/docker-compose.yml.
+# Variablen im Dockhand-Web-Editor setzen ODER als .env neben diese Datei legen
+# (Docker Compose liest sie automatisch). Kein env_file:, damit beides funktioniert.
+# Vorlage aller Variablen: .env.example
+services:
+  app:
+    image: ${IMAGE:-ghcr.io/hopeman876/taktische-zeichen-druckgenerator-web:latest}
+    pull_policy: ${PULL_POLICY:-always}
+    container_name: ${CONTAINER_NAME:-taktische-zeichen-druckgenerator-web}
+    restart: unless-stopped
+    # Kennung des Dienstes; mit der UID/GID eines NAS-Kontos gehören erzeugte Dateien diesem.
+    user: "${PUID:-1000}:${PGID:-1000}"
+    # Härtung: Schreiben nur im Datenordner und /tmp, keine Rechte-Erhöhung, keine Kernel-Sonderrechte.
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Obergrenzen; kennt der NAS-Kernel eine davon nicht, die Zeile weglassen.
+    mem_limit: ${MEM_LIMIT:-1g}
+    pids_limit: ${PIDS_LIMIT:-256}
+    environment:
+      # Gemeinsamer Zugangscode für alle Nutzer (mind. 8 Zeichen).
+      ZUGANG_CODE: "${ZUGANG_CODE:?Bitte ZUGANG_CODE setzen (mind. 8 Zeichen), z. B. mit openssl rand -base64 12}"
+      # Online-Bingo im Druckgenerator (true/false). Wer dafür den Spiele-Server nutzt: false.
+      ONLINE_BINGO: ${ONLINE_BINGO:-true}
+      # Öffentliche Adresse, z. B. https://zeichen.example.org – für Bingo-Links und QR-Codes.
+      # Leer: Links nutzen die Adresse, unter der die Seite gerade aufgerufen wird.
+      APP_URL: ${APP_URL:-}
+      APP_NAME: ${APP_NAME:-Taktische Zeichen Druckgenerator}
+      TZ: ${APP_TIMEZONE:-Europe/Berlin}
+      SESSION_MAX_AGE_HOURS: ${SESSION_MAX_AGE_HOURS:-48}
+      # true: Cookie nur über HTTPS (Reverse-Proxy). false nur zum Testen im LAN über http://
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # true: X-Forwarded-For des Reverse-Proxys für die Sperre nach Fehlversuchen auswerten.
+      # Nur setzen, wenn der Container ausschließlich über den Proxy erreichbar ist.
+      PROXY_VERTRAUEN: ${PROXY_VERTRAUEN:-false}
+    ports:
+      - "${HOST_PORT:-18946}:8080"
+    volumes:
+      # Bind-Mounts statt Docker-Volumes: sichtbar in File Station, sicherbar mit Hyper Backup.
+      # Datenordner vor dem ersten Deploy: mkdir -p <Pfad> && chown -R 1000:1000 <Pfad>
+      - "${DATA_DIR:?Bitte DATA_DIR setzen, z. B. /volume1/docker/taktische-zeichen-druckgenerator-web/data}:/app/data"
+      # Vorlagen (SVG/PNG, Unterordner = Kategorien) nur lesend.
+      - "${VORLAGEN_DIR:?Bitte VORLAGEN_DIR setzen, z. B. /volume1/daten/Taktische_Zeichen_Grafikvorlagen}:/app/vorlagen:ro"
+      # Schriften der Vorlagen (TTF/OTF), nur lesend. Unter Windows beide Ordner kopieren:
+      # C:\Windows\Fonts und %LOCALAPPDATA%\Microsoft\Windows\Fonts (für den Benutzer installiert).
+      - "${SCHRIFTEN_DIR:?Bitte SCHRIFTEN_DIR setzen, z. B. /volume1/daten/Taktische_Zeichen_Schriften}:/app/schriften:ro"
+    logging:
+      driver: json-file
+      options:
+        max-size: ${LOG_MAX_SIZE:-10m}
+        max-file: "${LOG_MAX_FILES:-3}"
+    healthcheck:
+      # Eigenes Programm statt Shell-Zeile: Dockhand schreibt die Prüfung beim Neuanlegen um.
+      test: ["CMD", "/app/tz-web", "health"]
+      # 2 Minuten: häufigere Prüfungen halten NAS-Festplatten wach.
+      interval: ${HEALTHCHECK_INTERVAL:-2m}
+      timeout: 5s
+      retries: 3
+      start_period: 30s

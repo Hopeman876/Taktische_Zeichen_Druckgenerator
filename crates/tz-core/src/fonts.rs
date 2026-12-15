@@ -4,7 +4,7 @@
 //! damit Layout-Berechnung und Ausgabe exakt uebereinstimmen.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use usvg::fontdb::{self, Database, Family, Query};
@@ -13,6 +13,10 @@ use crate::error::{Error, Result};
 
 /// Fallback-Kette, falls die gewuenschte Schrift fehlt.
 const FALLBACK_FAMILIEN: [&str; 4] = ["Arial", "Liberation Sans", "Helvetica", "DejaVu Sans"];
+/// Serifen-Ersatz: Fehlt eine Schrift der Vorlage ganz, greift usvg auf die Serifenschrift
+/// zurueck. Gibt es die nicht (z. B. "Times New Roman" auf Linux), verschwaende der Text
+/// spurlos - und fiele weder in der Vorschau noch im Schriften-Check auf.
+const FALLBACK_SERIF: [&str; 3] = ["Times New Roman", "Liberation Serif", "DejaVu Serif"];
 
 /// Gemeinsam genutzte Schriftdatenbank.
 #[derive(Clone)]
@@ -55,11 +59,13 @@ impl Fonts {
 
     /// Verwendet eine vorbereitete Datenbank.
     pub fn from_db(mut db: Database) -> Self {
-        for fam in FALLBACK_FAMILIEN {
-            if has_family(&db, fam) {
-                db.set_sans_serif_family(fam);
-                break;
-            }
+        let sans = FALLBACK_FAMILIEN.into_iter().find(|f| has_family(&db, f));
+        if let Some(fam) = sans {
+            db.set_sans_serif_family(fam);
+        }
+        // Erste vorhandene Serifenschrift, sonst die serifenlose Ersatzschrift
+        if let Some(fam) = FALLBACK_SERIF.into_iter().find(|f| has_family(&db, f)).or(sans) {
+            db.set_serif_family(fam);
         }
         Self { db: Arc::new(db) }
     }
@@ -81,6 +87,23 @@ impl Fonts {
     }
 
     /// Ob die Familie installiert ist.
+    /// Schriftdateien, aus denen eine Familie stammt (alle Schnitte, z. B. normal und fett).
+    /// Schriften ohne eigene Datei (aus dem Speicher geladen) fehlen in der Liste.
+    pub fn dateien(&self, family: &str) -> Vec<PathBuf> {
+        let mut dateien: Vec<PathBuf> = self
+            .db
+            .faces()
+            .filter(|f| f.families.iter().any(|(n, _)| n.eq_ignore_ascii_case(family)))
+            .filter_map(|f| match &f.source {
+                fontdb::Source::File(p) | fontdb::Source::SharedFile(p, _) => Some(p.clone()),
+                _ => None,
+            })
+            .collect();
+        dateien.sort();
+        dateien.dedup();
+        dateien
+    }
+
     pub fn hat_familie(&self, family: &str) -> bool {
         has_family(&self.db, family)
     }

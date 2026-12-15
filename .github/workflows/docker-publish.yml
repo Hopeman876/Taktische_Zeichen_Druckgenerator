@@ -1,0 +1,198 @@
+name: Docker-Images (Druckgenerator und Spiele-Server) bauen und zu GHCR pushen
+
+# Aus einem Dockerfile entstehen zwei Images (Ziele `web` und `spiele`):
+#   ghcr.io/<owner>/taktische-zeichen-druckgenerator-web   Druckgenerator im Browser
+#   ghcr.io/<owner>/taktische-zeichen-spiele               Spiele-Server mit Online-Bingo
+# Beide entstehen jeweils:
+#   * bei jedem Push auf development und claude/** (Tag = Zweigname, z. B. :development),
+#   * beim Release aus build.yml (Aufruf als wiederverwendbarer Workflow, Eingabe "release_tag"):
+#     Tags :<version> und :latest. Ein Tag, den der Release-Job mit GITHUB_TOKEN anlegt,
+#     startet selbst keine Workflows - deshalb der direkte Aufruf.
+#   * alle zwei Wochen: das letzte Release wird neu gebaut, damit Sicherheitsupdates der Basis
+#     auch ohne neues Release ankommen. GitHub-Cron kennt kein "alle zwei Wochen" - der
+#     Zeitplan feuert woechentlich, der Job "zeitplan" laesst jede zweite Woche aus.
+#   * manuell ueber "Run workflow" (gewaehlter Zweig oder letztes Release).
+on:
+  push:
+    branches:
+      - development
+      - "claude/**"
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "deploy/**"
+  schedule:
+    # Montags frueh (UTC), wirksam nur in geraden Wochen (siehe Job "zeitplan").
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Letztes Release neu bauen (wie der Zeitplan-Lauf) statt des gewaehlten Zweigs"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      release_tag:
+        description: "Versions-Tag des Releases, z. B. v2.1.0"
+        type: string
+        required: true
+
+concurrency:
+  group: docker-${{ github.ref }}-${{ inputs.release_tag || 'zweig' }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  # Nur beim Zeitplan relevant: baut in jeder zweiten Woche. Gezaehlt wird in ganzen Wochen seit
+  # 1970 statt nach Kalenderwoche - sonst laegen zum Jahreswechsel (KW 53 -> KW 1) zwei
+  # ungerade Wochen hintereinander.
+  zeitplan:
+    runs-on: ubuntu-latest
+    outputs:
+      faellig: ${{ steps.pruefen.outputs.faellig }}
+    steps:
+      - id: pruefen
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || [ $(( $(date -u +%s) / 604800 % 2 )) -eq 0 ]; then
+            echo "faellig=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "faellig=false" >> "$GITHUB_OUTPUT"
+            echo "Ungerade Woche - kein Neubau." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  build-and-push:
+    needs: zeitplan
+    if: needs.zeitplan.outputs.faellig == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ziel: web
+            image: taktische-zeichen-druckgenerator-web
+          - ziel: spiele
+            image: taktische-zeichen-spiele
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Zu bauenden Stand bestimmen
+        id: stand
+        env:
+          # Beim Aufruf aus build.yml ist github.event_name das Ereignis des Aufrufers;
+          # erkennbar ist der Aufruf nur an der Eingabe release_tag.
+          AUFRUF_RELEASE: ${{ inputs.release_tag || '' }}
+          LETZTES_RELEASE: ${{ github.event_name == 'schedule' || inputs.release == true }}
+        run: |
+          set -euo pipefail
+          TAG=""
+          if [ -n "${AUFRUF_RELEASE}" ]; then
+            TAG="${AUFRUF_RELEASE}"
+            # Der Tag entsteht im aufrufenden Lauf gerade erst - frisch holen
+            git fetch --quiet --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          elif [ "${LETZTES_RELEASE}" = "true" ]; then
+            TAG=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -v -- '-' | head -n1 || true)
+            [ -n "$TAG" ] || { echo "Kein Versions-Tag gefunden."; exit 1; }
+          fi
+          if [ -n "$TAG" ]; then
+            git checkout --quiet "$TAG"
+            echo "release=$TAG" >> "$GITHUB_OUTPUT"
+            echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          fi
+          # Cache-Schluessel der Update-Schicht (ARG APT_STAND): wechselt alle zwei Wochen.
+          echo "woche=z$(( $(date -u +%s) / 1209600 ))" >> "$GITHUB_OUTPUT"
+          echo "git_sha=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Image-Namespace in Kleinschreibung ermitteln (Vorgabe von GHCR)
+        id: image
+        run: |
+          echo "name=${REGISTRY}/$(echo '${{ github.repository_owner }}/${{ matrix.image }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Bei GHCR anmelden
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags und Labels ermitteln
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.image.outputs.name }}
+          # Vorabversionen (2.1.0-pre-release) bekommen kein :latest
+          tags: |
+            type=semver,pattern={{version}},value=${{ steps.stand.outputs.release }},enable=${{ steps.stand.outputs.release != '' }}
+            type=raw,value=latest,enable=${{ steps.stand.outputs.release != '' && !contains(steps.stand.outputs.release, '-') }}
+            type=ref,event=branch,enable=${{ steps.stand.outputs.release == '' }}
+            type=sha,prefix=sha-,format=short,enable=${{ steps.stand.outputs.release == '' }}
+
+      - name: Image bauen und pushen
+        id: bau
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: ${{ matrix.ziel }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            APT_STAND=${{ steps.stand.outputs.woche }}
+            APP_VERSION=${{ steps.stand.outputs.version }}
+            GIT_SHA=${{ steps.stand.outputs.git_sha }}
+            BUILD_DATE=${{ steps.stand.outputs.build_date }}
+          # Beide Ziele bauen parallel; der Cache beschleunigt spaetere Laeufe
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Image fuer den Scan merken
+        run: echo "${{ steps.image.outputs.name }}@${{ steps.bau.outputs.digest }}" > image.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: image-${{ matrix.ziel }}
+          path: image.txt
+
+  # Rot bei behebbaren HIGH/CRITICAL-Funden, blockiert aber kein Release.
+  # Bewertung der Funde ohne Fix: docs/schwachstellen.md
+  scan:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ziel: [web, spiele]
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: image-${{ matrix.ziel }}
+      - name: Image ermitteln
+        id: image
+        run: echo "ref=$(cat image.txt)" >> "$GITHUB_OUTPUT"
+      - name: Image auf behebbare Schwachstellen pruefen
+        # An einen Commit gebunden (v0.36.0), nicht an ein verschiebbares Tag.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          image-ref: ${{ steps.image.outputs.ref }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          vuln-type: os,library
+          exit-code: "1"

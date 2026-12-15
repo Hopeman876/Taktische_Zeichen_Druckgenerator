@@ -1,0 +1,25 @@
+[package]
+name = "tz-spiele"
+description = "Spiele-Server: Memory, Quiz und Bingo als PDF und Online-Bingo (Betrieb im Container)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+tz-core.workspace = true
+tz-befehle.workspace = true
+tz-server.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true
+chrono.workspace = true
+axum = "0.8.9"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "signal", "sync", "fs"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+getrandom = "0.4.4"
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+tempfile = "3.27.0"
+tower = { version = "0.5.3", features = ["util"] }

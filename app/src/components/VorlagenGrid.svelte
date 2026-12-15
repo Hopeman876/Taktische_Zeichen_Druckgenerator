@@ -1,9 +1,21 @@
 <script lang="ts">
   import { findeKategorie, store } from "../lib/store.svelte";
+  import { filtereVorlagen, SUCHE_VERZOEGERUNG_MS } from "../lib/suche";
   import type { Kategorie, VorlageInfo } from "../lib/types";
   import Miniatur from "./Miniatur.svelte";
+  import VirtuellesRaster from "./VirtuellesRaster.svelte";
 
+  /** Hoehe einer Kachel ueber das quadratische Bild hinaus: Polster, Abstand, zwei Namenszeilen. */
+  const KACHEL_ZUSATZ_PX = 34;
+
+  /** Inhalt des Suchfelds (sofort sichtbar) und der verzoegert uebernommene Suchtext. */
+  let eingabe = $state("");
   let suche = $state("");
+  $effect(() => {
+    const e = eingabe;
+    const t = setTimeout(() => (suche = e), SUCHE_VERZOEGERUNG_MS);
+    return () => clearTimeout(t);
+  });
 
   // Zoom der Kacheln (gespeichert in settings.json -> oberflaeche.vorlagen_zoom)
   const ZOOM_MIN = 64;
@@ -33,11 +45,8 @@
   const kategorie = $derived(
     store.kategoriePfad === "#blanko" ? (store.info?.blanko ?? null) : findeKategorie(store.katalog, store.kategoriePfad),
   );
-  const vorlagen = $derived.by(() => {
-    const alle = sammle(kategorie);
-    const s = suche.trim().toLowerCase();
-    return s ? alle.filter((v) => v.name.toLowerCase().includes(s)) : alle;
-  });
+  const alle = $derived(sammle(kategorie));
+  const vorlagen = $derived(filtereVorlagen(alle, suche));
 
   function schluessel(v: VorlageInfo): string {
     return v.vorlage.art === "datei" ? v.vorlage.pfad : `#${v.vorlage.blanko}`;
@@ -63,9 +72,15 @@
         aria-label="Größe der Vorschaubilder"
       />
     </label>
-    <input type="text" placeholder="Suchen…" bind:value={suche} aria-label="Vorlagen durchsuchen" />
+    <input
+      type="text"
+      placeholder="Suchen…"
+      bind:value={eingabe}
+      onkeydown={(e) => e.key === "Enter" && (suche = eingabe)}
+      aria-label="Vorlagen durchsuchen"
+    />
     <button
-      onclick={() => store.alleHinzufuegen(vorlagen)}
+      onclick={() => store.alleHinzufuegen(filtereVorlagen(alle, eingabe))}
       disabled={vorlagen.length === 0}
       title="Alle angezeigten Vorlagen mit Standard-Parametern zum Auftrag hinzufügen"
     >
@@ -83,8 +98,8 @@
     {#if vorlagen.length === 0}
       <p class="muted leer">Keine Vorlagen in dieser Kategorie.</p>
     {:else}
-      <div class="grid" style:grid-template-columns="repeat(auto-fill, minmax({zoom}px, 1fr))">
-        {#each vorlagen as v (schluessel(v))}
+      <VirtuellesRaster eintraege={vorlagen} {schluessel} minBreite={zoom} zusatzHoehe={KACHEL_ZUSATZ_PX}>
+        {#snippet kachel(v: VorlageInfo)}
           <button
             class="karte"
             class:gewaehlt={gewaehlt === schluessel(v)}
@@ -95,8 +110,8 @@
             <span class="name">{v.name}</span>
             {#if v.format === "png" || v.format === "jpg"}<span class="format">{v.format.toUpperCase()}</span>{/if}
           </button>
-        {/each}
-      </div>
+        {/snippet}
+      </VirtuellesRaster>
     {/if}
   </div>
 </section>
@@ -120,13 +135,13 @@
   .zoom input {
     width: 90px;
   }
-  .grid {
-    display: grid;
-    gap: 8px;
-    padding: 10px;
+  .panel-body {
+    overflow: hidden;
   }
   .karte {
     position: relative;
+    height: 100%;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     gap: 4px;

@@ -16,6 +16,7 @@
 //! verschachtelten SVG-Bildern), und identische Grafiken werden im PDF nur einmal
 //! eingebettet.
 
+pub mod bingo;
 pub mod compose;
 pub mod config;
 pub mod error;
@@ -26,6 +27,7 @@ pub mod grafik;
 pub mod job;
 pub mod katalog;
 pub mod modus;
+pub mod schriftcheck;
 pub mod spiel;
 pub mod svg;
 pub mod units;
