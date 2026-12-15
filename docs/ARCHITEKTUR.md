@@ -159,8 +159,7 @@ Export-Reihenfolge und die Nummerierung in `Hinweise.txt`.
 
 ## Server im Container (Druckgenerator und Spiele-Server)
 
-Zwei getrennte Images aus einem Dockerfile (Ziele `web` und `spiele`), festgelegt in
-`docs/PLAN-SPIELE-SERVER.md`:
+Zwei getrennte Images aus einem Dockerfile (Ziele `web` und `spiele`):
 
 - **`tz-web`** – Druckgenerator im Browser: dieselben Befehle wie die Desktop-App unter
   `POST /api/befehl/<name>`, Startseite `index.html`; Online-Bingo per `ONLINE_BINGO`
@@ -225,7 +224,7 @@ Docker und Actions. Compose-Vorlagen unter `deploy/`.
 ### Online-Bingo (`crates/tz-server/src/bingo.rs`, `db_bingo.rs`, `app/src/bingo/`)
 
 Eine **Spielsitzung** hat einen Leitungs-Link und einen gemeinsamen Teilnahme-Link; darin
-werden nacheinander **Runden** gespielt (Festlegungen: `docs/PLAN-WEB-BINGO.md`, Phase 3).
+werden nacheinander **Runden** gespielt.
 
 - **Links:** Teilnahme-Link und QR-Code nutzen `APP_URL` (öffentliche Adresse hinter dem
   Reverse-Proxy), sonst die aufgerufene Adresse; bei einer Adresse aus dem lokalen Netz warnt

@@ -59,7 +59,8 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
 - [ ] **Praxistest mit den echten Vorlagen** (Inkscape/Illustrator-SVGs, CSS, Masken, Verläufe)
       und Abgleich mit Ausdrucken der Python-Version
 - [ ] Zeitschätzung vor dem Export (bei Vektor meist unnötig, ggf. nur für PNG)
-- [ ] Benutzerhandbuch für die neue Version (Menüpunkt im ?-Menü ist vorbereitet und ausgegraut)
+- [x] Benutzerhandbuch für PC-App, Web-App und Spiele-App (`docs/handbuch/`)
+- [ ] Menüpunkt „Benutzerhandbuch“ im ?-Menü auf das Handbuch verlinken (noch ausgegraut)
 
 ## Druckvorstufe (CMYK / PDF/X)
 

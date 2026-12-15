@@ -8,8 +8,12 @@
 # "Dependabot alerts" und "Dependabot security updates" aktiv sind.
 version: 2
 updates:
-  # Rust-Workspace (Kern, CLI, Web-Server, Desktop-App). svg2pdf/usvg/resvg nur gemeinsam
-  # anheben (siehe Cargo.toml) - deshalb ein Sammel-PR.
+  # Rust-Workspace (Kern, CLI, Web-Server, Desktop-App).
+  # Sammel-PR nur fuer Minor/Patch; Major-Spruenge kommen einzeln, damit ein inkompatibles
+  # Update nicht alle anderen blockiert.
+  # svg2pdf ist an bestimmte usvg/resvg/pdf-writer-Versionen gebunden (siehe Cargo.toml).
+  # Diese drei werden ignoriert und nur gemeinsam mit einem neuen svg2pdf von Hand angehoben;
+  # svg2pdf selbst bleibt drin, damit ein neues Release als PR auffaellt.
   - package-ecosystem: cargo
     directory: "/"
     target-branch: development
@@ -22,8 +26,15 @@ updates:
     groups:
       rust:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: usvg
+      - dependency-name: resvg
+      - dependency-name: pdf-writer
 
-  # Oberflaeche (Svelte, Vite, Tauri-API)
+  # Oberflaeche (Svelte, Vite, Tauri-API). Sammel-PR nur fuer Minor/Patch, Major-Spruenge einzeln.
+  # TypeScript 7 (nativer Compiler) vorerst ignoriert: svelte-check unterstuetzt es erst ab 7.1
+  # und das Zusammenspiel ist ungetestet. Bei Bedarf von Hand anheben.
   - package-ecosystem: npm
     directory: "/app"
     target-branch: development
@@ -36,6 +47,10 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   # Basis-Images im Dockerfile (Node, Rust, Debian)
   - package-ecosystem: docker
