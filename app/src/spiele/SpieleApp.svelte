@@ -112,6 +112,16 @@
     flex: 1;
     min-height: 0;
   }
+  /* Telefon: die Seite waechst mit dem Inhalt und scrollt als Ganzes */
+  @media (max-width: 760px) {
+    .app {
+      height: auto;
+      min-height: 100%;
+    }
+    .haupt {
+      flex: none;
+    }
+  }
   .meldung {
     position: fixed;
     left: 50%;
