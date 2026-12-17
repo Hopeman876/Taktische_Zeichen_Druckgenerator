@@ -9,6 +9,9 @@
     istLokal,
     kopieren,
     leitungApi,
+    leitungMerken,
+    leitungVergessen,
+    MAX_BEZEICHNUNG,
     MODI,
     teilnahmeLink,
     type Aktion,
@@ -133,6 +136,11 @@
   const verfolgung = folgen(
     api.lesen,
     (a) => {
+      // Erste Antwort: Link fuer die Uebersicht merken, Bezeichnung ins Eingabefeld
+      if (!ansicht) {
+        leitungMerken(a.id, token);
+        bezeichnung = a.bezeichnung;
+      } else if (!bezeichnungAktiv) bezeichnung = a.bezeichnung;
       ansicht = a;
       if (qr === null) void qrLaden(teilnahmeLink(a.teilnahme, a.app_url));
       neueMeldungen(a);
@@ -142,7 +150,10 @@
         blinkenAus();
       }
     },
-    () => (beendet = true),
+    () => {
+      beendet = true;
+      if (ansicht) leitungVergessen(ansicht.id);
+    },
     (f) => (verbindung = f),
   );
   onDestroy(() => {
@@ -178,6 +189,17 @@
     } finally {
       laeuft = false;
     }
+  }
+
+  // Bezeichnung (fuer die Sitzungs-Uebersicht): gespeichert beim Verlassen des Feldes oder mit Enter
+  let bezeichnung = $state("");
+  let bezeichnungAktiv = $state(false);
+
+  async function bezeichnungSpeichern(): Promise<void> {
+    bezeichnungAktiv = false;
+    const neu = bezeichnung.trim();
+    if (!ansicht || neu === ansicht.bezeichnung) return;
+    await aktion({ aktion: "bezeichnung", bezeichnung: neu });
   }
 
   /** Anzeigedauer von „Kopiert ✓“. */
@@ -239,6 +261,18 @@
   <header>
     <h1>Bingo – Spielleitung</h1>
     {#if ansicht}
+      <input
+        class="bezeichnung"
+        type="text"
+        maxlength={MAX_BEZEICHNUNG}
+        placeholder="Bezeichnung (optional)"
+        title="Erscheint in der Übersicht der Spielsitzungen"
+        aria-label="Bezeichnung der Spielsitzung"
+        bind:value={bezeichnung}
+        onfocus={() => (bezeichnungAktiv = true)}
+        onblur={bezeichnungSpeichern}
+        onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      />
       <div class="segment" role="group" aria-label="Modus">
         {#each MODI as m (m.id)}
           <button
@@ -592,6 +626,9 @@
   }
   .segment {
     display: flex;
+  }
+  .bezeichnung {
+    width: min(260px, 100%);
   }
   .segment button {
     border-radius: 0;

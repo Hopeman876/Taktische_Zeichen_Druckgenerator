@@ -59,7 +59,10 @@ export interface RundenAnsicht {
 
 export interface LeitungAnsicht {
   stand: number;
+  /** Kennung der Spielsitzung (fuer die Uebersicht). */
+  id: string;
   modus: BingoModus;
+  bezeichnung: string;
   teilnahme: string;
   teilnehmer: TeilnehmerZeile[];
   runde: RundenAnsicht | null;
@@ -91,6 +94,7 @@ export interface SpielerAnsicht {
 
 export type Aktion =
   | { aktion: "modus"; modus: BingoModus }
+  | { aktion: "bezeichnung"; bezeichnung: string }
   | { aktion: "entfernen"; teilnehmer: number }
   | { aktion: "uebernahme"; teilnehmer: number; erlauben: boolean }
   | { aktion: "starten"; groesse: number; joker: boolean; zeichen: number[] }
@@ -114,7 +118,7 @@ const TEILNAHME_HEADER = "x-bingo-teilnahme";
 const WIEDERHOLEN_MS = 3000;
 
 async function anfrage<T>(
-  methode: "GET" | "POST",
+  methode: "GET" | "POST" | "DELETE",
   pfad: string,
   kopf: Record<string, string>,
   body?: unknown,
@@ -223,10 +227,90 @@ export async function kopieren(text: string): Promise<boolean> {
   return ok;
 }
 
-/** Spielsitzung anlegen (braucht die Anmeldung mit Zugangscode); liefert das Leitungs-Token. */
-export async function sitzungAnlegen(zeichen: SpielZeichen[], modus: BingoModus): Promise<string> {
-  const r = await anfrage<{ leitung: string }>("POST", "/api/bingo/sitzung", {}, { zeichen, modus });
+/** Laengste Bezeichnung einer Spielsitzung (wie MAX_BEZEICHNUNG im Server). */
+export const MAX_BEZEICHNUNG = 60;
+
+/**
+ * Spielsitzung anlegen (braucht die Anmeldung mit Zugangscode); liefert das Leitungs-Token.
+ * Der Leitungslink wird in diesem Browser gemerkt, damit die Uebersicht ihn wieder oeffnen kann.
+ */
+export async function sitzungAnlegen(zeichen: SpielZeichen[], modus: BingoModus, bezeichnung: string): Promise<string> {
+  const r = await anfrage<{ leitung: string; id: string }>("POST", "/api/bingo/sitzung", {}, { zeichen, modus, bezeichnung });
+  leitungMerken(r.id, r.leitung);
   return r.leitung;
+}
+
+/** Zeile der Sitzungs-Uebersicht (Zeiten in Unix-Sekunden). */
+export interface SitzungInfo {
+  id: string;
+  bezeichnung: string;
+  modus: BingoModus;
+  angelegt: number;
+  /** Letzte Aktivitaet. */
+  aktiv: number;
+  teilnehmer: number;
+  runden: number;
+  runde_laeuft: boolean;
+}
+
+export interface SitzungsUebersicht {
+  sitzungen: SitzungInfo[];
+  /** Tage ohne Aktivitaet bis zum automatischen Loeschen. */
+  inaktiv_tage: number;
+}
+
+/** Alle Spielsitzungen (braucht die Anmeldung mit Zugangscode). */
+export function sitzungenLaden(): Promise<SitzungsUebersicht> {
+  return anfrage<SitzungsUebersicht>("GET", "/api/bingo/sitzungen", {});
+}
+
+/** Spielsitzung loeschen (braucht die Anmeldung mit Zugangscode). */
+export async function sitzungLoeschen(id: string): Promise<void> {
+  await anfrage<{ ok: boolean }>("DELETE", `/api/bingo/sitzungen/${encodeURIComponent(id)}`, {});
+  leitungVergessen(id);
+}
+
+// Gemerkte Leitungslinks: nur in diesem Browser (localStorage), nie auf dem Server im Klartext.
+const GEMERKT_SCHLUESSEL = "tzdg-bingo-leitung";
+
+/** Gemerkte Leitungs-Tokens je Sitzungs-Kennung. */
+export function gemerkteLeitungen(): Record<string, string> {
+  try {
+    const wert: unknown = JSON.parse(localStorage.getItem(GEMERKT_SCHLUESSEL) ?? "{}");
+    if (!wert || typeof wert !== "object" || Array.isArray(wert)) return {};
+    return Object.fromEntries(Object.entries(wert).filter((e): e is [string, string] => typeof e[1] === "string"));
+  } catch {
+    return {};
+  }
+}
+
+function gemerktSpeichern(liste: Record<string, string>): void {
+  try {
+    localStorage.setItem(GEMERKT_SCHLUESSEL, JSON.stringify(liste));
+  } catch {
+    // Speicher voll oder gesperrt (privates Fenster): dann eben ohne „Öffnen“
+  }
+}
+
+export function leitungMerken(id: string, token: string): void {
+  const liste = gemerkteLeitungen();
+  if (liste[id] === token) return;
+  gemerktSpeichern({ ...liste, [id]: token });
+}
+
+export function leitungVergessen(id: string): void {
+  const liste = gemerkteLeitungen();
+  if (!(id in liste)) return;
+  delete liste[id];
+  gemerktSpeichern(liste);
+}
+
+/** Gemerkte Links von Sitzungen entfernen, die es nicht mehr gibt. */
+export function gemerkteAbgleichen(vorhanden: string[]): void {
+  const ids = new Set(vorhanden);
+  const liste = gemerkteLeitungen();
+  const bleibt = Object.fromEntries(Object.entries(liste).filter(([id]) => ids.has(id)));
+  if (Object.keys(bleibt).length !== Object.keys(liste).length) gemerktSpeichern(bleibt);
 }
 
 export function leitungApi(token: string) {

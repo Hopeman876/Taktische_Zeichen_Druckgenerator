@@ -12,6 +12,23 @@ use crate::db::{Db, DbErgebnis};
 pub struct Sitzung {
     pub id: String,
     pub modus: String,
+    /// Frei waehlbare Bezeichnung fuer die Uebersicht (leer = keine).
+    pub bezeichnung: String,
+}
+
+/// Zeile der Sitzungs-Uebersicht (ohne Tokens).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct SitzungInfo {
+    pub id: String,
+    pub bezeichnung: String,
+    pub modus: String,
+    /// Unix-Sekunden.
+    pub angelegt: i64,
+    /// Letzte Aktivitaet (Unix-Sekunden).
+    pub aktiv: i64,
+    pub teilnehmer: usize,
+    pub runden: usize,
+    pub runde_laeuft: bool,
 }
 
 /// Ein Teilnehmer einer Spielsitzung.
@@ -126,9 +143,9 @@ pub trait BingoDb {
         self.db().mit(|c| {
             let tx = c.unchecked_transaction()?;
             tx.execute(
-                "INSERT INTO bingo_sitzung (id, leitung_hash, teilnahme_hash, modus, angelegt, aktiv)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
-                params![sitzung.id, leitung_hash, teilnahme_hash, sitzung.modus, jetzt],
+                "INSERT INTO bingo_sitzung (id, leitung_hash, teilnahme_hash, modus, angelegt, aktiv, bezeichnung)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)",
+                params![sitzung.id, leitung_hash, teilnahme_hash, sitzung.modus, jetzt, sitzung.bezeichnung],
             )?;
             for (nr, (name, bild)) in zeichen.iter().enumerate() {
                 tx.execute(
@@ -141,9 +158,12 @@ pub trait BingoDb {
     }
 
     fn bingo_suche(&self, spalte: &str, hash: &str) -> DbErgebnis<Option<Sitzung>> {
-        let sql = format!("SELECT id, modus FROM bingo_sitzung WHERE {spalte} = ?1");
+        let sql = format!("SELECT id, modus, bezeichnung FROM bingo_sitzung WHERE {spalte} = ?1");
         self.db().mit(|c| {
-            c.query_row(&sql, [hash], |r| Ok(Sitzung { id: r.get(0)?, modus: r.get(1)? })).optional()
+            c.query_row(&sql, [hash], |r| {
+                Ok(Sitzung { id: r.get(0)?, modus: r.get(1)?, bezeichnung: r.get(2)? })
+            })
+            .optional()
         })
     }
 
@@ -168,13 +188,56 @@ pub trait BingoDb {
         })
     }
 
-    fn bingo_loeschen(&self, id: &str) -> DbErgebnis<()> {
-        self.db().mit(|c| c.execute("DELETE FROM bingo_sitzung WHERE id = ?1", [id]).map(|_| ()))
+    fn bingo_bezeichnung(&self, id: &str, bezeichnung: &str) -> DbErgebnis<()> {
+        self.db().mit(|c| {
+            c.execute("UPDATE bingo_sitzung SET bezeichnung = ?2 WHERE id = ?1", params![id, bezeichnung])
+                .map(|_| ())
+        })
     }
 
-    /// Loescht Spielsitzungen ohne Aktivitaet seit `grenze`; liefert die Anzahl.
-    fn bingo_aufraeumen(&self, grenze: i64) -> DbErgebnis<usize> {
-        self.db().mit(|c| c.execute("DELETE FROM bingo_sitzung WHERE aktiv < ?1", [grenze]))
+    /// Loescht eine Spielsitzung; `false`, wenn es sie nicht (mehr) gibt.
+    fn bingo_loeschen(&self, id: &str) -> DbErgebnis<bool> {
+        self.db().mit(|c| c.execute("DELETE FROM bingo_sitzung WHERE id = ?1", [id]).map(|n| n > 0))
+    }
+
+    /// Loescht Spielsitzungen ohne Aktivitaet seit `grenze`; liefert ihre Kennungen.
+    fn bingo_aufraeumen(&self, grenze: i64) -> DbErgebnis<Vec<String>> {
+        self.db().mit(|c| {
+            let tx = c.unchecked_transaction()?;
+            let ids = tx
+                .prepare("SELECT id FROM bingo_sitzung WHERE aktiv < ?1")?
+                .query_map([grenze], |r| r.get(0))?
+                .collect::<rusqlite::Result<Vec<String>>>()?;
+            tx.execute("DELETE FROM bingo_sitzung WHERE aktiv < ?1", [grenze])?;
+            tx.commit()?;
+            Ok(ids)
+        })
+    }
+
+    /// Alle Spielsitzungen fuer die Uebersicht, zuletzt aktive zuerst.
+    fn bingo_liste(&self) -> DbErgebnis<Vec<SitzungInfo>> {
+        self.db().mit(|c| {
+            c.prepare(
+                "SELECT s.id, s.bezeichnung, s.modus, s.angelegt, s.aktiv,
+                    (SELECT COUNT(*) FROM bingo_teilnehmer t WHERE t.sitzung_id = s.id),
+                    (SELECT COUNT(*) FROM bingo_runde r WHERE r.sitzung_id = s.id),
+                    EXISTS (SELECT 1 FROM bingo_runde r WHERE r.sitzung_id = s.id AND r.laeuft = 1)
+                 FROM bingo_sitzung s ORDER BY s.aktiv DESC, s.angelegt DESC",
+            )?
+            .query_map([], |r| {
+                Ok(SitzungInfo {
+                    id: r.get(0)?,
+                    bezeichnung: r.get(1)?,
+                    modus: r.get(2)?,
+                    angelegt: r.get(3)?,
+                    aktiv: r.get(4)?,
+                    teilnehmer: zahl(r.get(5)?),
+                    runden: zahl(r.get(6)?),
+                    runde_laeuft: r.get::<_, i64>(7)? != 0,
+                })
+            })?
+            .collect()
+        })
     }
 
     /// Zeichen der Sitzung: (Nummer, Name, Bild als Data-URL).
@@ -413,13 +476,13 @@ impl BingoDb for Db {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bingo::{SCHEMA, SPIELART_SCHEMA};
+    use crate::bingo::{BEZEICHNUNG_SCHEMA, SCHEMA, SPIELART_SCHEMA};
     use crate::db::SITZUNG_SCHEMA;
 
-    const MIGRATIONEN: &[&str] = &[SITZUNG_SCHEMA, SCHEMA, SPIELART_SCHEMA];
+    const MIGRATIONEN: &[&str] = &[SITZUNG_SCHEMA, SCHEMA, SPIELART_SCHEMA, BEZEICHNUNG_SCHEMA];
 
     fn sitzung(db: &Db) -> Sitzung {
-        let s = Sitzung { id: "s1".into(), modus: "vor_ort".into() };
+        let s = Sitzung { id: "s1".into(), modus: "vor_ort".into(), bezeichnung: "Abend".into() };
         let zeichen = vec![("A".to_string(), "data:a".to_string()), ("B".to_string(), "data:b".to_string())];
         db.bingo_anlegen(&s, "lh", "th", 100, &zeichen).unwrap();
         s
@@ -466,7 +529,16 @@ mod tests {
         db.meldung_anlegen(&r, anna, true, 100).unwrap();
         assert_eq!(db.meldungen(r.id).unwrap()[0].name, "Anna");
 
-        db.bingo_loeschen("s1").unwrap();
+        let liste = db.bingo_liste().unwrap();
+        assert_eq!(liste.len(), 1);
+        assert_eq!(liste[0].bezeichnung, "Abend");
+        assert_eq!((liste[0].teilnehmer, liste[0].runden, liste[0].runde_laeuft), (1, 1, true));
+        db.bingo_bezeichnung("s1", "Neu").unwrap();
+        assert_eq!(db.bingo_per_leitung("lh").unwrap().unwrap().bezeichnung, "Neu");
+
+        assert!(db.bingo_loeschen("s1").unwrap());
+        assert!(!db.bingo_loeschen("s1").unwrap(), "zweites Loeschen findet nichts");
+        assert_eq!(db.bingo_liste().unwrap(), vec![]);
         assert_eq!(db.teilnehmer_liste("s1").unwrap(), vec![], "Loeschen entfernt alles");
         assert_eq!(db.karten(r.id).unwrap(), vec![]);
     }
@@ -475,8 +547,9 @@ mod tests {
     fn inaktive_sitzungen_werden_geloescht() {
         let db = Db::im_speicher(MIGRATIONEN).unwrap();
         sitzung(&db);
-        assert_eq!(db.bingo_aufraeumen(100).unwrap(), 0);
+        assert!(db.bingo_aufraeumen(100).unwrap().is_empty());
         db.bingo_aktiv("s1", 50).unwrap();
-        assert_eq!(db.bingo_aufraeumen(100).unwrap(), 1);
+        assert_eq!(db.bingo_aufraeumen(100).unwrap(), vec!["s1".to_string()]);
+        assert_eq!(db.bingo_liste().unwrap(), vec![]);
     }
 }

@@ -63,8 +63,10 @@ Quiz-Spalten stellst du direkt im Spiel ein.
 
 ### Für die Spielleitung
 
-1. Bingo wählen, Zeichen auswählen und **„Online spielen…“** klicken. Es öffnet sich die Seite
+1. Bingo wählen, Zeichen auswählen, optional eine **Bezeichnung** eintragen (z. B.
+   „Ausbildungsabend 12.01.“) und **„Online spielen…“** klicken. Es öffnet sich die Seite
    der Spielleitung. Diese Adresse ist dein **Leitungs-Link**: als Lesezeichen speichern.
+   Die Bezeichnung lässt sich oben auf der Leitungsseite jederzeit ändern.
 2. **Modus** wählen:
    - **Vor Ort:** gezogene Zeichen sieht nur die Spielleitung, z. B. am Beamer.
    - **Verteilt:** gezogene Zeichen erscheinen auch auf allen Handys.
@@ -86,6 +88,13 @@ Quiz-Spalten stellst du direkt im Spiel ein.
 7. Unter demselben Link sind **beliebig viele Runden** möglich.
 8. **„Spielsitzung beenden“** löscht alle Teilnehmer, Karten und Runden; der Link wird ungültig.
    Ohne Aktivität wird eine Spielsitzung nach 7 Tagen automatisch gelöscht.
+
+**Übersicht der Spielsitzungen:** Bei Bingo zeigt **„Sitzungen…“** alle Spielsitzungen mit
+Bezeichnung, Modus, Teilnehmern, Runden, letzter Aktivität und dem Datum des automatischen
+Löschens. Hier lässt sich jede Spielsitzung gezielt **löschen**. **„Öffnen“** erscheint bei
+Spielsitzungen, deren Leitungs-Link dieser Browser kennt (dort angelegt oder als Leitung
+geöffnet); der Server speichert Leitungs-Links nicht im Klartext. Die Übersicht braucht den
+Zugangscode; wer ihn hat, sieht und löscht alle Spielsitzungen.
 
 Wechselt ein Teilnehmer das Gerät, fragt die Leitungsseite nach: **„Erlauben“** oder
 **„Ablehnen“**.
