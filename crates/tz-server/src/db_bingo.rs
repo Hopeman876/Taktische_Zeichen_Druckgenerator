@@ -29,6 +29,8 @@ pub struct SitzungInfo {
     pub teilnehmer: usize,
     pub runden: usize,
     pub runde_laeuft: bool,
+    /// Der Server kennt den Leitungslink: Die Uebersicht kann die Sitzung oeffnen.
+    pub oeffnen: bool,
 }
 
 /// Ein Teilnehmer einer Spielsitzung.
@@ -131,10 +133,12 @@ const RUNDE_SPALTEN: &str = "id, nr, groesse, joker, reihenfolge, gezogen, laeuf
 pub trait BingoDb {
     fn db(&self) -> &Db;
 
-    /// Legt eine Spielsitzung mit ihren Zeichen (Name, Bild als Data-URL) an.
+    /// Legt eine Spielsitzung mit ihren Zeichen (Name, Bild als Data-URL) an. Das Leitungs-Token
+    /// wird mitgespeichert, damit die Uebersicht (mit Zugangscode) die Sitzung oeffnen kann.
     fn bingo_anlegen(
         &self,
         sitzung: &Sitzung,
+        leitung: &str,
         leitung_hash: &str,
         teilnahme_hash: &str,
         jetzt: i64,
@@ -143,9 +147,18 @@ pub trait BingoDb {
         self.db().mit(|c| {
             let tx = c.unchecked_transaction()?;
             tx.execute(
-                "INSERT INTO bingo_sitzung (id, leitung_hash, teilnahme_hash, modus, angelegt, aktiv, bezeichnung)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)",
-                params![sitzung.id, leitung_hash, teilnahme_hash, sitzung.modus, jetzt, sitzung.bezeichnung],
+                "INSERT INTO bingo_sitzung
+                    (id, leitung_hash, teilnahme_hash, modus, angelegt, aktiv, bezeichnung, leitung_token)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6, ?7)",
+                params![
+                    sitzung.id,
+                    leitung_hash,
+                    teilnahme_hash,
+                    sitzung.modus,
+                    jetzt,
+                    sitzung.bezeichnung,
+                    leitung
+                ],
             )?;
             for (nr, (name, bild)) in zeichen.iter().enumerate() {
                 tx.execute(
@@ -173,6 +186,27 @@ pub trait BingoDb {
 
     fn bingo_per_teilnahme(&self, hash: &str) -> DbErgebnis<Option<Sitzung>> {
         self.bingo_suche("teilnahme_hash", hash)
+    }
+
+    /// Traegt das Leitungs-Token nach (Sitzungen von vor dem Speichern des Tokens), sobald die
+    /// Leitung die Sitzung mit ihrem Link oeffnet.
+    fn bingo_leitung_nachtragen(&self, id: &str, leitung: &str) -> DbErgebnis<()> {
+        self.db().mit(|c| {
+            c.execute(
+                "UPDATE bingo_sitzung SET leitung_token = ?2 WHERE id = ?1 AND leitung_token IS NULL",
+                params![id, leitung],
+            )
+            .map(|_| ())
+        })
+    }
+
+    /// Leitungs-Token einer Sitzung: `None`, wenn es die Sitzung nicht gibt, `Some(None)`, wenn
+    /// der Server das Token (noch) nicht kennt.
+    fn bingo_leitung_token(&self, id: &str) -> DbErgebnis<Option<Option<String>>> {
+        self.db().mit(|c| {
+            c.query_row("SELECT leitung_token FROM bingo_sitzung WHERE id = ?1", [id], |r| r.get(0))
+                .optional()
+        })
     }
 
     /// Merkt die letzte Aktivitaet (Grundlage fuer das Loeschen nach 7 Tagen).
@@ -221,7 +255,8 @@ pub trait BingoDb {
                 "SELECT s.id, s.bezeichnung, s.modus, s.angelegt, s.aktiv,
                     (SELECT COUNT(*) FROM bingo_teilnehmer t WHERE t.sitzung_id = s.id),
                     (SELECT COUNT(*) FROM bingo_runde r WHERE r.sitzung_id = s.id),
-                    EXISTS (SELECT 1 FROM bingo_runde r WHERE r.sitzung_id = s.id AND r.laeuft = 1)
+                    EXISTS (SELECT 1 FROM bingo_runde r WHERE r.sitzung_id = s.id AND r.laeuft = 1),
+                    s.leitung_token IS NOT NULL
                  FROM bingo_sitzung s ORDER BY s.aktiv DESC, s.angelegt DESC",
             )?
             .query_map([], |r| {
@@ -234,6 +269,7 @@ pub trait BingoDb {
                     teilnehmer: zahl(r.get(5)?),
                     runden: zahl(r.get(6)?),
                     runde_laeuft: r.get::<_, i64>(7)? != 0,
+                    oeffnen: r.get::<_, i64>(8)? != 0,
                 })
             })?
             .collect()
@@ -476,15 +512,16 @@ impl BingoDb for Db {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bingo::{BEZEICHNUNG_SCHEMA, SCHEMA, SPIELART_SCHEMA};
+    use crate::bingo::{BEZEICHNUNG_SCHEMA, LEITUNG_SCHEMA, SCHEMA, SPIELART_SCHEMA};
     use crate::db::SITZUNG_SCHEMA;
 
-    const MIGRATIONEN: &[&str] = &[SITZUNG_SCHEMA, SCHEMA, SPIELART_SCHEMA, BEZEICHNUNG_SCHEMA];
+    const MIGRATIONEN: &[&str] =
+        &[SITZUNG_SCHEMA, SCHEMA, SPIELART_SCHEMA, BEZEICHNUNG_SCHEMA, LEITUNG_SCHEMA];
 
     fn sitzung(db: &Db) -> Sitzung {
         let s = Sitzung { id: "s1".into(), modus: "vor_ort".into(), bezeichnung: "Abend".into() };
         let zeichen = vec![("A".to_string(), "data:a".to_string()), ("B".to_string(), "data:b".to_string())];
-        db.bingo_anlegen(&s, "lh", "th", 100, &zeichen).unwrap();
+        db.bingo_anlegen(&s, "ltok", "lh", "th", 100, &zeichen).unwrap();
         s
     }
 
@@ -533,6 +570,9 @@ mod tests {
         assert_eq!(liste.len(), 1);
         assert_eq!(liste[0].bezeichnung, "Abend");
         assert_eq!((liste[0].teilnehmer, liste[0].runden, liste[0].runde_laeuft), (1, 1, true));
+        assert!(liste[0].oeffnen);
+        assert_eq!(db.bingo_leitung_token("s1").unwrap(), Some(Some("ltok".into())));
+        assert_eq!(db.bingo_leitung_token("gibt-es-nicht").unwrap(), None);
         db.bingo_bezeichnung("s1", "Neu").unwrap();
         assert_eq!(db.bingo_per_leitung("lh").unwrap().unwrap().bezeichnung, "Neu");
 
@@ -541,6 +581,20 @@ mod tests {
         assert_eq!(db.bingo_liste().unwrap(), vec![]);
         assert_eq!(db.teilnehmer_liste("s1").unwrap(), vec![], "Loeschen entfernt alles");
         assert_eq!(db.karten(r.id).unwrap(), vec![]);
+    }
+
+    #[test]
+    fn leitung_token_wird_nachgetragen() {
+        let db = Db::im_speicher(MIGRATIONEN).unwrap();
+        sitzung(&db);
+        // Sitzung von vor dem Speichern des Tokens
+        db.db().mit(|c| c.execute("UPDATE bingo_sitzung SET leitung_token = NULL", [])).unwrap();
+        assert!(!db.bingo_liste().unwrap()[0].oeffnen);
+        assert_eq!(db.bingo_leitung_token("s1").unwrap(), Some(None));
+        db.bingo_leitung_nachtragen("s1", "ltok").unwrap();
+        db.bingo_leitung_nachtragen("s1", "anderes").unwrap();
+        assert_eq!(db.bingo_leitung_token("s1").unwrap(), Some(Some("ltok".into())), "nur einmal nachtragen");
+        assert!(db.bingo_liste().unwrap()[0].oeffnen);
     }
 
     #[test]

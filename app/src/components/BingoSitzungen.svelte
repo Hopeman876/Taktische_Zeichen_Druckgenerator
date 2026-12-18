@@ -1,10 +1,11 @@
 <script lang="ts">
   // Uebersicht der Online-Bingo-Spielsitzungen (mit Zugangscode): anzeigen, gezielt loeschen und
-  // – wenn dieser Browser den Leitungslink kennt – wieder oeffnen.
+  // als Leitung oeffnen - auf jedem Geraet, sofern der Server oder dieser Browser den Link kennt.
   import {
     fehlerText,
     gemerkteAbgleichen,
     gemerkteLeitungen,
+    leitungHolen,
     leitungsLink,
     MODI,
     sitzungenLaden,
@@ -69,6 +70,25 @@
     await laden();
   }
 
+  async function oeffnen(s: SitzungInfo): Promise<void> {
+    // Fenster sofort oeffnen (sonst blockiert der Browser es nach dem Warten auf den Server)
+    const fenster = window.open("about:blank", "_blank");
+    try {
+      const token = gemerkt[s.id] ?? (await leitungHolen(s.id));
+      gemerkt = gemerkteLeitungen();
+      const link = leitungsLink(token);
+      if (fenster) {
+        fenster.opener = null;
+        fenster.location.href = link;
+      } else {
+        location.href = link;
+      }
+    } catch (e) {
+      fenster?.close();
+      fehler = fehlerText(e);
+    }
+  }
+
   function taste(e: KeyboardEvent): void {
     if (e.key === "Escape" && !store.rueckfrage) schliessen();
   }
@@ -107,8 +127,8 @@
                 </span>
               </div>
               <div class="knoepfe">
-                {#if gemerkt[s.id]}
-                  <a class="button" href={leitungsLink(gemerkt[s.id])} target="_blank" rel="noopener">Öffnen</a>
+                {#if gemerkt[s.id] || s.oeffnen}
+                  <button onclick={() => oeffnen(s)} title="Spielleitung in einem neuen Tab öffnen">Öffnen</button>
                 {/if}
                 <button class="gefahr" onclick={() => loeschen(s)} disabled={laeuft}>Löschen</button>
               </div>
@@ -117,8 +137,9 @@
         </ul>
       {/if}
       <p class="muted klein">
-        „Öffnen“ gibt es nur für Spielsitzungen, deren Leitungslink dieser Browser kennt (hier angelegt oder hier als
-        Leitung geöffnet). Der Server speichert die Links nicht im Klartext.
+        „Öffnen“ startet die Spielleitung auf diesem Gerät, auch wenn die Sitzung woanders angelegt wurde. Fehlt der
+        Knopf, stammt die Sitzung aus einer älteren Version: Einmal über den ursprünglichen Leitungslink geöffnet, geht
+        es danach auch hier.
       </p>
     </div>
 
@@ -211,20 +232,6 @@
   }
   .gefahr {
     color: var(--danger);
-  }
-  a.button {
-    display: inline-flex;
-    align-items: center;
-    padding: 5px 11px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    color: inherit;
-    text-decoration: none;
-    background: var(--panel);
-    white-space: nowrap;
-  }
-  a.button:hover {
-    border-color: var(--accent);
   }
   p {
     margin: 0;

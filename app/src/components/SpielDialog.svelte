@@ -3,6 +3,7 @@
   import { api, fehlerText, istSpieleServer, istWeb, zeichenSets, type ZeichenSet } from "../lib/api";
   import { leitungsLink, MAX_BEZEICHNUNG, MODI as BINGO_MODI, sitzungAnlegen, type BingoModus } from "../lib/bingo";
   import BingoSitzungen from "./BingoSitzungen.svelte";
+  import ZeichenSetsVerwalten from "./ZeichenSetsVerwalten.svelte";
   import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
   import { spiel, vorlagenSchluessel } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
@@ -82,17 +83,12 @@
     }
   }
 
-  async function setLoeschen(): Promise<void> {
-    const s = sets.find((x) => x.id === setId);
-    if (!s || !(await store.bestaetigen("Set löschen", `Set „${s.name}“ löschen? Die Auswahl bleibt erhalten.`, "Löschen"))) return;
-    try {
-      await zeichenSets.loeschen(s.id);
-      setId = null;
-      setMeldung = `Set „${s.name}“ gelöscht`;
-      await setsLaden();
-    } catch (e) {
-      setMeldung = fehlerText(e);
-    }
+  let setsVerwaltenOffen = $state(false);
+
+  /** Nach Umbenennen/Loeschen in der Verwaltung: Liste neu laden, Auswahl ggf. zuruecksetzen. */
+  async function setsGeaendert(): Promise<void> {
+    await setsLaden();
+    if (setId !== null && !sets.some((x) => x.id === setId)) setId = null;
   }
 
   /** Aufloesung der Seitenvorschau und der vergroesserten Ansicht (dpi). */
@@ -672,9 +668,14 @@
             >
               Als Set speichern…
             </button>
-            {#if setId !== null}
-              <button class="ghost" onclick={setLoeschen} title="Gewähltes Set löschen">Set löschen</button>
-            {/if}
+            <button
+              class="ghost"
+              onclick={() => (setsVerwaltenOffen = true)}
+              disabled={sets.length === 0 || exportLaeuft}
+              title="Gespeicherte Sets umbenennen oder löschen"
+            >
+              Sets verwalten…
+            </button>
           </div>
           {#if setSpeichernOffen}
             <form class="leiste sets" onsubmit={setSpeichern}>
@@ -845,6 +846,9 @@
   <ZufallDialog schliessen={() => (zufallOffen = false)} />
 {/if}
 
+{#if setsVerwaltenOffen}
+  <ZeichenSetsVerwalten schliessen={() => (setsVerwaltenOffen = false)} geaendert={setsGeaendert} />
+{/if}
 {#if sitzungenOffen}
   <BingoSitzungen schliessen={() => (sitzungenOffen = false)} />
 {/if}

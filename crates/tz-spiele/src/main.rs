@@ -18,8 +18,14 @@ use tz_server::server::{self, Programm};
 use tz_server::Geteilt;
 
 /// Schema der Datenbank (nur anhaengen, nie aendern).
-pub const MIGRATIONEN: &[&str] =
-    &[SITZUNG_SCHEMA, bingo::SCHEMA, sets::SCHEMA, bingo::SPIELART_SCHEMA, bingo::BEZEICHNUNG_SCHEMA];
+pub const MIGRATIONEN: &[&str] = &[
+    SITZUNG_SCHEMA,
+    bingo::SCHEMA,
+    sets::SCHEMA,
+    bingo::SPIELART_SCHEMA,
+    bingo::BEZEICHNUNG_SCHEMA,
+    bingo::LEITUNG_SCHEMA,
+];
 
 /// Startseite der Oberflaeche im `STATIC_DIR`.
 const STARTSEITE: &str = "spiele.html";
@@ -381,6 +387,15 @@ mod tests {
         let eintrag = liste.iter().find(|s| s["id"] == id.as_str()).unwrap();
         assert_eq!(eintrag["bezeichnung"], "Ausbildung");
         assert!(eintrag.get("leitung").is_none(), "keine Links in der Übersicht");
+        assert_eq!(eintrag["oeffnen"], true);
+
+        let link = format!("/api/bingo/sitzungen/{id}/leitung");
+        let r = anfrage(&app, "GET", &link, None, "").await;
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED, "Leitungslink nur mit Zugangscode");
+        let r = json(anfrage(&app, "GET", &link, Some(&cookie), "").await).await;
+        assert_eq!(r["leitung"], leitung.as_str(), "Übersicht öffnet die Sitzung auf jedem Gerät");
+        let r = anfrage(&app, "GET", "/api/bingo/sitzungen/gibt-es-nicht/leitung", Some(&cookie), "").await;
+        assert_eq!(r.status(), StatusCode::NOT_FOUND);
 
         let r = anfrage(&app, "DELETE", &format!("/api/bingo/sitzungen/{id}"), None, "").await;
         assert_eq!(r.status(), StatusCode::UNAUTHORIZED);

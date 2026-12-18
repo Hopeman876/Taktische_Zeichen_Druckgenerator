@@ -10,12 +10,14 @@
   let schriften = $state<string[]>([]);
   let pruefenOffen = $state(false);
   let fehler = $state<string[]>([]);
+  let meldung = $state<string | null>(null);
   api
     .schriften()
     .then((s) => (schriften = [...s].sort((a, b) => a.localeCompare(b))))
     .catch((e) => (fehler = [fehlerText(e)]));
 
   async function geaendert(): Promise<void> {
+    meldung = null;
     try {
       fehler = await api.configPruefen($state.snapshot(store.config));
       if (fehler.length === 0) store.speichern();
@@ -24,12 +26,22 @@
     }
   }
 
-  function werkseinstellungen(): void {
+  async function standardSetzen(): Promise<void> {
     const w = store.info?.werkseinstellungen;
-    if (!w) return;
+    if (!w) {
+      fehler = ["Die Standardeinstellungen sind nicht verfügbar. Bitte die Seite neu laden."];
+      return;
+    }
+    const ok = await store.bestaetigen(
+      "Auf Standardeinstellungen setzen",
+      "Kartengröße, Seitenrand, Schrift sowie Feldgröße, Joker, Spielerkarten und Quiz-Spalten auf die Standardwerte setzen?",
+      "Zurücksetzen",
+    );
+    if (!ok) return;
     store.config.spiel = structuredClone($state.snapshot(w.spiel));
     store.config.text.font_family = w.text.font_family;
-    void geaendert();
+    await geaendert();
+    if (fehler.length === 0) meldung = "Die Einstellungen der Spiele stehen wieder auf den Standardwerten.";
   }
 </script>
 
@@ -65,9 +77,10 @@
         kommen aus dem eingebundenen Schriften-Ordner ({schriften.length} Familien geladen).
       </p>
       {#each fehler as f, i (i)}<div class="hinweis fehler">{f}</div>{/each}
+      {#if meldung}<div class="hinweis" role="status">{meldung}</div>{/if}
     </div>
     <footer>
-      <button onclick={werkseinstellungen}>Werkseinstellungen</button>
+      <button onclick={standardSetzen}>Auf Standardeinstellungen setzen</button>
       <button onclick={() => (pruefenOffen = true)}>Schriften prüfen…</button>
       <span class="spacer"></span>
       <button class="primary" onclick={schliessen}>Fertig</button>
@@ -110,6 +123,7 @@
   }
   footer {
     border-top: 1px solid var(--border);
+    flex-wrap: wrap;
   }
   h3 {
     margin: 0;
