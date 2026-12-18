@@ -229,7 +229,10 @@ werden nacheinander **Runden** gespielt.
 - **Links:** Teilnahme-Link und QR-Code nutzen `APP_URL` (öffentliche Adresse hinter dem
   Reverse-Proxy), sonst die aufgerufene Adresse; bei einer Adresse aus dem lokalen Netz warnt
   die Leitungsseite. Kopieren funktioniert auch über `http://` (Ersatzweg ohne Clipboard-API).
-- **Tokens:** 256 Bit Zufall, in der Datenbank nur als SHA-256-Hash. Im Browser stehen sie nur
+- **Tokens:** 256 Bit Zufall, gesucht wird per SHA-256-Hash. Das Leitungs-Token steht
+  zusätzlich in `leitung_token` (Schema `LEITUNG_SCHEMA`), damit die Übersicht mit Zugangscode
+  jede Sitzung öffnen kann; ältere Sitzungen bekommen es nachgetragen, sobald die Leitung sie
+  mit ihrem Link öffnet. Wer den Zugangscode hat, darf ohnehin jede Sitzung löschen. Im Browser stehen sie nur
   im URL-Fragment (`/bingo#l=…`, `/bingo#t=…`) und gehen als Header (`x-bingo-leitung`,
   `x-bingo-teilnahme`) an den Server – so landen sie weder in Logs noch in Referrern, und die
   eigenen Header schützen zugleich vor CSRF. Das Teilnahme-Token wird aus dem Leitungs-Token
@@ -265,7 +268,9 @@ werden nacheinander **Runden** gespielt.
   Aufräumlauf löscht Sitzungen ohne Aktivität seit 7 Tagen (Aktivität = Änderung, nicht
   bloßes Zuschauen). Alle Wege (Leitung, Übersicht, Aufräumen) laufen über
   `sitzung_loeschen`/`Staende::entfernen`, damit auch der Live-Zähler im Speicher verschwindet.
-- **Übersicht:** `GET /api/bingo/sitzungen` und `DELETE /api/bingo/sitzungen/{id}` nur mit
-  Zugangscode; liefert Bezeichnung, Zähler und Zeiten, nie Tokens. Die Bezeichnung (Schema
-  `BEZEICHNUNG_SCHEMA`) setzt die Leitung per Aktion `bezeichnung`. „Öffnen“ nutzt Leitungs-
-  Tokens, die der Browser in `localStorage` (`tzdg-bingo-leitung`, je Sitzungs-Kennung) merkt.
+- **Übersicht:** `GET /api/bingo/sitzungen`, `GET /api/bingo/sitzungen/{id}/leitung` und
+  `DELETE /api/bingo/sitzungen/{id}` nur mit Zugangscode. Die Liste liefert Bezeichnung, Zähler,
+  Zeiten und `oeffnen` (Token bekannt), nie Tokens; das Token gibt es erst beim Klick auf
+  „Öffnen“ einzeln. Die Bezeichnung (Schema `BEZEICHNUNG_SCHEMA`) setzt die Leitung per Aktion
+  `bezeichnung`. Der Browser merkt sich geöffnete Leitungs-Tokens zusätzlich in `localStorage`
+  (`tzdg-bingo-leitung`, je Sitzungs-Kennung).

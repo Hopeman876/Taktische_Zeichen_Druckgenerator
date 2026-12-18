@@ -251,6 +251,8 @@ export interface SitzungInfo {
   teilnehmer: number;
   runden: number;
   runde_laeuft: boolean;
+  /** Der Server kennt den Leitungslink: „Öffnen“ geht auf jedem Gerät. */
+  oeffnen: boolean;
 }
 
 export interface SitzungsUebersicht {
@@ -264,13 +266,23 @@ export function sitzungenLaden(): Promise<SitzungsUebersicht> {
   return anfrage<SitzungsUebersicht>("GET", "/api/bingo/sitzungen", {});
 }
 
+/**
+ * Leitungs-Token einer Spielsitzung vom Server holen (braucht die Anmeldung mit Zugangscode)
+ * und in diesem Browser merken.
+ */
+export async function leitungHolen(id: string): Promise<string> {
+  const r = await anfrage<{ leitung: string }>("GET", `/api/bingo/sitzungen/${encodeURIComponent(id)}/leitung`, {});
+  leitungMerken(id, r.leitung);
+  return r.leitung;
+}
+
 /** Spielsitzung loeschen (braucht die Anmeldung mit Zugangscode). */
 export async function sitzungLoeschen(id: string): Promise<void> {
   await anfrage<{ ok: boolean }>("DELETE", `/api/bingo/sitzungen/${encodeURIComponent(id)}`, {});
   leitungVergessen(id);
 }
 
-// Gemerkte Leitungslinks: nur in diesem Browser (localStorage), nie auf dem Server im Klartext.
+// Gemerkte Leitungslinks in diesem Browser (localStorage): Oeffnen ohne Anfrage an den Server.
 const GEMERKT_SCHLUESSEL = "tzdg-bingo-leitung";
 
 /** Gemerkte Leitungs-Tokens je Sitzungs-Kennung. */

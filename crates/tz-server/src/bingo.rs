@@ -334,6 +334,7 @@ pub async fn anlegen(State(z): State<Geteilt>, Json(a): Json<NeueSitzung>) -> Er
     let teilnahme = teilnahme_token(&leitung);
     z.db.bingo_anlegen(
         &sitzung,
+        &leitung,
         &hash_hex(leitung.as_bytes()),
         &hash_hex(teilnahme.as_bytes()),
         jetzt(),
@@ -486,6 +487,9 @@ pub async fn leitung_lesen(
     Query(q): Query<StandAbfrage>,
 ) -> Ergebnis<Json<LeitungAnsicht>> {
     let (s, token) = leitung(&z, &headers)?;
+    if q.stand.is_none() {
+        z.db.bingo_leitung_nachtragen(&s.id, &token).map_err(intern)?;
+    }
     let stand = z.bingo.abwarten(&s.id, q.stand).await;
     // Nach dem Warten neu lesen: die Sitzung kann inzwischen beendet sein
     let s =
@@ -890,6 +894,20 @@ pub async fn uebersicht(State(z): State<Geteilt>) -> Ergebnis<Json<Uebersicht>> 
     Ok(Json(Uebersicht { sitzungen, inaktiv_tage: INAKTIV_TAGE }))
 }
 
+/// `GET /api/bingo/sitzungen/{id}/leitung`: Leitungs-Token, damit die Uebersicht jede Sitzung
+/// oeffnen kann, auch auf einem anderen Geraet als dem, auf dem sie angelegt wurde.
+pub async fn uebersicht_leitung(State(z): State<Geteilt>, Path(id): Path<String>) -> Ergebnis<Response> {
+    match z.db.bingo_leitung_token(&id).map_err(intern)? {
+        Some(Some(leitung)) => Ok(Json(serde_json::json!({ "leitung": leitung })).into_response()),
+        Some(None) => Err(fehler(
+            StatusCode::NOT_FOUND,
+            "Der Leitungslink dieser Spielsitzung ist dem Server nicht bekannt. Öffne sie einmal über den \
+             ursprünglichen Leitungslink, danach geht es auch hier.",
+        )),
+        None => Err(nicht_gefunden()),
+    }
+}
+
 /// `DELETE /api/bingo/sitzungen/{id}`: Spielsitzung aus der Uebersicht loeschen.
 pub async fn uebersicht_loeschen(State(z): State<Geteilt>, Path(id): Path<String>) -> Ergebnis<Response> {
     if sitzung_loeschen(&z, &id).map_err(intern)? {
@@ -962,6 +980,10 @@ pub const SPIELART_SCHEMA: &str =
 pub const BEZEICHNUNG_SCHEMA: &str =
     "ALTER TABLE bingo_sitzung ADD COLUMN bezeichnung TEXT NOT NULL DEFAULT ''";
 
+/// Leitungs-Token je Sitzung, damit die Uebersicht (mit Zugangscode) jede Sitzung oeffnen kann.
+/// Bestehende Sitzungen: leer, bis die Leitung sie einmal mit ihrem Link oeffnet.
+pub const LEITUNG_SCHEMA: &str = "ALTER TABLE bingo_sitzung ADD COLUMN leitung_token TEXT";
+
 /// Routen des Online-Bingos: (mit Anmeldung, ohne Anmeldung). Die Leitung weist sich per
 /// Token im Header aus, Teilnehmer per Link-Token und Geraete-Cookie.
 pub fn routen(z: Geteilt) -> (Router, Router) {
@@ -969,6 +991,7 @@ pub fn routen(z: Geteilt) -> (Router, Router) {
         .route("/api/bingo/sitzung", post(anlegen))
         .route("/api/bingo/sitzungen", get(uebersicht))
         .route("/api/bingo/sitzungen/{id}", axum::routing::delete(uebersicht_loeschen))
+        .route("/api/bingo/sitzungen/{id}/leitung", get(uebersicht_leitung))
         .with_state(z.clone());
     let oeffentlich = Router::new()
         .route("/api/bingo/leitung", get(leitung_lesen))

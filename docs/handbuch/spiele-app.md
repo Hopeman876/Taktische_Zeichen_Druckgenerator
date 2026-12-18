@@ -50,14 +50,17 @@ Die App weist darauf hin, wenn für ein Spiel zu wenige oder zu viele Zeichen ge
 ### Zeichen-Sets
 
 Eine Auswahl lässt sich mit **„Als Set speichern…“** unter einem Namen ablegen (z. B.
-„Grundausbildung“) und später über **„Set laden“** wieder holen. Sets gelten für alle mit dem
-Zugangscode. Fehlt eine Vorlage später, wird sie beim Laden gemeldet und übersprungen.
+„Grundausbildung“) und später über **„Set laden“** wieder holen. **„Sets verwalten…“** zeigt
+alle gespeicherten Sets zum **Umbenennen** und **Löschen**, ohne dass du sie vorher laden musst.
+Sets gelten für alle mit dem Zugangscode. Fehlt eine Vorlage später, wird sie beim Laden
+gemeldet und übersprungen.
 
 ### Einstellungen
 
 Knopf **„Einstellungen“**: Kartengröße und Seitenrand für Memory, Schrift der Namen,
-**„Schriften prüfen…“** und „Werkseinstellungen“. Feldgröße, Joker, Spielerkarten und
-Quiz-Spalten stellst du direkt im Spiel ein.
+**„Schriften prüfen…“** und **„Auf Standardeinstellungen setzen“** (nach einer Rückfrage
+stehen alle Spiel-Einstellungen wieder auf den Standardwerten). Feldgröße, Joker, Spielerkarten
+und Quiz-Spalten stellst du direkt im Spiel ein.
 
 ## Online-Bingo
 
@@ -91,10 +94,11 @@ Quiz-Spalten stellst du direkt im Spiel ein.
 
 **Übersicht der Spielsitzungen:** Bei Bingo zeigt **„Sitzungen…“** alle Spielsitzungen mit
 Bezeichnung, Modus, Teilnehmern, Runden, letzter Aktivität und dem Datum des automatischen
-Löschens. Hier lässt sich jede Spielsitzung gezielt **löschen**. **„Öffnen“** erscheint bei
-Spielsitzungen, deren Leitungs-Link dieser Browser kennt (dort angelegt oder als Leitung
-geöffnet); der Server speichert Leitungs-Links nicht im Klartext. Die Übersicht braucht den
-Zugangscode; wer ihn hat, sieht und löscht alle Spielsitzungen.
+Löschens. Hier lässt sich jede Spielsitzung gezielt **löschen** oder mit **„Öffnen“** als
+Leitung in einem neuen Tab öffnen, auch auf einem anderen Gerät als dem, auf dem sie angelegt
+wurde. Fehlt „Öffnen“, stammt die Spielsitzung aus einer älteren Version: Einmal über den
+ursprünglichen Leitungs-Link geöffnet, geht es danach auch hier. Die Übersicht braucht den
+Zugangscode; wer ihn hat, sieht, öffnet und löscht alle Spielsitzungen.
 
 Wechselt ein Teilnehmer das Gerät, fragt die Leitungsseite nach: **„Erlauben“** oder
 **„Ablehnen“**.

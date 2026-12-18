@@ -37,6 +37,7 @@ const MIGRATIONEN: &[&str] = &[
     bingo::SCHEMA,
     bingo::SPIELART_SCHEMA,
     bingo::BEZEICHNUNG_SCHEMA,
+    bingo::LEITUNG_SCHEMA,
 ];
 
 fn router(z: Arc<tz_server::Basis>) -> Router {
