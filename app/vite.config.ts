@@ -12,8 +12,8 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     // Zwei Einstiege: Druckgenerator (Desktop-App und tz-web) und Spiele-Server (tz-spiele)
-    rollupOptions: {
-      input: { index: resolve(__dirname, "index.html"), spiele: resolve(__dirname, "spiele.html") },
+    rolldownOptions: {
+      input: { index: resolve(import.meta.dirname, "index.html"), spiele: resolve(import.meta.dirname, "spiele.html") },
     },
   },
 });
