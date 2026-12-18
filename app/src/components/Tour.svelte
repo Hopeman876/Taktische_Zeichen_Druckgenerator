@@ -1,17 +1,26 @@
 <script lang="ts">
   // Einfuehrungstour: hebt nacheinander Bereiche hervor (data-tour="...") und erklaert sie.
-  import { TOUR_SCHRITTE, type TourDialog } from "../lib/tour";
+  import { spiel } from "../lib/spiel.svelte";
+  import { store } from "../lib/store.svelte";
+  import { TOUR_SCHRITTE, type TourDialog, type TourSchritt } from "../lib/tour";
 
   let {
     ende,
-    dialogSetzen,
+    dialogSetzen = () => {},
     ersterStart = false,
+    schritte: alleSchritte = TOUR_SCHRITTE,
   }: {
     ende: (nichtMehrZeigen: boolean) => void;
     /** Oeffnet den Dialog eines Schritts bzw. schliesst ihn (null), wenn der Schritt keinen braucht. */
-    dialogSetzen: (d: TourDialog | null) => void;
+    dialogSetzen?: (d: TourDialog | null) => void;
     ersterStart?: boolean;
+    /** Schritte der Tour (Standard: Druckgenerator). */
+    schritte?: TourSchritt[];
   } = $props();
+
+  // Schritte zu Funktionen, die es hier nicht gibt, fallen weg (einmal beim Start)
+  const onlineBingo = store.info?.online_bingo ?? false;
+  const liste = $derived(alleSchritte.filter((s) => !s.nurOnlineBingo || onlineBingo));
 
   const ABSTAND_PX = 12;
   const KARTE_BREITE_PX = 340;
@@ -23,8 +32,8 @@
   let karteEl: HTMLDivElement | undefined = $state();
   let kartePos = $state({ links: 0, oben: 0 });
 
-  const schritt = $derived(TOUR_SCHRITTE[index]);
-  const letzter = $derived(index === TOUR_SCHRITTE.length - 1);
+  const schritt = $derived(liste[index]);
+  const letzter = $derived(index === liste.length - 1);
 
   function messen(): void {
     const el = schritt.ziel ? document.querySelector(`[data-tour="${schritt.ziel}"]`) : null;
@@ -51,6 +60,7 @@
     void index;
     void karteEl;
     dialogSetzen(schritt.dialog ?? null);
+    if (schritt.spielart && spiel.art !== schritt.spielart) spiel.art = schritt.spielart;
     // nach dem Rendern messen (zwei Frames, damit ein gerade geoeffneter Dialog schon steht)
     requestAnimationFrame(() => requestAnimationFrame(messen));
   });
@@ -82,7 +92,7 @@
     <div class="abdunkeln"></div>
   {/if}
   <div class="karte" bind:this={karteEl} style:left="{kartePos.links}px" style:top="{kartePos.oben}px" style:width="{KARTE_BREITE_PX}px">
-    <div class="schritt muted">Schritt {index + 1} von {TOUR_SCHRITTE.length}</div>
+    <div class="schritt muted">Schritt {index + 1} von {liste.length}</div>
     <h3 id="tour-titel">{schritt.titel}</h3>
     <p>{schritt.text}</p>
     {#if ersterStart}

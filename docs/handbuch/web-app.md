@@ -31,7 +31,7 @@ seit dem ersten Fehlversuch vergangen sind.
 | Sessions | „Session speichern…“ lädt die Datei herunter, „Session öffnen…“ lädt sie hoch |
 | Einstellungen | gelten für **alle**, die mit dem Zugangscode arbeiten |
 | Schriften | nur die Schriften im `SCHRIFTEN_DIR` des Servers |
-| Online-Bingo | im Dialog „Spiele…“, falls der Administrator es eingeschaltet hat |
+| Online-Bingo | im Dialog „Spiele…“, falls der Administrator es eingeschaltet hat; die Einführungstour erklärt dann auch „Online spielen…“ und „Sitzungen…“ |
 
 ## Am Telefon
 

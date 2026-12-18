@@ -20,6 +20,14 @@ Wer was braucht:
 Adresse aufrufen (im LAN z. B. `http://<NAS-IP>:18947`), Zugangscode eingeben. Danach öffnet
 sich direkt die Spieleseite.
 
+Beim ersten Besuch führt eine kurze **Einführungstour** durch die Spieleseite: Spielart, Auswahl,
+Zeichen-Sets, Drucken, Online-Bingo mit Spielsitzungen und Einstellungen. Der Knopf **„Tour“**
+oben startet sie jederzeit wieder. Ob sie schon gesehen wurde, merkt sich jeder Browser selbst.
+
+<p align="center">
+  <img src="../bilder/spiele_tour.png" alt="Einführungstour der Spiele-App beim Schritt Zeichen-Sets" width="800">
+</p>
+
 ## Spiele drucken
 
 <p align="center">
@@ -55,12 +63,20 @@ alle gespeicherten Sets zum **Umbenennen** und **Löschen**, ohne dass du sie vo
 Sets gelten für alle mit dem Zugangscode. Fehlt eine Vorlage später, wird sie beim Laden
 gemeldet und übersprungen.
 
+<p align="center">
+  <img src="../bilder/spiele_sets.png" alt="Dialog Zeichen-Sets verwalten mit Umbenennen und Löschen je Set" width="800">
+</p>
+
 ### Einstellungen
 
 Knopf **„Einstellungen“**: Kartengröße und Seitenrand für Memory, Schrift der Namen,
 **„Schriften prüfen…“** und **„Auf Standardeinstellungen setzen“** (nach einer Rückfrage
 stehen alle Spiel-Einstellungen wieder auf den Standardwerten). Feldgröße, Joker, Spielerkarten
 und Quiz-Spalten stellst du direkt im Spiel ein.
+
+<p align="center">
+  <img src="../bilder/spiele_einstellungen.png" alt="Einstellungen der Spiele mit dem Knopf Auf Standardeinstellungen setzen" width="800">
+</p>
 
 ## Online-Bingo
 
@@ -81,10 +97,15 @@ und Quiz-Spalten stellst du direkt im Spiel ein.
 4. Sind alle da: Feldgröße, Joker und Zeichen festlegen und
    **„Alle sind da – Runde starten“**. Erst jetzt bekommt jeder seine Karte.
 5. **„Zeichen ziehen“** zieht das nächste Zeichen. **„Groß anzeigen“** zeigt es
-   bildschirmfüllend für den Beamer.
+   bildschirmfüllend für den Beamer. Über **„Karte“** in der Teilnehmerliste siehst du die
+   Karte jedes Teilnehmers mit seinen Markierungen: gezogen, markiert, übersehen und falsch
+   markiert.
 
 <p align="center">
-  <img src="../bilder/bingo_leitung_runde.png" alt="Leitungsseite während der Runde: zuletzt gezogenes Zeichen und Stand der Teilnehmer" width="800">
+  <img src="../bilder/bingo_leitung_runde.png" alt="Leitungsseite während der Runde: Teilnehmer mit Knopf Karte und Stand der Markierungen" width="800">
+</p>
+<p align="center">
+  <img src="../bilder/bingo_karte.png" alt="Karte eines Teilnehmers mit gezogenen, markierten, übersehenen und falsch markierten Feldern" width="700">
 </p>
 6. Meldet jemand **Bingo**, erscheint ein Fenster mit Signalton und seiner Karte; die
    Gewinnreihe ist hervorgehoben. Dann „Weiterspielen“ oder „Runde beenden“.
@@ -99,6 +120,10 @@ Leitung in einem neuen Tab öffnen, auch auf einem anderen Gerät als dem, auf d
 wurde. Fehlt „Öffnen“, stammt die Spielsitzung aus einer älteren Version: Einmal über den
 ursprünglichen Leitungs-Link geöffnet, geht es danach auch hier. Die Übersicht braucht den
 Zugangscode; wer ihn hat, sieht, öffnet und löscht alle Spielsitzungen.
+
+<p align="center">
+  <img src="../bilder/bingo_sitzungen.png" alt="Übersicht der Spielsitzungen mit Öffnen und Löschen" width="800">
+</p>
 
 Wechselt ein Teilnehmer das Gerät, fragt die Leitungsseite nach: **„Erlauben“** oder
 **„Ablehnen“**.
