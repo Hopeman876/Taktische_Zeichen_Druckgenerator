@@ -262,4 +262,10 @@ werden nacheinander **Runden** gespielt.
   nach 25 s). Grund: Header-Tokens lassen sich mit `EventSource` nicht senden, und Long-Polling
   läuft ohne Sonderkonfiguration durch Reverse-Proxys.
 - **Löschen:** „Spielsitzung beenden“ löscht per `ON DELETE CASCADE` alles; der stündliche
-  Aufräumlauf löscht Sitzungen ohne Aktivität seit 7 Tagen.
+  Aufräumlauf löscht Sitzungen ohne Aktivität seit 7 Tagen (Aktivität = Änderung, nicht
+  bloßes Zuschauen). Alle Wege (Leitung, Übersicht, Aufräumen) laufen über
+  `sitzung_loeschen`/`Staende::entfernen`, damit auch der Live-Zähler im Speicher verschwindet.
+- **Übersicht:** `GET /api/bingo/sitzungen` und `DELETE /api/bingo/sitzungen/{id}` nur mit
+  Zugangscode; liefert Bezeichnung, Zähler und Zeiten, nie Tokens. Die Bezeichnung (Schema
+  `BEZEICHNUNG_SCHEMA`) setzt die Leitung per Aktion `bezeichnung`. „Öffnen“ nutzt Leitungs-
+  Tokens, die der Browser in `localStorage` (`tzdg-bingo-leitung`, je Sitzungs-Kennung) merkt.

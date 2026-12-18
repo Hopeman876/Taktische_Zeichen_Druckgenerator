@@ -18,7 +18,8 @@ use tz_server::server::{self, Programm};
 use tz_server::Geteilt;
 
 /// Schema der Datenbank (nur anhaengen, nie aendern).
-pub const MIGRATIONEN: &[&str] = &[SITZUNG_SCHEMA, bingo::SCHEMA, sets::SCHEMA, bingo::SPIELART_SCHEMA];
+pub const MIGRATIONEN: &[&str] =
+    &[SITZUNG_SCHEMA, bingo::SCHEMA, sets::SCHEMA, bingo::SPIELART_SCHEMA, bingo::BEZEICHNUNG_SCHEMA];
 
 /// Startseite der Oberflaeche im `STATIC_DIR`.
 const STARTSEITE: &str = "spiele.html";
@@ -338,5 +339,58 @@ mod tests {
         assert_eq!(r.status(), StatusCode::OK);
         let r = mit_header(&app, "GET", "/api/bingo/spieler", t, Some(&anna), "").await;
         assert_eq!(r.status(), StatusCode::NOT_FOUND, "beendet = geloescht");
+    }
+    #[tokio::test]
+    async fn bingo_uebersicht_und_bezeichnung() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = testserver(dir.path());
+        let vorlagen = dir.path().join("vorlagen");
+        let pfad = vorlagen.join("Z.svg");
+        std::fs::write(&pfad, r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>"#).unwrap();
+        let zeichen = serde_json::json!([{ "vorlage": { "art": "datei", "pfad": pfad }, "name": "Z" }]);
+        let cookie = anmelden(&app).await;
+
+        let r = anfrage(&app, "GET", "/api/bingo/sitzungen", None, "").await;
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED, "Übersicht nur mit Zugangscode");
+        let zu_lang =
+            serde_json::json!({ "zeichen": zeichen, "modus": "vor_ort", "bezeichnung": "x".repeat(61) });
+        let r = anfrage(&app, "POST", "/api/bingo/sitzung", Some(&cookie), &zu_lang.to_string()).await;
+        assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+
+        let neu = serde_json::json!({ "zeichen": zeichen, "modus": "vor_ort", "bezeichnung": " Abend " });
+        let angelegt =
+            json(anfrage(&app, "POST", "/api/bingo/sitzung", Some(&cookie), &neu.to_string()).await).await;
+        let leitung = angelegt["leitung"].as_str().unwrap().to_string();
+        let id = angelegt["id"].as_str().unwrap().to_string();
+        let ohne = serde_json::json!({ "zeichen": zeichen, "modus": "verteilt" });
+        let r = anfrage(&app, "POST", "/api/bingo/sitzung", Some(&cookie), &ohne.to_string()).await;
+        assert_eq!(r.status(), StatusCode::OK, "Bezeichnung ist optional");
+
+        let l = ("x-bingo-leitung", leitung.as_str());
+        let le = json(mit_header(&app, "GET", "/api/bingo/leitung", l, None, "").await).await;
+        assert_eq!(le["bezeichnung"], "Abend");
+        assert_eq!(le["id"], id.as_str());
+        let body = r#"{"aktion":"bezeichnung","bezeichnung":"Ausbildung"}"#;
+        let r = mit_header(&app, "POST", "/api/bingo/leitung/aktion", l, None, body).await;
+        assert_eq!(r.status(), StatusCode::OK, "Leitung ändert die Bezeichnung");
+
+        let ue = json(anfrage(&app, "GET", "/api/bingo/sitzungen", Some(&cookie), "").await).await;
+        let liste = ue["sitzungen"].as_array().unwrap();
+        assert_eq!(liste.len(), 2);
+        assert_eq!(ue["inaktiv_tage"], 7);
+        let eintrag = liste.iter().find(|s| s["id"] == id.as_str()).unwrap();
+        assert_eq!(eintrag["bezeichnung"], "Ausbildung");
+        assert!(eintrag.get("leitung").is_none(), "keine Links in der Übersicht");
+
+        let r = anfrage(&app, "DELETE", &format!("/api/bingo/sitzungen/{id}"), None, "").await;
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED);
+        let r = anfrage(&app, "DELETE", &format!("/api/bingo/sitzungen/{id}"), Some(&cookie), "").await;
+        assert_eq!(r.status(), StatusCode::OK);
+        let r = anfrage(&app, "DELETE", &format!("/api/bingo/sitzungen/{id}"), Some(&cookie), "").await;
+        assert_eq!(r.status(), StatusCode::NOT_FOUND);
+        let r = mit_header(&app, "GET", "/api/bingo/leitung", l, None, "").await;
+        assert_eq!(r.status(), StatusCode::NOT_FOUND, "Leitungslink ist danach ungültig");
+        let ue = json(anfrage(&app, "GET", "/api/bingo/sitzungen", Some(&cookie), "").await).await;
+        assert_eq!(ue["sitzungen"].as_array().unwrap().len(), 1);
     }
 }

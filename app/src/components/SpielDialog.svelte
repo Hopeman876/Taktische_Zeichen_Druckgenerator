@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { api, fehlerText, istSpieleServer, istWeb, zeichenSets, type ZeichenSet } from "../lib/api";
-  import { leitungsLink, MODI as BINGO_MODI, sitzungAnlegen, type BingoModus } from "../lib/bingo";
+  import { leitungsLink, MAX_BEZEICHNUNG, MODI as BINGO_MODI, sitzungAnlegen, type BingoModus } from "../lib/bingo";
+  import BingoSitzungen from "./BingoSitzungen.svelte";
   import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
   import { spiel, vorlagenSchluessel } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
@@ -434,7 +435,9 @@
   /** Kleinste Karte (3 x 3 mit Joker) braucht so viele Zeichen. */
   const ONLINE_MIN_ZEICHEN = 8;
   let onlineModus = $state<BingoModus>("vor_ort");
+  let onlineBezeichnung = $state("");
   let onlineLaeuft = $state(false);
+  let sitzungenOffen = $state(false);
 
   async function onlineStarten(): Promise<void> {
     if (onlineLaeuft) return;
@@ -447,7 +450,8 @@
     onlineLaeuft = true;
     exportFehler = null;
     try {
-      const token = await sitzungAnlegen(spiel.zeichen(), onlineModus);
+      const token = await sitzungAnlegen(spiel.zeichen(), onlineModus, onlineBezeichnung.trim());
+      onlineBezeichnung = "";
       if (tab) tab.location.href = leitungsLink(token);
       else location.href = leitungsLink(token);
     } catch (e) {
@@ -803,11 +807,24 @@
       <span class="spacer"></span>
       {#if (istSpieleServer || store.info?.online_bingo) && spiel.art === "bingo"}
         <span class="online" title="Bingo am Handy: ein Link für alle, Karten nach Bestätigung der Spielleitung">
+          <input
+            class="online-bezeichnung"
+            type="text"
+            maxlength={MAX_BEZEICHNUNG}
+            placeholder="Bezeichnung (optional)"
+            title="Erscheint in der Übersicht der Spielsitzungen, z. B. „Ausbildungsabend 12.01.“"
+            aria-label="Bezeichnung der Spielsitzung"
+            bind:value={onlineBezeichnung}
+            disabled={onlineLaeuft}
+          />
           <select bind:value={onlineModus} aria-label="Modus für Online-Bingo" disabled={onlineLaeuft}>
             {#each BINGO_MODI as m (m.id)}<option value={m.id} title={m.text}>{m.label}</option>{/each}
           </select>
           <button onclick={onlineStarten} disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}>
             Online spielen…
+          </button>
+          <button onclick={() => (sitzungenOffen = true)} title="Laufende Spielsitzungen anzeigen und löschen">
+            Sitzungen…
           </button>
         </span>
       {/if}
@@ -826,6 +843,10 @@
 
 {#if zufallOffen}
   <ZufallDialog schliessen={() => (zufallOffen = false)} />
+{/if}
+
+{#if sitzungenOffen}
+  <BingoSitzungen schliessen={() => (sitzungenOffen = false)} />
 {/if}
 
 {#if gross}
@@ -1291,6 +1312,10 @@
   .online {
     display: flex;
     gap: 4px;
+    flex-wrap: wrap;
+  }
+  .online-bezeichnung {
+    width: 190px;
   }
   input.doppelt {
     border-color: var(--danger);

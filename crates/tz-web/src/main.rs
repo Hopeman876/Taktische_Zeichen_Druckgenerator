@@ -30,8 +30,14 @@ const BINGO_ENTFERNEN: &str = "DROP TABLE IF EXISTS bingo_meldung;
 
 /// Schema der Datenbank (nur anhaengen, nie aendern). Online-Bingo kam nach der Trennung als
 /// Schalter zurueck: Schritt 4 und 5 legen die Tabellen wie im Spiele-Server wieder an.
-const MIGRATIONEN: &[&str] =
-    &[SITZUNG_SCHEMA, FRUEHER_BINGO, BINGO_ENTFERNEN, bingo::SCHEMA, bingo::SPIELART_SCHEMA];
+const MIGRATIONEN: &[&str] = &[
+    SITZUNG_SCHEMA,
+    FRUEHER_BINGO,
+    BINGO_ENTFERNEN,
+    bingo::SCHEMA,
+    bingo::SPIELART_SCHEMA,
+    bingo::BEZEICHNUNG_SCHEMA,
+];
 
 fn router(z: Arc<tz_server::Basis>) -> Router {
     let (geschuetzt, oeffentlich) =
