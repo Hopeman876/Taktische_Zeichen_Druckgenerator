@@ -647,7 +647,7 @@
           </span>
         </div>
         {#if istSpieleServer}
-          <div class="leiste sets">
+          <div class="leiste sets" data-tour="spiel-sets">
             <select
               aria-label="Gespeichertes Zeichen-Set laden"
               value={setId ?? ""}
@@ -807,7 +807,7 @@
       {/if}
       <span class="spacer"></span>
       {#if (istSpieleServer || store.info?.online_bingo) && spiel.art === "bingo"}
-        <span class="online" title="Bingo am Handy: ein Link für alle, Karten nach Bestätigung der Spielleitung">
+        <span class="online" data-tour="spiel-online" title="Bingo am Handy: ein Link für alle, Karten nach Bestätigung der Spielleitung">
           <input
             class="online-bezeichnung"
             type="text"
@@ -824,7 +824,11 @@
           <button onclick={onlineStarten} disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}>
             Online spielen…
           </button>
-          <button onclick={() => (sitzungenOffen = true)} title="Laufende Spielsitzungen anzeigen und löschen">
+          <button
+            onclick={() => (sitzungenOffen = true)}
+            title="Alle Spielsitzungen anzeigen, öffnen und löschen"
+            data-tour="spiel-sitzungen"
+          >
             Sitzungen…
           </button>
         </span>
