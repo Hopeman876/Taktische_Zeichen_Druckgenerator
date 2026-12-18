@@ -81,7 +81,9 @@ und Quiz-Spalten stellst du direkt im Spiel ein.
 4. Sind alle da: Feldgröße, Joker und Zeichen festlegen und
    **„Alle sind da – Runde starten“**. Erst jetzt bekommt jeder seine Karte.
 5. **„Zeichen ziehen“** zieht das nächste Zeichen. **„Groß anzeigen“** zeigt es
-   bildschirmfüllend für den Beamer.
+   bildschirmfüllend für den Beamer. Über **„Karte“** in der Teilnehmerliste siehst du die
+   Karte jedes Teilnehmers mit seinen Markierungen: gezogen, markiert, übersehen und falsch
+   markiert.
 
 <p align="center">
   <img src="../bilder/bingo_leitung_runde.png" alt="Leitungsseite während der Runde: zuletzt gezogenes Zeichen und Stand der Teilnehmer" width="800">
