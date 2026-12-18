@@ -44,7 +44,7 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -66,8 +66,8 @@ jobs:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: app/.node-version
           cache: npm
@@ -90,7 +90,7 @@ jobs:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Version pruefen (nur bei Release)
         if: inputs.version != ''
         shell: pwsh
@@ -101,7 +101,7 @@ jobs:
           git ls-remote --exit-code --tags origin "refs/tags/v$($env:VERSION)" | Out-Null
           if ($LASTEXITCODE -eq 0) { throw "Tag v$($env:VERSION) existiert bereits. Bitte eine neue Version waehlen." }
           $global:LASTEXITCODE = 0
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: app/.node-version
           cache: npm
@@ -144,11 +144,11 @@ jobs:
           Copy-Item ../LICENSE $ziel/LICENSE.txt
           Copy-Item src-tauri/LIZENZEN-DRITTANBIETER.txt $ziel/
           Compress-Archive -Path "portable/TaktischeZeichenDruckgenerator" -DestinationPath "portable/TaktischeZeichenDruckgenerator_portable.zip" -Force
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: TaktischeZeichenDruckgenerator-portable
           path: app/portable/TaktischeZeichenDruckgenerator/
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: inputs.installer
         with:
           name: TaktischeZeichenDruckgenerator-installer
