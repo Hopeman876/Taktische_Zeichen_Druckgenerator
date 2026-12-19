@@ -143,7 +143,7 @@ impl Spielart {
     pub fn label(self) -> &'static str {
         match self {
             Spielart::Memory => "Taktisches Zeichen Memory",
-            Spielart::Quiz => "Taktisches Zeichen Quiz",
+            Spielart::Quiz => "Taktisches Zeichen Schiffe versenken",
             Spielart::Bingo => "Taktisches Zeichen Bingo",
         }
     }
@@ -152,7 +152,7 @@ impl Spielart {
     pub fn kurzname(self) -> &'static str {
         match self {
             Spielart::Memory => "Memory",
-            Spielart::Quiz => "Quiz",
+            Spielart::Quiz => "Schiffe_versenken",
             Spielart::Bingo => "Bingo",
         }
     }
@@ -164,7 +164,7 @@ impl Spielart {
                  Grafik- und Textseiten wechseln sich ab."
             }
             Spielart::Quiz => {
-                "A4 quer im Raster mit Spalten (A, B, …) und Zeilen (1, 2, …): Quizseite mit den Grafiken und \
+                "A4 quer im Raster mit Spalten (A, B, …) und Zeilen (1, 2, …): Spielblatt mit den Grafiken und \
                  eine gleich angeordnete Lösungsseite mit den Namen. Die Seiten werden nicht zerschnitten."
             }
             Spielart::Bingo => {
@@ -204,7 +204,7 @@ impl SeitenArt {
         match self {
             SeitenArt::Grafik => "Grafikkarten",
             SeitenArt::Text => "Textkarten",
-            SeitenArt::Quiz => "Quizseite",
+            SeitenArt::Quiz => "Spielblatt",
             SeitenArt::Loesung => "Lösungsseite",
             SeitenArt::Spielerkarten => "Spielerkarten",
             SeitenArt::Ziehkarten => "Ziehkarten",

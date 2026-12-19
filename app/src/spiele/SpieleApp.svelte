@@ -1,6 +1,6 @@
 <script lang="ts">
   // Spiele-Server: Anmeldung der Spielleitung, danach der Spiele-Dialog als ganze Seite
-  // (Memory, Quiz, Bingo als PDF und Online-Bingo), dazu die Einstellungen der Spiele.
+  // (Memory, Schiffe versenken, Bingo als PDF; Online-Bingo und Online-Schiffe-versenken), dazu die Einstellungen der Spiele.
   import Anmeldung from "../components/Anmeldung.svelte";
   import Rueckfrage from "../components/Rueckfrage.svelte";
   import SpielDialog from "../components/SpielDialog.svelte";

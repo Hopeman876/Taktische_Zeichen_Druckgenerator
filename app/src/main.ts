@@ -2,6 +2,7 @@ import { mount } from "svelte";
 import "./app.css";
 import App from "./App.svelte";
 import BingoSeite from "./bingo/BingoSeite.svelte";
+import SchiffeSeite from "./schiffe/SchiffeSeite.svelte";
 import { istWeb } from "./lib/api";
 
 // Das Standard-Kontextmenue des WebViews (Edge: "Teilen", "Weitere Tools" ...) gehoert nicht in
@@ -15,9 +16,10 @@ if (!istWeb) {
   });
 }
 
-// Online-Bingo (/bingo, falls ONLINE_BINGO an) braucht keinen Zugangscode und laedt die
-// Druckgenerator-Oberflaeche nicht.
-const istBingo = istWeb && location.pathname.replace(/\/+$/, "") === "/bingo";
-const app = mount(istBingo ? BingoSeite : App, { target: document.getElementById("app")! });
+// Online-Bingo (/bingo) und Online-Schiffe-versenken (/schiffe) brauchen keinen Zugangscode und
+// laden die Druckgenerator-Oberflaeche nicht.
+const pfad = istWeb ? location.pathname.replace(/\/+$/, "") : "";
+const seite = pfad === "/bingo" ? BingoSeite : pfad === "/schiffe" ? SchiffeSeite : App;
+const app = mount(seite, { target: document.getElementById("app")! });
 
 export default app;

@@ -1,4 +1,5 @@
-// Online-Bingo im Browser (Server: crates/tz-web/src/bingo.rs).
+// Online-Bingo im Browser (Server: crates/tz-server/src/bingo.rs) und die gemeinsamen Teile aller
+// Online-Spiele (Anfragen, Live-Abfrage, Sitzungs-Uebersicht, gemerkte Leitungslinks).
 // Tokens stehen nur im URL-Fragment (#l=... Leitung, #t=... Teilnahme) und gehen als Header
 // an den Server - so tauchen sie weder in Server-Logs noch in Referrern auf.
 
@@ -112,12 +113,12 @@ export class BingoFehler extends Error {
   }
 }
 
-const LEITUNG_HEADER = "x-bingo-leitung";
-const TEILNAHME_HEADER = "x-bingo-teilnahme";
+export const LEITUNG_HEADER = "x-bingo-leitung";
+export const TEILNAHME_HEADER = "x-bingo-teilnahme";
 /** Pause nach einem Verbindungsfehler, bevor die Live-Abfrage es erneut versucht. */
 const WIEDERHOLEN_MS = 3000;
 
-async function anfrage<T>(
+export async function anfrage<T>(
   methode: "GET" | "POST" | "DELETE",
   pfad: string,
   kopf: Record<string, string>,
@@ -151,8 +152,16 @@ export function tokenAusAdresse(): { art: "leitung" | "teilnahme"; token: string
   return null;
 }
 
-export function leitungsLink(token: string): string {
-  return `${location.origin}/bingo#l=${token}`;
+/** Online-Spiele mit Spielsitzung (gemeinsame Uebersicht). */
+export type OnlineSpiel = "bingo" | "schiffe";
+
+/** Seite des Online-Spiels (`/bingo` bzw. `/schiffe`). */
+export function spielPfad(spiel: OnlineSpiel): string {
+  return spiel === "schiffe" ? "/schiffe" : "/bingo";
+}
+
+export function leitungsLink(token: string, spiel: OnlineSpiel = "bingo"): string {
+  return `${location.origin}${spielPfad(spiel)}#l=${token}`;
 }
 
 /** Eine Reihe der Karte: Feld-Indizes und Bezeichnung fuer die Anzeige. */
@@ -181,8 +190,8 @@ export function findeReihe(felder: (number | null)[], groesse: number, ok: (feld
 }
 
 /** Teilnahme-Link; `basis` = oeffentliche Adresse (APP_URL), sonst die aufgerufene Adresse. */
-export function teilnahmeLink(token: string, basis: string | null = null): string {
-  return `${basis ?? location.origin}/bingo#t=${token}`;
+export function teilnahmeLink(token: string, basis: string | null = null, spiel: OnlineSpiel = "bingo"): string {
+  return `${basis ?? location.origin}${spielPfad(spiel)}#t=${token}`;
 }
 
 /** Private Netze und localhost: von aussen (Mobilfunk) nicht erreichbar. */
@@ -243,8 +252,10 @@ export async function sitzungAnlegen(zeichen: SpielZeichen[], modus: BingoModus,
 /** Zeile der Sitzungs-Uebersicht (Zeiten in Unix-Sekunden). */
 export interface SitzungInfo {
   id: string;
+  spielart: OnlineSpiel;
   bezeichnung: string;
-  modus: BingoModus;
+  /** Nur Bingo (Schiffe versenken: leer). */
+  modus: BingoModus | "";
   angelegt: number;
   /** Letzte Aktivitaet. */
   aktiv: number;

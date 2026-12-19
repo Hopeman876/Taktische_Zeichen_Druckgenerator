@@ -15,6 +15,8 @@ export interface TourSchritt {
   spielart?: Spielart;
   /** Schritt nur zeigen, wenn Online-Bingo verfuegbar ist (Web-Version mit ONLINE_BINGO). */
   nurOnlineBingo?: boolean;
+  /** Schritt nur zeigen, wenn Online-Schiffe-versenken verfuegbar ist (Web-Version mit ONLINE_SCHIFFE). */
+  nurOnlineSchiffe?: boolean;
 }
 
 // Schritte des Spiele-Dialogs, die beide Touren zeigen ---------------------------------------
@@ -23,7 +25,7 @@ const SPIEL_ART: Omit<TourSchritt, "titel"> = {
   ziel: "spiel-art",
   text:
     "Memory: je Zeichen zwei Karten zum Ausschneiden – eine mit der Grafik, eine mit dem Namen. " +
-    "Quiz: A4 quer im „Schiffe versenken“-Stil (A1, B2 …) mit einer gleich angeordneten Lösungsseite. " +
+    "Schiffe versenken: A4 quer im Raster (A1, B2 …) mit einer gleich angeordneten Lösungsseite. " +
     "Bingo: Spielerkarten mit ausgelosten Grafiken, Ziehkarten mit den Namen und eine Kontrollliste.",
 };
 
@@ -31,7 +33,7 @@ const SPIEL_ANZAHL: Omit<TourSchritt, "titel"> = {
   ziel: "spiel-anzahl",
   text:
     "Gib vor, wie viele Zeichen das Spiel haben soll. Rechts siehst du, wie viele schon gewählt sind und " +
-    "wie viele noch fehlen. Beim Quiz legst du zusätzlich die Spalten fest; die Zeilen ergeben sich daraus. " +
+    "wie viele noch fehlen. Bei Schiffe versenken legst du zusätzlich die Spalten fest; die Zeilen ergeben sich daraus. " +
     "Beim Bingo wählst du Feldgröße, Joker, Anzahl der Spielerkarten und den Startwert der Auslosung.",
 };
 
@@ -73,13 +75,23 @@ const SPIEL_ONLINE: Omit<TourSchritt, "titel"> = {
     "Zeichen und siehst über „Karte“ die Karte jedes Teilnehmers mit seinen Markierungen.",
 };
 
+const SPIEL_SCHIFFE_ONLINE: Omit<TourSchritt, "titel"> = {
+  ziel: "spiel-online-schiffe",
+  spielart: "quiz",
+  text:
+    "Schiffe versenken geht auch online: zwei Teams am Handy, eine Spielleitung. Treffer zum Sieg wählen, " +
+    "dann „Online spielen…“. Für mehrere Runden nimmst du am besten doppelt so viele Zeichen wie Felder – " +
+    "jede Runde bekommt neu gemischte Zeichen. Ein Team wählt ein Feld, das andere benennt das Zeichen, " +
+    "die Spielleitung entscheidet: Treffer oder abgewehrt.",
+};
+
 const SPIEL_SITZUNGEN: Omit<TourSchritt, "titel"> = {
   ziel: "spiel-sitzungen",
   spielart: "bingo",
   text:
-    "„Sitzungen…“ listet alle Online-Bingo-Spielsitzungen. Mit „Öffnen“ übernimmst du die Spielleitung " +
-    "auf diesem Gerät – auch wenn die Sitzung auf einem anderen angelegt wurde. „Löschen“ beendet eine " +
-    "Sitzung samt Teilnehmern und Karten.",
+    "„Sitzungen…“ listet alle Spielsitzungen von Online-Bingo und Schiffe versenken. Mit „Öffnen“ " +
+    "übernimmst du die Spielleitung auf diesem Gerät – auch wenn die Sitzung auf einem anderen angelegt " +
+    "wurde. „Löschen“ beendet eine Sitzung samt Teilnehmern und Runden.",
 };
 
 export const TOUR_SCHRITTE: TourSchritt[] = [
@@ -158,7 +170,7 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
       "Neben Schildern druckst du hier Lernspiele für die Ausbildung. Im nächsten Schritt öffnet die Tour " +
       "den Spiele-Dialog und zeigt dir, wie er funktioniert.",
   },
-  { ...SPIEL_ART, dialog: "spiel", titel: "Spiele: Memory, Quiz oder Bingo" },
+  { ...SPIEL_ART, dialog: "spiel", titel: "Spiele: Memory, Schiffe versenken oder Bingo" },
   { ...SPIEL_ANZAHL, dialog: "spiel", titel: "Spiele: Anzahl Zeichen" },
   { ...SPIEL_WAEHLEN, dialog: "spiel", titel: "Spiele: Zeichen wählen" },
   { ...SPIEL_AUSWAHL, dialog: "spiel", titel: "Spiele: Auswahl und Reihenfolge" },
@@ -173,6 +185,7 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
       "Spiel später genauso wieder erzeugen lässt.",
   },
   { ...SPIEL_ONLINE, dialog: "spiel", nurOnlineBingo: true, titel: "Spiele: Online-Bingo" },
+  { ...SPIEL_SCHIFFE_ONLINE, dialog: "spiel", nurOnlineSchiffe: true, titel: "Spiele: Schiffe versenken online" },
   { ...SPIEL_SITZUNGEN, dialog: "spiel", nurOnlineBingo: true, titel: "Spiele: Spielsitzungen" },
   {
     ziel: "hilfe",
@@ -188,9 +201,9 @@ export const SPIELE_TOUR_SCHRITTE: TourSchritt[] = [
     titel: "Willkommen!",
     text:
       "Diese kurze Tour zeigt dir, wie du Lernspiele mit taktischen Zeichen erstellst – als PDF zum " +
-      "Ausdrucken oder als Online-Bingo am Handy. Du kannst sie jederzeit über „Tour“ oben erneut starten.",
+      "Ausdrucken oder online am Handy (Bingo, Schiffe versenken). Du kannst sie jederzeit über „Tour“ oben erneut starten.",
   },
-  { ...SPIEL_ART, titel: "1. Memory, Quiz oder Bingo" },
+  { ...SPIEL_ART, titel: "1. Memory, Schiffe versenken oder Bingo" },
   { ...SPIEL_ANZAHL, titel: "2. Anzahl Zeichen" },
   { ...SPIEL_WAEHLEN, titel: "3. Zeichen wählen" },
   { ...SPIEL_AUSWAHL, titel: "4. Auswahl und Reihenfolge" },
@@ -210,10 +223,11 @@ export const SPIELE_TOUR_SCHRITTE: TourSchritt[] = [
     text: "Erstellt das PDF zum Herunterladen. Beim Bingo gibt es dazu Ziehkarten und eine Kontrollliste.",
   },
   { ...SPIEL_ONLINE, titel: "9. Online-Bingo" },
-  { ...SPIEL_SITZUNGEN, titel: "10. Spielsitzungen" },
+  { ...SPIEL_SCHIFFE_ONLINE, titel: "10. Schiffe versenken online" },
+  { ...SPIEL_SITZUNGEN, titel: "11. Spielsitzungen" },
   {
     ziel: "spiele-einstellungen",
-    titel: "11. Einstellungen",
+    titel: "12. Einstellungen",
     text:
       "Kartengröße und Seitenrand für Memory, die Schrift der Namen und „Schriften prüfen…“. Mit „Auf " +
       "Standardeinstellungen setzen“ stehen alle Spiel-Einstellungen nach einer Rückfrage wieder auf den " +

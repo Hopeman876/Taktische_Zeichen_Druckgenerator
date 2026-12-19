@@ -8,17 +8,17 @@ Daten und einen eigenen Zugangscode. Du kannst einen oder beide betreiben.
 
 | | Web-App (Druckgenerator) | Spiele-App (Spiele-Server) |
 |---|---|---|
-| Wofür | Zeichen drucken im Browser, wahlweise mit Online-Bingo | Memory, Quiz, Bingo als PDF und Online-Bingo, **eigenständig** |
+| Wofür | Zeichen drucken im Browser, wahlweise mit Online-Bingo und Online-Schiffe-versenken | Memory, Schiffe versenken, Bingo als PDF und beide Online-Spiele, **eigenständig** |
 | Image | `ghcr.io/hopeman876/taktische-zeichen-druckgenerator-web` | `ghcr.io/hopeman876/taktische-zeichen-spiele` |
 | Port (`HOST_PORT`) | 18946 | 18947 |
 | Vorlage für Dockhand | [`deploy/druckgenerator/`](../../deploy/druckgenerator/) | [`deploy/spiele/`](../../deploy/spiele/) |
 
-**Online-Bingo, wo?** Die Spiele-App bietet es immer an. In der Web-App ist es mit
-`ONLINE_BINGO=true` eingeschaltet (Standard).
+**Online-Spiele, wo?** Die Spiele-App bietet Online-Bingo und Online-Schiffe-versenken immer an.
+In der Web-App sind sie mit `ONLINE_BINGO=true` bzw. `ONLINE_SCHIFFE=true` eingeschaltet (Standard).
 
 - Nur ein Container gewünscht: Web-App mit Online-Bingo.
 - Bingo getrennt betreiben (kleiner Vorlagenordner, Zeichen-Sets): Spiele-App, und in der
-  Web-App `ONLINE_BINGO=false`.
+  Web-App `ONLINE_BINGO=false` und `ONLINE_SCHIFFE=false`.
 
 Für den Betrieb brauchst du nur den Ordner [`deploy/`](../../deploy/). Das `Dockerfile` im
 Hauptordner ist die Bauanleitung der Images.
@@ -65,6 +65,7 @@ Optional (Standardwert in Klammern):
 | Variable | Bedeutung |
 |---|---|
 | `ONLINE_BINGO` | nur Web-App: Online-Bingo anbieten (`true`) |
+| `ONLINE_SCHIFFE` | nur Web-App: Online-Schiffe-versenken anbieten (`true`) |
 | `APP_URL` | öffentliche Adresse hinter dem Reverse-Proxy, z. B. `https://spiele.example.org`, für Bingo-Links und QR-Codes. Leer: die gerade aufgerufene Adresse |
 | `APP_NAME` | Anzeigename („Taktische Zeichen Druckgenerator“ bzw. „Taktische Zeichen Spiele“) |
 | `APP_TIMEZONE` | Zeitzone (`Europe/Berlin`) |

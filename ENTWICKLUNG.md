@@ -70,10 +70,13 @@ Namen und Argumente). Fortschritt kommt im Browser per Server-Sent Events
 (`/api/fortschritt`), Exporte werden heruntergeladen (`/api/download`, Ordner als ZIP).
 
 - **`tz-web`** (Druckgenerator) bietet alle Befehle an, Startseite `index.html`; Online-Bingo
-  per Schalter `ONLINE_BINGO` (Standard an).
+  per Schalter `ONLINE_BINGO`, Online-Schiffe-versenken per `ONLINE_SCHIFFE` (beide Standard an).
 - **`tz-spiele`** (Spiele-Server) bietet nur die Befehle des Spiele-Dialogs an (Liste in
   `crates/tz-spiele/src/main.rs`), Startseite `spiele.html`, dazu Zeichen-Sets
-  (`/api/spiele/sets`) und Online-Bingo (`/bingo`, `/api/bingo/…`). Nur das Anlegen einer Bingo-Sitzung braucht die Anmeldung.
+  (`/api/spiele/sets`), Online-Bingo (`/bingo`, `/api/bingo/…`) und Online-Schiffe-versenken
+  (`/schiffe`, `/api/schiffe/…`, Code in `tz-server` `schiffe.rs`, `db_schiffe.rs`). Beide Spiele teilen
+  sich Sitzungen, Teilnehmer und die Übersicht (`/api/bingo/sitzungen`). Nur Anlegen und Übersicht
+  brauchen die Anmeldung.
 - Beide nutzen `tz-server` (Konfiguration, Anmeldung, SQLite mit Migrationen je Server,
   Sicherheits-Header, Healthcheck, Selbsttest und Online-Bingo in `bingo.rs`).
 
@@ -99,6 +102,7 @@ ZUGANG_CODE=spielcode123 COOKIE_SECURE=false PORT=18947 STATIC_DIR=app/dist \
 | `APP_NAME` | Taktische Zeichen Druckgenerator bzw. Spiele | Titel im Browser |
 | `APP_URL` | – (aufgerufene Adresse) | öffentliche Adresse für Bingo-Teilnahme-Links und QR-Codes |
 | `ONLINE_BINGO` | `true` | Druckgenerator: Online-Bingo anbieten (Spiele-Server: immer an) |
+| `ONLINE_SCHIFFE` | `true` | Druckgenerator: Online-Schiffe-versenken anbieten (Spiele-Server: immer an) |
 | `SESSION_MAX_AGE_HOURS` | `48` | Gültigkeit der Anmeldung |
 | `COOKIE_SECURE` | `true` | Cookie nur über HTTPS (`false` nur zum Testen) |
 | `PROXY_VERTRAUEN` | `false` | Client-Adresse aus `X-Forwarded-For` (Sperre nach Fehlversuchen) |

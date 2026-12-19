@@ -3,8 +3,8 @@
 Zurück zur [Übersicht](README.md). Einrichtung des Containers: [Betrieb mit Docker](betrieb.md).
 
 Die Spiele-App läuft **eigenständig**: eigener Container, eigener kleiner Vorlagenordner, eigener
-Zugangscode. PC-App oder Web-App werden dafür nicht gebraucht. Sie bietet **Memory**, **Quiz** und
-**Bingo** als Druckbögen und **Online-Bingo** am Handy.
+Zugangscode. PC-App oder Web-App werden dafür nicht gebraucht. Sie bietet **Memory**, **Schiffe versenken** und
+**Bingo** als Druckbögen, dazu **Online-Bingo** und **Online-Schiffe-versenken** am Handy.
 
 > Die Bilder in diesem Kapitel zeigen schlichte Beispielzeichen, keine echten taktischen Zeichen.
 
@@ -12,8 +12,9 @@ Wer was braucht:
 
 | Rolle | braucht | Kapitel |
 |---|---|---|
-| Ausbilder / Spielleitung | Adresse und Zugangscode | [Spiele drucken](#spiele-drucken), [Online-Bingo](#online-bingo) |
+| Ausbilder / Spielleitung | Adresse und Zugangscode | [Spiele drucken](#spiele-drucken), [Online-Bingo](#online-bingo), [Online-Schiffe-versenken](#online-schiffe-versenken) |
 | Teilnehmer beim Online-Bingo | nur den Teilnahme-Link oder QR-Code | [Für Teilnehmer](#für-teilnehmer) |
+| Teams bei Schiffe versenken | nur den Teilnahme-Link oder QR-Code | [Für die Teams](#für-die-teams) |
 
 ## Anmelden
 
@@ -34,7 +35,7 @@ oben startet sie jederzeit wieder. Ob sie schon gesehen wurde, merkt sich jeder 
   <img src="../bilder/spiele_auswahl.png" alt="Spiele-App: Zeichen auswählen, Namen korrigieren, Vorschau der Druckbögen" width="900">
 </p>
 
-1. **Spielart wählen:** Memory, Quiz oder Bingo.
+1. **Spielart wählen:** Memory, Schiffe versenken oder Bingo.
 2. **Zeichen auswählen:** links Ordner öffnen oder suchen und Zeichen anklicken. Oder
    **„Zufällig auswählen“**: Ordner ankreuzen, Anzahl vorgeben, rein zufällig oder gleichmäßig
    über die Ordner verteilt.
@@ -49,7 +50,7 @@ Die App weist darauf hin, wenn für ein Spiel zu wenige oder zu viele Zeichen ge
 | Spiel | Ergebnis | Standard |
 |---|---|---|
 | **Memory** | je Zeichen eine Karte mit Grafik und eine mit dem Namen | 40 Zeichen, Karten 50 mm |
-| **Quiz** | A4 quer, Raster mit Spalten A, B, C … und Zeilennummern; je Seite eine Quiz- und eine Lösungsseite | 32 Zeichen, 8 Spalten |
+| **Schiffe versenken** | A4 quer, Raster mit Spalten A, B, C … und Zeilennummern; je Seite ein Spielblatt und eine Lösungsseite | 32 Zeichen, 8 Spalten |
 | **Bingo** | Spielerkarten mit Grafiken, Ziehkarten mit Namen, Kontrollliste für die Spielleitung | 5 × 5 mit Joker, 10 Spielerkarten |
 
 **Bingo nachdrucken:** Gleicher **Startwert** und gleiche Auswahl ergeben dieselben Karten.
@@ -72,7 +73,7 @@ gemeldet und übersprungen.
 Knopf **„Einstellungen“**: Kartengröße und Seitenrand für Memory, Schrift der Namen,
 **„Schriften prüfen…“** und **„Auf Standardeinstellungen setzen“** (nach einer Rückfrage
 stehen alle Spiel-Einstellungen wieder auf den Standardwerten). Feldgröße, Joker, Spielerkarten
-und Quiz-Spalten stellst du direkt im Spiel ein.
+und die Spalten von Schiffe versenken stellst du direkt im Spiel ein.
 
 <p align="center">
   <img src="../bilder/spiele_einstellungen.png" alt="Einstellungen der Spiele mit dem Knopf Auf Standardeinstellungen setzen" width="800">
@@ -113,8 +114,8 @@ und Quiz-Spalten stellst du direkt im Spiel ein.
 8. **„Spielsitzung beenden“** löscht alle Teilnehmer, Karten und Runden; der Link wird ungültig.
    Ohne Aktivität wird eine Spielsitzung nach 7 Tagen automatisch gelöscht.
 
-**Übersicht der Spielsitzungen:** Bei Bingo zeigt **„Sitzungen…“** alle Spielsitzungen mit
-Bezeichnung, Modus, Teilnehmern, Runden, letzter Aktivität und dem Datum des automatischen
+**Übersicht der Spielsitzungen:** Bei Bingo und Schiffe versenken zeigt **„Sitzungen…“** alle Spielsitzungen
+beider Online-Spiele mit Bezeichnung, Spiel und Modus, Teilnehmern, Runden, letzter Aktivität und dem Datum des automatischen
 Löschens. Hier lässt sich jede Spielsitzung gezielt **löschen** oder mit **„Öffnen“** als
 Leitung in einem neuen Tab öffnen, auch auf einem anderen Gerät als dem, auf dem sie angelegt
 wurde. Fehlt „Öffnen“, stammt die Spielsitzung aus einer älteren Version: Einmal über den
@@ -145,3 +146,52 @@ markierten Zeichen darin gezogen wurden.
 5. Ist eine Reihe, Spalte oder Diagonale voll: **„Bingo!“** tippen. Die Spielleitung prüft.
 
 Wer während einer laufenden Runde beitritt, spielt ab der nächsten Runde mit.
+
+## Online-Schiffe-versenken
+
+Zwei Teams spielen gegeneinander, die Spielleitung entscheidet. Beide Teams haben **dasselbe
+Blatt** (Standard 8 × 4 = 32 Zeichen, wie beim gedruckten Spiel).
+
+### Für die Spielleitung
+
+1. **Schiffe versenken** wählen und Zeichen auswählen. Für mehrere Runden hintereinander nimmst
+   du am besten **doppelt so viele Zeichen wie Felder** (Knopf „64 Zeichen für mehrere Runden“,
+   danach z. B. „Zufällig auswählen“). Jede Runde bekommt neu gemischte Zeichen, zuerst die, die
+   noch nicht dran waren.
+2. Optional eine **Bezeichnung**, dazu **„Treffer zum Sieg“** (Standard 5) und **„Online
+   spielen…“**. Es öffnet sich die Seite der Spielleitung (dein **Leitungs-Link**).
+3. **Teilnahme-Link** oder **QR-Code** weitergeben. Jeder tritt mit Namen einem Team bei. Die
+   Teamnamen lassen sich ändern, mit ← / → setzt du jemanden ins andere Team.
+4. Spalten, Zeilen und Treffer zum Sieg prüfen und **„Runde starten“**. Die erste Runde beginnt
+   ein zufälliges Team, jede weitere der Verlierer der letzten Runde.
+5. Das Team am Zug wählt ein Feld. Das Zeichen erscheint bei dir groß, **der Name ist
+   eingeklappt** („Name anzeigen“, wird vor jedem neuen Zeichen wieder eingeklappt). Das andere
+   Team sieht das Zeichen als Fenster am Handy, ohne Namen.
+6. Das befragte Team nennt den Namen. Du entscheidest: **„Richtig benannt – abgewehrt“** oder
+   **„Nicht benannt – Treffer“**. Danach ist das andere Team dran.
+7. Wer zuerst die Treffer zum Sieg hat, gewinnt die Runde. Sind alle Felder gewählt, gewinnt das
+   Team mit mehr Treffern, sonst ist es unentschieden. Die gewonnenen Runden zählen mit.
+
+- **„Groß anzeigen“** ist die Beamer-Ansicht: Punktestand und Blatt, bei einem gewählten Feld
+  das Zeichen groß (Name eingeklappt) mit den Knöpfen zum Entscheiden.
+- Hat ein Team kein Gerät, klickst du das Feld auf dem Blatt für das Team an, das am Zug ist.
+- **„Auswahl zurücknehmen“** hilft, wenn sich ein Team verklickt hat. **„Letzte Entscheidung
+  ändern“** kehrt die letzte Entscheidung um, auch wenn sie die Runde beendet hat.
+- Unter dem Blatt steht die ausklappbare **Historie**: je Team eine Spalte mit Miniatur, Lage
+  (z. B. „A4“) und „Treffer“ oder „Abgewehrt“. Ein Klick auf die Miniatur zeigt das Zeichen groß,
+  gut für die Nachbesprechung. Nach Rundenende sind keine Markierungen mehr möglich, die Historie
+  bleibt bis zur nächsten Runde.
+- Spielsitzungen erscheinen in derselben Übersicht **„Sitzungen…“** wie Online-Bingo und werden
+  ebenfalls nach 7 Tagen ohne Aktivität gelöscht.
+
+Auf dem Blatt bedeutet **✕** einen Treffer (Farbe des Teams, das gewählt hat) und **✓** ein
+abgewehrtes Zeichen (Farbe des Teams, das es richtig benannt hat).
+
+### Für die Teams
+
+1. Teilnahme-Link öffnen oder QR-Code scannen, **Namen** eingeben, **Team** wählen und
+   **„Beitreten“**. Mehrere Geräte pro Team sind möglich.
+2. Seid ihr am Zug, tippt ein Feld an und bestätigt. Wer aus dem Team zuerst tippt, wählt.
+3. Hat das andere Team gewählt, erscheint das Zeichen ohne Namen: Nennt der Spielleitung den
+   Namen.
+4. Die Namen der Zeichen stehen erst nach Rundenende in der Historie.

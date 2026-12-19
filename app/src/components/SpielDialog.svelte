@@ -2,6 +2,7 @@
   import { onDestroy } from "svelte";
   import { api, fehlerText, istSpieleServer, istWeb, zeichenSets, type ZeichenSet } from "../lib/api";
   import { leitungsLink, MAX_BEZEICHNUNG, MODI as BINGO_MODI, sitzungAnlegen, type BingoModus } from "../lib/bingo";
+  import * as schiffe from "../lib/schiffe";
   import BingoSitzungen from "./BingoSitzungen.svelte";
   import ZeichenSetsVerwalten from "./ZeichenSetsVerwalten.svelte";
   import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
@@ -425,7 +426,8 @@
   }
 
   // ---------------------------------------------------------------------------------------------
-  // Online-Bingo (nur Web-Version): Spielsitzung mit der Auswahl anlegen, Leitung im neuen Tab
+  // Online-Bingo und Online-Schiffe-versenken (nur Web-Version): Spielsitzung mit der Auswahl
+  // anlegen, Leitung im neuen Tab
   // ---------------------------------------------------------------------------------------------
 
   /** Kleinste Karte (3 x 3 mit Joker) braucht so viele Zeichen. */
@@ -435,10 +437,26 @@
   let onlineLaeuft = $state(false);
   let sitzungenOffen = $state(false);
 
+  let schiffeZiel = $state(schiffe.STANDARD_ZIEL);
+  const onlineBingo = $derived((istSpieleServer || !!store.info?.online_bingo) && spiel.art === "bingo");
+  const onlineSchiffe = $derived((istSpieleServer || !!store.info?.online_schiffe) && spiel.art === "quiz");
+  /** Schiffe versenken: Felder eines Blatts (Spalten x Standard-Zeilen). */
+  const schiffeFelder = $derived(store.config.spiel.quiz_spalten * schiffe.STANDARD_ZEILEN);
+  /** Vorschlag fuer mehrere Runden mit neu gemischten Zeichen: doppelt so viele wie Felder. */
+  const schiffeVorschlag = $derived(2 * schiffeFelder);
+
+  function schiffeVorschlagUebernehmen(): void {
+    spiel.anzahl = schiffeVorschlag;
+    spiel.anzahlManuell = true;
+  }
+
   async function onlineStarten(): Promise<void> {
     if (onlineLaeuft) return;
-    if (spiel.auswahl.length < ONLINE_MIN_ZEICHEN) {
-      exportFehler = `Für Online-Bingo bitte mindestens ${ONLINE_MIN_ZEICHEN} Zeichen auswählen.`;
+    const istSchiffe = spiel.art === "quiz";
+    const minimum = istSchiffe ? schiffe.MIN_FELDER : ONLINE_MIN_ZEICHEN;
+    if (spiel.auswahl.length < minimum) {
+      const name = istSchiffe ? "Schiffe versenken" : "Online-Bingo";
+      exportFehler = `Für ${name} bitte mindestens ${minimum} Zeichen auswählen.`;
       return;
     }
     // Tab sofort öffnen (sonst blockiert der Browser das Popup nach dem await)
@@ -446,10 +464,15 @@
     onlineLaeuft = true;
     exportFehler = null;
     try {
-      const token = await sitzungAnlegen(spiel.zeichen(), onlineModus, onlineBezeichnung.trim());
+      const link = istSchiffe
+        ? leitungsLink(
+            await schiffe.sitzungAnlegen(spiel.zeichen(), onlineBezeichnung.trim(), schiffeZiel, store.config.spiel.quiz_spalten),
+            "schiffe",
+          )
+        : leitungsLink(await sitzungAnlegen(spiel.zeichen(), onlineModus, onlineBezeichnung.trim()));
       onlineBezeichnung = "";
-      if (tab) tab.location.href = leitungsLink(token);
-      else location.href = leitungsLink(token);
+      if (tab) tab.location.href = link;
+      else location.href = link;
     } catch (e) {
       tab?.close();
       exportFehler = fehlerText(e);
@@ -515,7 +538,7 @@
         />
       </label>
       {#if spiel.art === "quiz"}
-        <label class="anzahl" title="Spalten der Quizseite (A, B, C …); die Zeilen ergeben sich aus der Anzahl">
+        <label class="anzahl" title="Spalten des Spielblatts (A, B, C …); die Zeilen ergeben sich aus der Anzahl">
           <span>Spalten</span>
           <input
             type="number"
@@ -806,7 +829,38 @@
         </div>
       {/if}
       <span class="spacer"></span>
-      {#if (istSpieleServer || store.info?.online_bingo) && spiel.art === "bingo"}
+      {#if onlineSchiffe}
+        <span class="online" data-tour="spiel-online-schiffe" title="Schiffe versenken online: zwei Teams am Handy, eine Spielleitung">
+          <input
+            class="online-bezeichnung"
+            type="text"
+            maxlength={MAX_BEZEICHNUNG}
+            placeholder="Bezeichnung (optional)"
+            title="Erscheint in der Übersicht der Spielsitzungen, z. B. „Ausbildungsabend 12.01.“"
+            aria-label="Bezeichnung der Spielsitzung"
+            bind:value={onlineBezeichnung}
+            disabled={onlineLaeuft}
+          />
+          <label class="anzahl" title="Mit so vielen Treffern gewinnt ein Team die Runde (in der Spielleitung änderbar)">
+            <span>Treffer zum Sieg</span>
+            <input type="number" min="1" max={Math.floor(schiffeFelder / 2)} step="1" bind:value={schiffeZiel} disabled={onlineLaeuft} />
+          </label>
+          {#if spiel.anzahl < schiffeVorschlag}
+            <button
+              onclick={schiffeVorschlagUebernehmen}
+              disabled={onlineLaeuft}
+              title="Doppelt so viele Zeichen wie Felder: mehrere Runden hintereinander mit neu gemischten Zeichen"
+            >
+              {schiffeVorschlag} Zeichen für mehrere Runden
+            </button>
+          {/if}
+          <button onclick={onlineStarten} disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}>
+            Online spielen…
+          </button>
+          <button onclick={() => (sitzungenOffen = true)} title="Alle Spielsitzungen anzeigen, öffnen und löschen">Sitzungen…</button>
+        </span>
+      {/if}
+      {#if onlineBingo}
         <span class="online" data-tour="spiel-online" title="Bingo am Handy: ein Link für alle, Karten nach Bestätigung der Spielleitung">
           <input
             class="online-bezeichnung"
