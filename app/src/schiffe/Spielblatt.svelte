@@ -1,7 +1,7 @@
 <script lang="ts">
   // Gemeinsames Blatt fuer Leitung und Teams: Raster mit Spalten (A, B, …) und Zeilen (1, 2, …).
   // Gewaehlte Felder zeigen, welches Team getroffen hat oder wer abgewehrt hat.
-  import { anderes, spaltenname, TEAM_FARBEN, TEAMS, type RundeZeile, type SchussZeile, type Team } from "../lib/schiffe";
+  import { anderes, gewaehltVon, spaltenname, TEAM_FARBEN, TEAMS, type RundeZeile, type SchussZeile, type Team } from "../lib/schiffe";
 
   /** Team, das den Punkt fuer ein entschiedenes Feld bekommt. */
   function punktFuer(s: SchussZeile): Team {
@@ -43,13 +43,13 @@
       {@const zeichen = runde.felder[feld]}
       {@const lage = `${spaltenname(s)}${z + 1}`}
       {#if schuss && schuss.treffer === null}
-        <div class="feld offen" title="{lage}: gewählt">
+        <div class="feld offen" title="{lage}: gewählt von {gewaehltVon(schuss)}">
           {#if bilder[zeichen]}<img src={bilder[zeichen]} alt="" />{/if}
         </div>
       {:else if schuss}
         {@const team = punktFuer(schuss)}
         {@const art = schuss.treffer ? "Treffer" : "Abgewehrt"}
-        <div class="feld entschieden" style:--farbe={TEAM_FARBEN[team]} title="{lage}: {art} – Punkt für {teams[team]?.name}">
+        <div class="feld entschieden" style:--farbe={TEAM_FARBEN[team]} title="{lage}: {art} – Punkt für {teams[team]?.name} (gewählt von {gewaehltVon(schuss)})">
           <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true">
             {#if schuss.treffer}
               <path

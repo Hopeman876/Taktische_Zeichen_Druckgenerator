@@ -863,7 +863,11 @@
             bind:value={onlineBezeichnung}
             disabled={onlineLaeuft}
           />
-          <label class="anzahl" title="Mit so vielen Treffern gewinnt ein Team die Runde (in der Spielleitung änderbar)">
+          <label
+            class="anzahl"
+            title="Mit so vielen Treffern gewinnt ein Team die Runde (in der Spielleitung änderbar)"
+            data-tour="spiel-schiffe-ziel"
+          >
             <span>Treffer zum Sieg</span>
             <input type="number" min="1" max={Math.floor(schiffeFelder / 2)} step="1" bind:value={schiffeZiel} disabled={onlineLaeuft} />
           </label>
@@ -876,10 +880,20 @@
               {schiffeVorschlag} Zeichen für mehrere Runden
             </button>
           {/if}
-          <button onclick={onlineStarten} disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}>
+          <button
+            onclick={onlineStarten}
+            disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}
+            data-tour="spiel-schiffe-start"
+          >
             Online spielen…
           </button>
-          <button onclick={() => (sitzungenOffen = true)} title="Alle Spielsitzungen anzeigen, öffnen und löschen">Sitzungen…</button>
+          <button
+            onclick={() => (sitzungenOffen = true)}
+            title="Alle Spielsitzungen anzeigen, öffnen und löschen"
+            data-tour="spiel-sitzungen"
+          >
+            Sitzungen…
+          </button>
         </span>
       {/if}
       {#if onlineBingo}
@@ -894,10 +908,14 @@
             bind:value={onlineBezeichnung}
             disabled={onlineLaeuft}
           />
-          <select bind:value={onlineModus} aria-label="Modus für Online-Bingo" disabled={onlineLaeuft}>
+          <select bind:value={onlineModus} aria-label="Modus für Online-Bingo" disabled={onlineLaeuft} data-tour="spiel-online-modus">
             {#each BINGO_MODI as m (m.id)}<option value={m.id} title={m.text}>{m.label}</option>{/each}
           </select>
-          <button onclick={onlineStarten} disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}>
+          <button
+            onclick={onlineStarten}
+            disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}
+            data-tour="spiel-online-start"
+          >
             Online spielen…
           </button>
           <button

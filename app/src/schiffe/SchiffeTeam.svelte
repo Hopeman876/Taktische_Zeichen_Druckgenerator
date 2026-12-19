@@ -3,7 +3,7 @@
   // als Fenster sehen (ohne Namen), Historie. Fuer das Handy gebaut.
   import { onDestroy } from "svelte";
   import { fehlerText, folgen } from "../lib/bingo";
-  import { anderes, endeText, lage, TEAM_FARBEN, TEAMS, teamApi, type Team, type TeamAnsicht } from "../lib/schiffe";
+  import { anderes, endeText, gewaehltVon, lage, TEAM_FARBEN, TEAMS, teamApi, type Team, type TeamAnsicht } from "../lib/schiffe";
   import Historie from "./Historie.svelte";
   import Punktestand from "./Punktestand.svelte";
   import Spielblatt from "./Spielblatt.svelte";
@@ -140,9 +140,9 @@
       {#if !runde.laeuft}
         <strong>Runde {runde.nr} ist vorbei: {endeText(runde.ende, teams)}</strong>
       {:else if offen && !gefragt}
-        Ihr habt <strong>{offen.lage}</strong> gewählt – {teams[anderes(offen.team)]?.name} benennt das Zeichen.
+        Ihr habt <strong>{offen.lage}</strong> gewählt (von {gewaehltVon(offen)}) – {teams[anderes(offen.team)]?.name} benennt das Zeichen.
       {:else if offen}
-        {teams[offen.team]?.name} hat <strong>{offen.lage}</strong> gewählt – benennt das Zeichen!
+        {teams[offen.team]?.name} hat <strong>{offen.lage}</strong> gewählt (von {gewaehltVon(offen)}) – benennt das Zeichen!
       {:else if wirDran}
         <strong>Ihr seid dran:</strong> Wählt ein Feld.
       {:else}
@@ -161,7 +161,7 @@
   <div class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="frage-titel">
     <div class="fenster" style:--farbe={TEAM_FARBEN[offen.team]}>
       <h2 id="frage-titel">Wie heißt dieses Zeichen?</h2>
-      <p class="muted">{teams[offen.team]?.name} hat <strong>{offen.lage}</strong> gewählt.</p>
+      <p class="muted">{teams[offen.team]?.name} hat <strong>{offen.lage}</strong> gewählt (von {gewaehltVon(offen)}).</p>
       {#if bilder[offen.zeichen]}<img src={bilder[offen.zeichen]} alt="Gewähltes Zeichen" />{/if}
       <p>Nennt den Namen der Spielleitung.</p>
       <button onclick={() => (ausgeblendet = offen?.id ?? null)}>Ausblenden</button>

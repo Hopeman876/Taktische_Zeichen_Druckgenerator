@@ -88,6 +88,10 @@ pub const SCHEMA: &str = "ALTER TABLE bingo_teilnehmer ADD COLUMN team INTEGER N
         UNIQUE (runde_id, feld)
     );";
 
+/// Migration: wer im Team das Feld gewaehlt hat (Name zum Zeitpunkt der Wahl, bleibt auch nach
+/// dem Entfernen des Mitglieds lesbar; leer = stellvertretend von der Leitung).
+pub const SCHUETZE_SCHEMA: &str = "ALTER TABLE schiffe_schuss ADD COLUMN von TEXT;";
+
 // --- Spielregeln (ohne Datenbank, getestet) --------------------------------------------------
 
 /// Wie eine Runde ausgegangen ist.
@@ -122,7 +126,7 @@ pub fn auswerten(beginner: u8, ziel: usize, felder: usize, schuesse: &[Schuss]) 
     let mut offen = None;
     for s in schuesse {
         match s.treffer {
-            None => offen = Some(*s),
+            None => offen = Some(s.clone()),
             Some(t) => {
                 entschieden += 1;
                 let i = usize::from(s.team.min(1));
@@ -330,6 +334,8 @@ struct SchussZeile {
     lage: String,
     zeichen: usize,
     treffer: Option<bool>,
+    /// Wer im Team gewaehlt hat (`None` = die Spielleitung).
+    von: Option<String>,
     /// Name des Zeichens (Teams: erst nach Rundenende).
     name: Option<String>,
 }
@@ -366,6 +372,7 @@ fn runde_zeile(z: &Geteilt, s: &Sitzung, r: SchiffeRunde, namen_zeigen: bool) ->
             lage: lage(sch.feld, r.spalten),
             zeichen,
             treffer: sch.treffer,
+            von: sch.von.clone(),
             name: namen.get(zeichen).cloned(),
         }
     };
@@ -562,7 +569,7 @@ pub async fn team_bilder(State(z): State<Geteilt>, headers: HeaderMap) -> Ergebn
 // --- Spielzuege -------------------------------------------------------------------------------
 
 /// Feld fuer `team` waehlen (vom Team selbst oder stellvertretend von der Leitung).
-fn schuss_abgeben(z: &Geteilt, s: &Sitzung, team: u8, feld: usize) -> Ergebnis<()> {
+fn schuss_abgeben(z: &Geteilt, s: &Sitzung, team: u8, feld: usize, von: Option<&str>) -> Ergebnis<()> {
     let r = laufende_runde(z, s)?;
     let schuesse = z.db.schiffe_schuesse(r.id).map_err(intern)?;
     let stand = stand_von(&r, &schuesse);
@@ -583,7 +590,7 @@ fn schuss_abgeben(z: &Geteilt, s: &Sitzung, team: u8, feld: usize) -> Ergebnis<(
     if schuesse.iter().any(|sch| sch.feld == feld) {
         return Err(fehler(StatusCode::CONFLICT, "Dieses Feld wurde schon gewählt."));
     }
-    if !z.db.schiffe_schiessen(r.id, team, feld).map_err(intern)? {
+    if !z.db.schiffe_schiessen(r.id, team, feld, von).map_err(intern)? {
         return Err(fehler(StatusCode::CONFLICT, "Es wurde gerade schon ein Feld gewählt."));
     }
     Ok(())
@@ -749,7 +756,7 @@ fn aktion_ausfuehren(z: &Geteilt, s: &Sitzung, a: Aktion) -> Ergebnis<()> {
         Aktion::Schiessen { feld } => {
             let r = laufende_runde(z, s)?;
             let schuesse = z.db.schiffe_schuesse(r.id).map_err(intern)?;
-            schuss_abgeben(z, s, stand_von(&r, &schuesse).am_zug, feld)
+            schuss_abgeben(z, s, stand_von(&r, &schuesse).am_zug, feld, None)
         }
         Aktion::Entscheiden { treffer } => {
             let r = laufende_runde(z, s)?;
@@ -865,7 +872,7 @@ pub async fn schiessen(
 ) -> Ergebnis<Response> {
     let s = teilnahme(&z, &headers)?;
     let t = mitglied(&z, &headers, &s)?;
-    schuss_abgeben(&z, &s, t.team, w.feld)?;
+    schuss_abgeben(&z, &s, t.team, w.feld, Some(&t.name))?;
     geaendert(&z, &s.id);
     Ok(ok())
 }
@@ -892,7 +899,7 @@ mod tests {
     use super::*;
 
     fn schuss(id: i64, team: u8, treffer: Option<bool>) -> Schuss {
-        Schuss { id, team, feld: usize::try_from(id).unwrap_or_default(), treffer }
+        Schuss { id, team, feld: usize::try_from(id).unwrap_or_default(), treffer, von: None }
     }
 
     #[test]

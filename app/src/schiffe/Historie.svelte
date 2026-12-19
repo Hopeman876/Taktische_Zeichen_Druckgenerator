@@ -1,7 +1,7 @@
 <script lang="ts">
   // Ausklappbare Historie: je Team eine Spalte mit den gewaehlten Zeichen (Miniatur, Lage,
   // Treffer/Abgewehrt). Ein Klick auf die Miniatur zeigt das Zeichen gross (Nachbesprechung).
-  import { TEAM_FARBEN, TEAMS, type SchussZeile } from "../lib/schiffe";
+  import { gewaehltVon, TEAM_FARBEN, TEAMS, type SchussZeile } from "../lib/schiffe";
 
   let {
     schuesse,
@@ -36,6 +36,7 @@
                 </button>
                 <span class="lage">{s.lage}</span>
                 <span class="ergebnis" class:treffer={s.treffer}>{s.treffer ? "Treffer" : "Abgewehrt"}</span>
+                <span class="von muted">von {gewaehltVon(s)}</span>
                 {#if s.name}<span class="name muted">{s.name}</span>{/if}
               </li>
             {/each}
@@ -50,6 +51,7 @@
   <div class="overlay" role="dialog" aria-modal="true" aria-label="Zeichen {gross.lage}" tabindex="-1" onclick={(e) => e.target === e.currentTarget && (gross = null)} onkeydown={() => {}}>
     <div class="fenster">
       <h2>{gross.lage} · {gross.treffer ? "Treffer" : "Abgewehrt"}</h2>
+      <p class="muted gross-von">gewählt von {gewaehltVon(gross)}</p>
       {#if bilder[gross.zeichen]}<img src={bilder[gross.zeichen]} alt={gross.name ?? ""} />{/if}
       {#if gross.name}<p class="gross-name">{gross.name}</p>{/if}
       <!-- svelte-ignore a11y_autofocus -->
@@ -117,6 +119,12 @@
   }
   .ergebnis.treffer {
     color: var(--danger);
+  }
+  .von {
+    font-size: 12px;
+  }
+  .gross-von {
+    margin: -6px 0 0;
   }
   .name {
     flex-basis: 100%;

@@ -25,6 +25,11 @@ export function anderes(team: Team): Team {
   return team === 0 ? 1 : 0;
 }
 
+/** Wer ein Feld gewaehlt hat, fuer die Anzeige. */
+export function gewaehltVon(s: SchussZeile): string {
+  return s.von ?? "Spielleitung";
+}
+
 export type Ende = { art: "sieg"; team: Team } | { art: "unentschieden" };
 
 export interface SchussZeile {
@@ -37,6 +42,8 @@ export interface SchussZeile {
   zeichen: number;
   /** `null` = die Leitung hat noch nicht entschieden. */
   treffer: boolean | null;
+  /** Wer im Team gewaehlt hat (`null` = stellvertretend die Spielleitung). */
+  von: string | null;
   /** Name des Zeichens (Teams: erst nach Rundenende). */
   name: string | null;
 }

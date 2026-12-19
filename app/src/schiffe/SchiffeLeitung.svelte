@@ -16,6 +16,7 @@
   import {
     anderes,
     endeText,
+    gewaehltVon,
     lage,
     leitungApi,
     MAX_TEAMNAME,
@@ -180,7 +181,8 @@
   {#if offen}
     <div class="gewaehlt" style:--farbe={TEAM_FARBEN[offen.team]}>
       <p class="frage">
-        <strong style:color={TEAM_FARBEN[offen.team]}>{teams[offen.team]?.name}</strong> hat <strong>{offen.lage}</strong> gewählt –
+        <strong style:color={TEAM_FARBEN[offen.team]}>{teams[offen.team]?.name}</strong> hat <strong>{offen.lage}</strong> gewählt
+        <span class="von">(von {gewaehltVon(offen)})</span> –
         <strong style:color={TEAM_FARBEN[anderes(offen.team)]}>{teams[anderes(offen.team)]?.name}</strong> benennt das Zeichen.
       </p>
       {#if offenesZeichen}<img src={offenesZeichen.bild} alt="Gewähltes Zeichen" />{/if}
@@ -561,6 +563,10 @@
   }
   .frage {
     margin: 0;
+  }
+  .von {
+    color: var(--muted);
+    font-weight: normal;
   }
   .name summary {
     cursor: pointer;
