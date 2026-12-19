@@ -102,6 +102,7 @@ ZUGANG_CODE=spielcode123 COOKIE_SECURE=false PORT=18947 STATIC_DIR=app/dist \
 | `SESSION_MAX_AGE_HOURS` | `48` | Gültigkeit der Anmeldung |
 | `COOKIE_SECURE` | `true` | Cookie nur über HTTPS (`false` nur zum Testen) |
 | `PROXY_VERTRAUEN` | `false` | Client-Adresse aus `X-Forwarded-For` (Sperre nach Fehlversuchen) |
+| `SICHERUNG_STUNDEN` | `1` | Datenbank-Sicherung nach `DATA_DIR/sicherung/` alle n Stunden, nur bei Änderungen (`0` = aus) |
 | `TZ` | `Europe/Berlin` (Image) | Zeitzone für Ordnernamen und Logs |
 
 Unterbefehle beider Server: `health` (Healthcheck, Exit-Code 0/1), `sicherung`
