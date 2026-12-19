@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { api, fehlerText, istSpieleServer, istWeb, zeichenSets, type ZeichenSet } from "../lib/api";
   import { leitungsLink, MAX_BEZEICHNUNG, MODI as BINGO_MODI, sitzungAnlegen, type BingoModus } from "../lib/bingo";
   import BingoSitzungen from "./BingoSitzungen.svelte";
@@ -42,12 +42,32 @@
   let setName = $state("");
   let setSpeichernOffen = $state(false);
   let setMeldung = $state<string | null>(null);
+  /** Auswahl (Reihenfolge der Schluessel), auf die sich Meldung und gewaehltes Set beziehen. */
+  const auswahlStand = $derived(spiel.auswahl.map((z) => vorlagenSchluessel(z.info)).join("\n"));
+  let setStand: string | null = null;
+
+  /** Meldung zum Set zeigen; sie verschwindet, sobald sich die Auswahl danach aendert. */
+  function setMelden(text: string): void {
+    setMeldung = text;
+    setStand = auswahlStand;
+  }
+
+  // Auswahl geaendert (Zeichen dazu/weg, Leeren, Mischen, Zufall): Meldung und Set-Auswahl gelten nicht mehr
+  $effect(() => {
+    const stand = auswahlStand;
+    untrack(() => {
+      if (setStand === null || stand === setStand) return;
+      setStand = null;
+      setMeldung = null;
+      setId = null;
+    });
+  });
 
   async function setsLaden(): Promise<void> {
     try {
       sets = await zeichenSets.liste();
     } catch (e) {
-      setMeldung = fehlerText(e);
+      setMelden(fehlerText(e));
     }
   }
   if (istSpieleServer) void setsLaden();
@@ -61,12 +81,13 @@
       const inhalt = await zeichenSets.laden(id);
       spiel.uebernehmen(inhalt.zeichen, store.katalog);
       setName = inhalt.name;
-      setMeldung =
+      setMelden(
         inhalt.fehlend.length > 0
           ? `${inhalt.fehlend.length} Vorlage(n) gibt es nicht mehr: ${inhalt.fehlend.join(", ")}`
-          : `Set „${inhalt.name}“ geladen (${inhalt.zeichen.length} Zeichen)`;
+          : `Set „${inhalt.name}“ geladen (${inhalt.zeichen.length} Zeichen)`,
+      );
     } catch (e) {
-      setMeldung = fehlerText(e);
+      setMelden(fehlerText(e));
     }
   }
 
@@ -75,11 +96,11 @@
     try {
       const r = await zeichenSets.speichern(setName, spiel.zeichen());
       setSpeichernOffen = false;
-      setMeldung = `Set „${r.name}“ gespeichert`;
       await setsLaden();
       setId = r.id;
+      setMelden(`Set „${r.name}“ gespeichert`);
     } catch (err) {
-      setMeldung = fehlerText(err);
+      setMelden(fehlerText(err));
     }
   }
 
@@ -654,6 +675,7 @@
               onchange={(e) => {
                 const id = Number(e.currentTarget.value);
                 setId = id || null;
+                setMeldung = null;
                 if (id) void setUebernehmen(id);
               }}
               disabled={exportLaeuft}
@@ -1324,6 +1346,27 @@
   }
   .online-bezeichnung {
     width: 190px;
+  }
+  /* Telefon: Knoepfe mit Luft dazwischen statt dicht an dicht */
+  @media (max-width: 760px) {
+    .segment {
+      gap: 8px;
+    }
+    .segment button {
+      flex: 1 1 auto;
+    }
+    .online {
+      gap: 8px;
+      flex-basis: 100%;
+    }
+    .online-bezeichnung {
+      flex: 1 1 160px;
+      width: auto;
+      min-width: 0;
+    }
+    .online button {
+      flex: 1 1 auto;
+    }
   }
   input.doppelt {
     border-color: var(--danger);
