@@ -113,6 +113,7 @@ mod tests {
             proxy_vertrauen: false,
             app_url: None,
             online_bingo: true,
+            sicherung_stunden: 0,
         };
         std::fs::create_dir_all(konfig.exporte()).unwrap();
         let db = Db::oeffnen(&konfig.datenbank("test.db"), MIGRATIONEN).unwrap();

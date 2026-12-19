@@ -9,6 +9,8 @@ use std::sync::{Arc, Mutex};
 
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::sicherung::{self, Ergebnis};
+
 /// Erster Schritt jedes Schemas: Sitzungen der Anmeldung mit dem Zugangscode.
 /// Jeder Server haengt seine eigenen Schritte an (Index + 1 = `user_version`; nur anhaengen,
 /// nie aendern).
@@ -60,6 +62,18 @@ impl Db {
     pub fn mit<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> DbErgebnis<T> {
         let verbindung = self.0.lock().map_err(|_| "Datenbank: Sperre verloren".to_string())?;
         f(&verbindung).map_err(fehler)
+    }
+
+    /// Sicherungskopie nach `<daten>/sicherung/<datei>` (siehe [`crate::sicherung`]).
+    /// `stand`: Aenderungszaehler der letzten Sicherung; ist er gleich, entfaellt jeder Dateizugriff.
+    /// Liefert den aktuellen Zaehler fuer den naechsten Lauf.
+    pub fn sichern(&self, daten: &Path, datei: &str, stand: Option<u64>) -> DbErgebnis<(u64, Ergebnis)> {
+        let verbindung = self.0.lock().map_err(|_| "Datenbank: Sperre verloren".to_string())?;
+        let aktuell = verbindung.total_changes();
+        if stand == Some(aktuell) {
+            return Ok((aktuell, Ergebnis::Unveraendert));
+        }
+        sicherung::sichern(&verbindung, daten, datei).map(|e| (aktuell, e))
     }
 
     /// Antwortet die Datenbank? (Healthcheck)

@@ -19,7 +19,8 @@ crates/tz-core/   Rendering core, no GUI, fully tested (start here for any print
 crates/tz-cli/    CLI `tzdg` (export from JSON job, preview, catalog)
 crates/tz-befehle/ commands shared by desktop app and servers (preview, games, settings)
 crates/tz-server/ shared server parts: config, access code + sessions, SQLite (migrations per server),
-                  `/api/befehl` commands, downloads, security headers, `health`/`selbsttest`
+                  `/api/befehl` commands, downloads, security headers, `health`/`selbsttest`,
+                  DB backup (`sicherung.rs`: `DATA_DIR/sicherung/`, restore from `DATA_DIR/wiederherstellen/`)
 crates/tz-web/    Druckgenerator in the browser (Docker image `...-druckgenerator-web`, port 18946),
                   Online-Bingo optional via `ONLINE_BINGO` (default on)
 crates/tz-spiele/ standalone games server (image `taktische-zeichen-spiele`, port 18947): games as PDF,

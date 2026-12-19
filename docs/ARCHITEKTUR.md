@@ -170,7 +170,9 @@ Zwei getrennte Images aus einem Dockerfile (Ziele `web` und `spiele`):
 - **`tz-server`** – gemeinsame Bausteine: Konfiguration, Anmeldung, SQLite (jeder Server
   bringt seine Migrationen mit; Schritt 1 ist immer die Sitzungstabelle), Befehle,
   Downloads, Sicherheits-Header, Router-Rahmen (`server::router`), Start mit Aufräumen,
-  `health` und `selbsttest`. Server mit eigenem Zustand (Spiele) halten die gemeinsame
+  `health`, `selbsttest` und Datensicherung (`sicherung.rs`: Online-Backup nach
+  `DATA_DIR/sicherung/` nur bei Änderungen, Wiederherstellung beim Start aus
+  `DATA_DIR/wiederherstellen/`, Befehl `sicherung`). Server mit eigenem Zustand (Spiele) halten die gemeinsame
   `Basis` (Online-Bingo liegt ebenfalls hier: `bingo.rs`, `db_bingo.rs`).
 
 Die Oberfläche ist eine Codebasis mit zwei Einstiegen (`index.html`, `spiele.html`, Vite

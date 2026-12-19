@@ -104,7 +104,8 @@ ZUGANG_CODE=spielcode123 COOKIE_SECURE=false PORT=18947 STATIC_DIR=app/dist \
 | `PROXY_VERTRAUEN` | `false` | Client-Adresse aus `X-Forwarded-For` (Sperre nach Fehlversuchen) |
 | `TZ` | `Europe/Berlin` (Image) | Zeitzone für Ordnernamen und Logs |
 
-Unterbefehle beider Server: `health` (Healthcheck, Exit-Code 0/1) und `selbsttest`
+Unterbefehle beider Server: `health` (Healthcheck, Exit-Code 0/1), `sicherung`
+(Sicherungskopie der Datenbank nach `DATA_DIR/sicherung/`, neben dem laufenden Server) und `selbsttest`
 (SQLite, Schriften, PDF, Zeitzone; läuft als Build-Probe im Dockerfile).
 
 **Images bauen:** `docker build --target web -t taktische-zeichen-druckgenerator-web:local .`

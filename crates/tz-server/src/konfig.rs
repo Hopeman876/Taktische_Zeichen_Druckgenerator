@@ -9,6 +9,8 @@ const STANDARD_VORLAGEN: &str = "/app/vorlagen";
 const STANDARD_SCHRIFTEN: &str = "/app/schriften";
 const STANDARD_STATIC: &str = "/app/static";
 const STANDARD_SITZUNG_STUNDEN: u64 = 48;
+/// Abstand der Sicherungslaeufe in Stunden (geschrieben wird nur bei Aenderungen).
+const STANDARD_SICHERUNG_STUNDEN: u64 = 1;
 /// Kuerzester erlaubter Zugangscode (Zeichen).
 pub const ZUGANG_CODE_MIN: usize = 8;
 
@@ -32,6 +34,8 @@ pub struct Konfig {
     pub app_url: Option<String>,
     /// Online-Bingo anbieten (`ONLINE_BINGO`, Standard an). Der Spiele-Server bietet es immer an.
     pub online_bingo: bool,
+    /// Abstand der Datenbank-Sicherungen in Stunden (`SICHERUNG_STUNDEN`, 0 = aus).
+    pub sicherung_stunden: u64,
 }
 
 fn text(name: &str) -> Option<String> {
@@ -101,12 +105,18 @@ impl Konfig {
             proxy_vertrauen: schalter("PROXY_VERTRAUEN", false)?,
             app_url: app_url()?,
             online_bingo: schalter("ONLINE_BINGO", true)?,
+            sicherung_stunden: zahl("SICHERUNG_STUNDEN", STANDARD_SICHERUNG_STUNDEN)?,
         })
     }
 
     /// Nur der Port (fuer die Pruefung `health`, ohne Zugangscode).
     pub fn port() -> u16 {
         zahl("PORT", STANDARD_PORT).unwrap_or(STANDARD_PORT)
+    }
+
+    /// Nur der Datenordner (fuer den Befehl `sicherung`, ohne Zugangscode).
+    pub fn daten_ordner() -> PathBuf {
+        pfad("DATA_DIR", STANDARD_DATEN)
     }
 
     /// Ordner der Exporte (werden nach dem Download bzw. nach einer Frist geloescht).
