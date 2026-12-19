@@ -9,6 +9,7 @@
   import { spiel, vorlagenSchluessel } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
   import { filtereVorlagen, SUCHE_VERZOEGERUNG_MS } from "../lib/suche";
+  import type { SpielBereich } from "../lib/tour";
   import type {
     DruckConfig,
     ExportBericht,
@@ -26,13 +27,11 @@
   let { schliessen = () => {}, alsSeite = false }: { schliessen?: () => void; alsSeite?: boolean } = $props();
 
   /** Bereich auf schmalen Bildschirmen (Telefon): je ein Bereich mit eigener Scrollflaeche. */
-  type Bereich = "waehlen" | "auswahl" | "vorschau";
-  const BEREICHE: { id: Bereich; label: string }[] = [
+  const BEREICHE: { id: SpielBereich; label: string }[] = [
     { id: "waehlen", label: "Vorlagen" },
     { id: "auswahl", label: "Auswahl" },
     { id: "vorschau", label: "Vorschau" },
   ];
-  let bereich = $state<Bereich>("waehlen");
 
   // ---------------------------------------------------------------------------------------------
   // Zeichen-Sets (nur Spiele-Server): Auswahl unter einem Namen speichern und wieder laden
@@ -619,13 +618,13 @@
 
     <nav class="reiter" aria-label="Bereich">
       {#each BEREICHE as b (b.id)}
-        <button class:aktiv={bereich === b.id} onclick={() => (bereich = b.id)}>
+        <button class:aktiv={spiel.bereich === b.id} onclick={() => (spiel.bereich = b.id)}>
           {b.label}{#if b.id === "auswahl"}&nbsp;({spiel.auswahl.length}){/if}
         </button>
       {/each}
     </nav>
     <div class="inhalt">
-      <section class="spalte waehlen" class:sichtbar={bereich === "waehlen"} data-tour="spiel-waehlen">
+      <section class="spalte waehlen" class:sichtbar={spiel.bereich === "waehlen"} data-tour="spiel-waehlen">
         <div class="leiste">
           <select bind:value={kategoriePfad} aria-label="Kategorie">
             {#each kategorien as k (k.pfad)}<option value={k.pfad}>{k.label}</option>{/each}
@@ -667,7 +666,7 @@
         </div>
       </section>
 
-      <section class="spalte auswahl" class:sichtbar={bereich === "auswahl"} data-tour="spiel-auswahl">
+      <section class="spalte auswahl" class:sichtbar={spiel.bereich === "auswahl"} data-tour="spiel-auswahl">
         <div class="leiste">
           <strong>Auswahl</strong>
           <span class="muted">{spiel.auswahl.length}</span>
@@ -792,7 +791,7 @@
         </div>
       </section>
 
-      <section class="spalte vorschau" class:sichtbar={bereich === "vorschau"} data-tour="spiel-vorschau">
+      <section class="spalte vorschau" class:sichtbar={spiel.bereich === "vorschau"} data-tour="spiel-vorschau">
         <div class="leiste">
           <button onclick={() => (seite = Math.max(0, seite - 1))} disabled={seite <= 0} aria-label="Vorherige Seite">‹</button>
           <span class="seitenname">{aktuelleSeite || "Vorschau"}</span>

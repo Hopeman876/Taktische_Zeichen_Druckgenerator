@@ -40,7 +40,7 @@
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && schliessen()} />
 
-<div class="ansicht" role="dialog" aria-modal="true" aria-label="Maßblatt">
+<div class="ansicht" role="dialog" aria-modal="true" aria-label="Maßblatt" data-tour="massblatt">
   <div class="leiste">
     <strong>Maßblatt (1. Seite jedes Exports)</strong>
     {#if antwort}<span class="muted">{antwort.breite_mm} × {antwort.hoehe_mm} mm</span>{/if}

@@ -24,6 +24,13 @@ sich direkt die Spieleseite.
 Beim ersten Besuch führt eine kurze **Einführungstour** durch die Spieleseite: Spielart, Auswahl,
 Zeichen-Sets, Drucken, Online-Bingo mit Spielsitzungen und Einstellungen. Der Knopf **„Tour“**
 oben startet sie jederzeit wieder. Ob sie schon gesehen wurde, merkt sich jeder Browser selbst.
+Ist noch nichts ausgewählt, füllt die Tour die Auswahl vorübergehend mit Beispielzeichen aus dem
+Vorlagenordner, damit Auswahl und Druckvorschau etwas zeigen (am Telefon öffnet sie dazu den
+passenden Reiter); ist der Vorlagenordner leer, nimmt
+sie einfache geometrische Beispielformen (auch unter „Zeichen wählen“). Einstellungen und die
+Übersicht der Spielsitzungen (mit zwei Beispielsitzungen) öffnet die Tour ebenfalls. Nach der Tour
+ist die Auswahl wieder leer. Die Karte der
+Tour steht immer unten, die Knöpfe „Zurück“ und „Weiter“ bleiben dadurch an derselben Stelle.
 
 <p align="center">
   <img src="../bilder/spiele_tour.png" alt="Einführungstour der Spiele-App beim Schritt Zeichen-Sets" width="800">
@@ -153,7 +160,10 @@ Zwei Teams spielen gegeneinander, die Spielleitung entscheidet. Beide Teams habe
 Blatt** (Standard 8 × 4 = 32 Zeichen, wie beim gedruckten Spiel).
 
 Die Einführungstour (**„Tour“** oben) erklärt Online-Bingo und Online-Schiffe-versenken in je sechs
-kurzen Schritten: Einstellungen, Starten, Teilnehmer, Ablauf einer Runde und Auswertung.
+kurzen Schritten: Einstellungen, Starten, Teilnehmer, Ablauf einer Runde und Auswertung. Die
+Schritte zur Spielleitung (Teilnehmer, Runde, Bingo-Meldung, Spielfeld, Entscheidung, Historie)
+öffnen dafür die echte Leitungsseite mit Beispieldaten und heben die jeweilige Stelle hervor
+(oben steht „Beispielansicht der Spielleitung“). Dabei wird nichts gespeichert.
 
 <p align="center">
   <img src="../bilder/schiffe_tour.png" alt="Einführungstour beim Schritt Schiffe versenken: Treffer zum Sieg" width="600">

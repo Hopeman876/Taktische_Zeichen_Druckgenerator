@@ -1,16 +1,29 @@
 // Schritte der Einfuehrungstouren (Druckgenerator und Spiele-Server). `ziel` = Wert des Attributs
 // data-tour im Layout.
 
+import type { BeispielSeite } from "./tourBeispielSeiten";
 import type { Spielart } from "./types";
 
 /** Dialog, den die Tour fuer einen Schritt oeffnet (und danach wieder schliesst). */
-export type TourDialog = "spiel";
+export type TourDialog = "spiel" | "einstellungen" | "export" | "massblatt" | "spiele-einstellungen";
+
+/** Reiter des Spiele-Dialogs im Telefon-Layout. */
+export type SpielBereich = "waehlen" | "auswahl" | "vorschau";
+
+/** Reiter des Druckgenerators im Telefon-Layout. */
+export type AppBereich = "kategorien" | "vorlagen" | "auftrag" | "vorschau";
 
 export interface TourSchritt {
   ziel: string | null;
   titel: string;
   text: string;
   dialog?: TourDialog;
+  /** Leitungsseite, die die Tour mit Beispieldaten zeigt (das Ziel liegt auf dieser Seite). */
+  seite?: BeispielSeite;
+  /** Reiter, den der Spiele-Dialog im Telefon-Layout dafuer zeigen muss. */
+  bereich?: SpielBereich;
+  /** Reiter, den der Druckgenerator im Telefon-Layout dafuer zeigen muss. */
+  appBereich?: AppBereich;
   /** Spielart, die der Schritt braucht (z. B. Bingo fuer die Online-Knoepfe). */
   spielart?: Spielart;
   /** Schritt nur zeigen, wenn Online-Bingo verfuegbar ist (Web-Version mit ONLINE_BINGO). */
@@ -40,6 +53,7 @@ const SPIEL_ANZAHL: Omit<TourSchritt, "titel"> = {
 };
 
 const SPIEL_WAEHLEN: Omit<TourSchritt, "titel"> = {
+  bereich: "waehlen",
   ziel: "spiel-waehlen",
   text:
     "Kategorie wählen oder suchen und die gewünschten Zeichen anklicken – gewählte Zeichen bekommen einen " +
@@ -47,6 +61,7 @@ const SPIEL_WAEHLEN: Omit<TourSchritt, "titel"> = {
 };
 
 const SPIEL_AUSWAHL: Omit<TourSchritt, "titel"> = {
+  bereich: "auswahl",
   ziel: "spiel-auswahl",
   text:
     "Die gewählten Zeichen in Druckreihenfolge. Den Namen auf der Karte kannst du hier korrigieren. " +
@@ -54,6 +69,7 @@ const SPIEL_AUSWAHL: Omit<TourSchritt, "titel"> = {
 };
 
 const SPIEL_ZUFALL: Omit<TourSchritt, "titel"> = {
+  bereich: "auswahl",
   ziel: "spiel-zufall",
   text:
     "„Zufällig…“ wählt Zeichen aus Ordnern, die du ankreuzt – rein zufällig oder gleichmäßig über die " +
@@ -62,6 +78,7 @@ const SPIEL_ZUFALL: Omit<TourSchritt, "titel"> = {
 };
 
 const SPIEL_VORSCHAU: Omit<TourSchritt, "titel"> = {
+  bereich: "vorschau",
   ziel: "spiel-vorschau",
   text:
     "So werden die Bögen gedruckt – mit den Pfeilen blätterst du durch die Seiten, ein Klick vergrößert " +
@@ -71,7 +88,7 @@ const SPIEL_VORSCHAU: Omit<TourSchritt, "titel"> = {
 /** Online-Schritt mit Kurztitel; die Touren setzen Nummer bzw. „Spiele:“ davor. */
 type OnlineSchritt = Omit<TourSchritt, "titel"> & { kurz: string };
 
-const BINGO_ONLINE: OnlineSchritt[] = [
+const BINGO_ONLINE: OnlineSchritt[] = ([
   {
     kurz: "Online-Bingo",
     ziel: "spiel-online",
@@ -95,28 +112,31 @@ const BINGO_ONLINE: OnlineSchritt[] = [
   },
   {
     kurz: "Online-Bingo: Teilnehmer",
-    ziel: null,
+    ziel: "bingo-teilnehmer",
+    seite: "bingo-warten",
     text:
       "Auf der Leitungsseite zeigst du den QR-Code oder gibst den Teilnahme-Link weiter. Jeder tritt am Handy " +
       "mit seinem Namen bei, ohne Konto und ohne Zugangscode.",
   },
   {
     kurz: "Online-Bingo: Runde",
-    ziel: null,
+    ziel: "bingo-runde",
+    seite: "bingo-runde",
     text:
       "Sind alle da, legst du Feldgröße und Joker fest und startest die Runde. Erst dann bekommt jeder seine " +
       "Karte. „Zeichen ziehen“ zieht das nächste Zeichen, „Groß anzeigen“ zeigt es für den Beamer.",
   },
   {
     kurz: "Online-Bingo: Bingo!",
-    ziel: null,
+    ziel: "bingo-meldung",
+    seite: "bingo-meldung",
     text:
       "Meldet jemand Bingo, ertönt ein Signal und du siehst seine Karte mit der Gewinnreihe. Über „Karte“ " +
       "siehst du jederzeit die Markierungen jedes Teilnehmers. Danach weiterspielen oder die Runde beenden.",
   },
-].map((s) => ({ ...s, spielart: "bingo", nurOnlineBingo: true }));
+] satisfies OnlineSchritt[]).map((s) => ({ ...s, spielart: "bingo", nurOnlineBingo: true }));
 
-const SCHIFFE_ONLINE: OnlineSchritt[] = [
+const SCHIFFE_ONLINE: OnlineSchritt[] = ([
   {
     kurz: "Schiffe versenken online",
     ziel: "spiel-online-schiffe",
@@ -140,29 +160,33 @@ const SCHIFFE_ONLINE: OnlineSchritt[] = [
   },
   {
     kurz: "Schiffe versenken: Ein Zug",
-    ziel: null,
+    ziel: "schiffe-zug",
+    seite: "schiffe-runde",
     text:
       "Die erste Runde beginnt ein zufälliges Team, danach der Verlierer. Das Team am Zug wählt ein Feld. " +
       "Du siehst das Zeichen, der Name ist eingeklappt. Das andere Team sieht es ohne Namen am Handy und nennt ihn dir.",
   },
   {
     kurz: "Schiffe versenken: Entscheiden",
-    ziel: null,
+    ziel: "schiffe-entscheiden",
+    seite: "schiffe-runde",
     text:
       "Richtig benannt heißt abgewehrt (Schild), nicht benannt heißt Treffer (Stern). Das Feld färbt sich in " +
       "der Farbe des Teams, das den Punkt bekommt. Danach ist das andere Team dran.",
   },
   {
     kurz: "Schiffe versenken: Historie",
-    ziel: null,
+    ziel: "schiffe-historie",
+    seite: "schiffe-historie",
     text:
       "Die Historie zeigt jedes Zeichen mit Lage, Ergebnis und wer im Team es gewählt hat. Ein Klick auf die " +
       "Miniatur zeigt es groß, gut für die Nachbesprechung. Gewonnene Runden zählen mit.",
   },
-].map((s) => ({ ...s, spielart: "quiz", nurOnlineSchiffe: true }));
+] satisfies OnlineSchritt[]).map((s) => ({ ...s, spielart: "quiz", nurOnlineSchiffe: true }));
 
 const SPIEL_SITZUNGEN: Omit<TourSchritt, "titel"> = {
-  ziel: "spiel-sitzungen",
+  ziel: "sitzungen-liste",
+  seite: "sitzungen",
   nurOnlineSpiel: true,
   text:
     "„Sitzungen…“ listet alle Spielsitzungen von Online-Bingo und Schiffe versenken. Mit „Öffnen“ " +
@@ -185,6 +209,7 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
   },
   {
     ziel: "kategorien",
+    appBereich: "kategorien",
     titel: "1. Kategorien",
     text:
       "Hier siehst du die Ordner deines Vorlagenordners. Jeder Ordner ist eine Kategorie. " +
@@ -192,6 +217,7 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
   },
   {
     ziel: "vorlagen",
+    appBereich: "vorlagen",
     titel: "2. Vorlagen",
     text:
       "Die Zeichen der gewählten Kategorie. Ein Klick zeigt eine Vorlage groß in der Vorschau – sie landet " +
@@ -199,6 +225,7 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
   },
   {
     ziel: "vorschau",
+    appBereich: "vorschau",
     titel: "3. Vorschau und Parameter",
     text:
       "So sieht das fertige Zeichen aus. Stelle Modus, Text und Anzahl ein und klicke auf „Hinzufügen“. " +
@@ -206,6 +233,7 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
   },
   {
     ziel: "auftrag",
+    appBereich: "auftrag",
     titel: "4. Auftrag",
     text:
       "Alle Zeichen, die exportiert werden – nach Kategorien gruppiert. Mit den Checkboxen wählst du mehrere " +
@@ -220,7 +248,8 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
       "Vorlagen verwendet.",
   },
   {
-    ziel: "einstellungen",
+    ziel: "einstellungen-groesse",
+    dialog: "einstellungen",
     titel: "6. Größe festlegen",
     text:
       "In den Einstellungen (Reiter „Größe & Layout“) legst du Höhe und Breite der Zeichen fest – getrennt " +
@@ -229,14 +258,16 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
       "Doppelschilds und die maximale Grafikgröße stellst du hier ein – mit Live-Vorschau.",
   },
   {
-    ziel: "export",
+    ziel: "export-dialog",
+    dialog: "export",
     titel: "7. Exportieren",
     text:
       "Erzeugt PDF-Einzelzeichen (für Druckereien), einen PDF-Schnittbogen auf A4 oder PNG-Dateien. " +
       "Hinweise zum Export werden zusätzlich in „Hinweise.txt“ im Ausgabeordner gespeichert.",
   },
   {
-    ziel: "export",
+    ziel: "massblatt",
+    dialog: "massblatt",
     titel: "8. Maßblatt zur Kontrolle",
     text:
       "Die erste Seite jedes Exports ist ein Maßblatt: ein Zeichen in Originalgröße mit Beschnitt-, Schnitt- " +
@@ -293,6 +324,7 @@ export const SPIELE_TOUR_SCHRITTE: TourSchritt[] = [
   { ...SPIEL_AUSWAHL, titel: "4. Auswahl und Reihenfolge" },
   {
     ziel: "spiel-sets",
+    bereich: "auswahl",
     titel: "5. Zeichen-Sets",
     text:
       "„Als Set speichern…“ legt die Auswahl unter einem Namen ab, z. B. „Grundausbildung“; über die Liste " +
@@ -309,7 +341,8 @@ export const SPIELE_TOUR_SCHRITTE: TourSchritt[] = [
   ...onlineSchritte((kurz, i) => `${ERSTER_ONLINE_SCHRITT + i}. ${kurz}`),
   { ...SPIEL_SITZUNGEN, titel: `${ERSTER_ONLINE_SCHRITT + ANZAHL_ONLINE_SCHRITTE}. Spielsitzungen` },
   {
-    ziel: "spiele-einstellungen",
+    ziel: "spiele-einstellungen-dialog",
+    dialog: "spiele-einstellungen",
     titel: `${ERSTER_ONLINE_SCHRITT + ANZAHL_ONLINE_SCHRITTE + 1}. Einstellungen`,
     text:
       "Kartengröße und Seitenrand für Memory, die Schrift der Namen und „Schriften prüfen…“. Mit „Auf " +

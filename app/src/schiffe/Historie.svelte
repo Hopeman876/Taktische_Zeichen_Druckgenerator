@@ -7,10 +7,13 @@
     schuesse,
     teams,
     bilder,
+    offen = false,
   }: {
     schuesse: SchussZeile[];
     teams: readonly { name: string }[];
     bilder: Record<number, string>;
+    /** Anfangs aufgeklappt (Tour). */
+    offen?: boolean;
   } = $props();
 
   let gross = $state<SchussZeile | null>(null);
@@ -18,7 +21,7 @@
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && gross && (gross = null)} />
 
-<details class="historie">
+<details class="historie" open={offen} data-tour="schiffe-historie">
   <summary>Historie ({schuesse.length})</summary>
   <div class="spalten">
     {#each TEAMS as team (team)}

@@ -22,6 +22,7 @@ import type {
   SpielVorschauAntwort,
   SpielZeichen,
   Spielart,
+  VorlageInfo,
   VorlageRef,
   VorschauAntwort,
   ZeichenSpec,
@@ -154,6 +155,8 @@ export const api = {
   massblattVorschau: (zeichen: ZeichenSpec, config: DruckConfig, dpi: number) =>
     aufruf<MassblattAntwort>("massblatt_vorschau", { zeichen, config, dpi }),
   spielExportieren: (auftrag: SpielAuftrag) => aufruf<ExportBericht>("spiel_exportieren", { auftrag }),
+  /** Generische Beispielzeichen fuer die Tour (wenn der Vorlagenordner leer ist). */
+  beispielZeichen: () => aufruf<VorlageInfo[]>("beispiel_zeichen"),
   katalogLaden: (ordner: string) => aufruf<Kategorie>("katalog_laden", { ordner }),
   schriften: () => aufruf<string[]>("schriften"),
   vorschau: (zeichen: ZeichenSpec, config: DruckConfig, schnittlinien: boolean, maxPx: number) =>
