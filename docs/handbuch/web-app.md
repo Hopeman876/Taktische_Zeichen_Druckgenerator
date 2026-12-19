@@ -50,3 +50,8 @@ bei Bingo den Knopf **„Online spielen…“**. Der Ablauf ist derselbe wie in 
 
 Wer Bingo lieber getrennt betreibt, nimmt die [Spiele-App](spiele-app.md) und schaltet es in
 der Web-App ab.
+
+## Online-Schiffe-versenken
+
+Ist es eingeschaltet (`ONLINE_SCHIFFE=true`, Standard), gibt es bei Schiffe versenken ebenfalls
+**„Online spielen…“**. Ablauf: [Online-Schiffe-versenken](spiele-app.md#online-schiffe-versenken).

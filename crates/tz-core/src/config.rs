@@ -310,7 +310,7 @@ impl DruckConfig {
         bereich("Spiel: Kartengroesse (mm)", self.spiel.karte_mm, grenzen::SPIEL_KARTE_MM);
         bereich("Spiel: Seitenrand (mm)", self.spiel.rand_mm, grenzen::BOGEN_RAND_MM);
         bereich(
-            "Quiz: Spalten",
+            "Schiffe versenken: Spalten",
             self.spiel.quiz_spalten as f64,
             (grenzen::QUIZ_SPALTEN.0 as f64, grenzen::QUIZ_SPALTEN.1 as f64),
         );

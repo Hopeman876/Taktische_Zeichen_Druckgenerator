@@ -1,6 +1,6 @@
 <script lang="ts">
   // Einstellungen des Spiele-Servers: nur, was die Spiele betrifft (Kartengroesse, Seitenrand,
-  // Schrift der Namen). Feld, Joker, Spielerkarten und Quiz-Spalten stehen direkt im Spiel.
+  // Schrift der Namen). Feld, Joker, Spielerkarten und Spalten von Schiffe versenken stehen direkt im Spiel.
   import SchriftenDialog from "../components/SchriftenDialog.svelte";
   import { api, fehlerText } from "../lib/api";
   import { store } from "../lib/store.svelte";
@@ -34,7 +34,7 @@
     }
     const ok = await store.bestaetigen(
       "Auf Standardeinstellungen setzen",
-      "Kartengröße, Seitenrand, Schrift sowie Feldgröße, Joker, Spielerkarten und Quiz-Spalten auf die Standardwerte setzen?",
+      "Kartengröße, Seitenrand, Schrift sowie Feldgröße, Joker, Spielerkarten und Spalten von Schiffe versenken auf die Standardwerte setzen?",
       "Zurücksetzen",
     );
     if (!ok) return;
@@ -73,7 +73,7 @@
         </select>
       </label>
       <p class="muted klein">
-        Feldgröße, Joker, Spielerkarten und Quiz-Spalten stellst du direkt im Spiel ein. Schriften für die Vorlagen
+        Feldgröße, Joker, Spielerkarten und Spalten von Schiffe versenken stellst du direkt im Spiel ein. Schriften für die Vorlagen
         kommen aus dem eingebundenen Schriften-Ordner ({schriften.length} Familien geladen).
       </p>
       {#each fehler as f, i (i)}<div class="hinweis fehler">{f}</div>{/each}

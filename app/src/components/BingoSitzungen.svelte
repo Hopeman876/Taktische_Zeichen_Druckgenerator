@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Uebersicht der Online-Bingo-Spielsitzungen (mit Zugangscode): anzeigen, gezielt loeschen und
-  // als Leitung oeffnen - auf jedem Geraet, sofern der Server oder dieser Browser den Link kennt.
+  // Uebersicht der Spielsitzungen aller Online-Spiele (Bingo, Schiffe versenken; mit Zugangscode):
+  // anzeigen, gezielt loeschen und als Leitung oeffnen - auf jedem Geraet, sofern der Server oder
+  // dieser Browser den Link kennt.
   import {
     fehlerText,
     gemerkteAbgleichen,
@@ -43,8 +44,10 @@
     return new Date(sekunden * MS_JE_SEKUNDE).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
   }
 
-  function modusLabel(id: string): string {
-    return MODI.find((m) => m.id === id)?.label ?? id;
+  /** Spiel und (beim Bingo) Modus, z. B. „Bingo · Vor Ort“. */
+  function spielLabel(s: SitzungInfo): string {
+    if (s.spielart === "schiffe") return "Schiffe versenken";
+    return `Bingo · ${MODI.find((m) => m.id === s.modus)?.label ?? s.modus}`;
   }
 
   function titel(s: SitzungInfo): string {
@@ -55,7 +58,7 @@
     if (laeuft) return;
     const ok = await store.bestaetigen(
       "Spielsitzung löschen?",
-      `„${titel(s)}“: Alle Teilnehmer, Karten und Runden werden gelöscht, Leitungs- und Teilnahme-Link werden ungültig.`,
+      `„${titel(s)}“: Alle Teilnehmer und Runden werden gelöscht, Leitungs- und Teilnahme-Link werden ungültig.`,
       "Löschen",
     );
     if (!ok) return;
@@ -76,7 +79,7 @@
     try {
       const token = gemerkt[s.id] ?? (await leitungHolen(s.id));
       gemerkt = gemerkteLeitungen();
-      const link = leitungsLink(token);
+      const link = leitungsLink(token, s.spielart);
       if (fenster) {
         fenster.opener = null;
         fenster.location.href = link;
@@ -99,7 +102,7 @@
 <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && schliessen()}>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="sitzungen-titel">
     <header>
-      <h3 id="sitzungen-titel">Online-Bingo: Spielsitzungen</h3>
+      <h3 id="sitzungen-titel">Online-Spiele: Spielsitzungen</h3>
       <span class="spacer"></span>
       <button class="ghost" onclick={() => void laden()} title="Liste neu laden">Neu laden</button>
       <button class="ghost" onclick={schliessen} aria-label="Schließen">✕</button>
@@ -118,7 +121,7 @@
               <div class="text">
                 <strong class:ohne={!s.bezeichnung}>{titel(s)}</strong>
                 <span class="muted klein">
-                  {modusLabel(s.modus)} · {s.teilnehmer} Teilnehmer · {s.runden}
+                  {spielLabel(s)} · {s.teilnehmer} Teilnehmer · {s.runden}
                   {s.runden === 1 ? "Runde" : "Runden"}{s.runde_laeuft ? " (läuft)" : ""}
                 </span>
                 <span class="muted klein">

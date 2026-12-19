@@ -208,6 +208,7 @@ pub async fn ausfuehren(z: Geteilt, name: &str, a: Value) -> BefehlErgebnis<Valu
                 },
             );
             info.online_bingo = z.konfig.online_bingo;
+            info.online_schiffe = z.konfig.online_schiffe;
             json(info)
         }
         "einstellungen_laden" => {

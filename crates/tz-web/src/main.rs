@@ -1,7 +1,8 @@
 //! Web-Server des Taktische Zeichen Druckgenerators: dieselbe Oberflaeche wie die Desktop-App,
 //! im Browser, fuer den Betrieb in einem Container (Docker, Dockhand auf der Synology).
-//! Online-Bingo laesst sich mit `ONLINE_BINGO=false` abschalten (z. B. wenn dafuer der
-//! eigenstaendige Spiele-Server `tz-spiele` laeuft).
+//! Online-Bingo und Online-Schiffe-versenken lassen sich mit `ONLINE_BINGO=false` bzw.
+//! `ONLINE_SCHIFFE=false` abschalten (z. B. wenn dafuer der eigenstaendige Spiele-Server
+//! `tz-spiele` laeuft).
 //!
 //! ```text
 //! tz-web             Server starten (Einstellungen ueber Umgebungsvariablen, siehe tz-server)
@@ -12,10 +13,10 @@
 use std::sync::Arc;
 
 use axum::Router;
-use tz_server::bingo;
 use tz_server::db::SITZUNG_SCHEMA;
 use tz_server::server::{self, Programm};
 use tz_server::Geteilt;
+use tz_server::{bingo, schiffe};
 
 /// Schema 2 enthielt bis Dezember 2026 Online-Bingo (jetzt im Spiele-Server): leerer Schritt,
 /// damit bestehende Datenbanken ihren Stand behalten.
@@ -38,11 +39,26 @@ const MIGRATIONEN: &[&str] = &[
     bingo::SPIELART_SCHEMA,
     bingo::BEZEICHNUNG_SCHEMA,
     bingo::LEITUNG_SCHEMA,
+    schiffe::SCHEMA,
 ];
 
 fn router(z: Arc<tz_server::Basis>) -> Router {
-    let (geschuetzt, oeffentlich) =
-        if z.konfig.online_bingo { bingo::routen(z.clone()) } else { (Router::new(), Router::new()) };
+    let mut geschuetzt = Router::new();
+    let mut oeffentlich = Router::new();
+    if z.konfig.online_bingo {
+        let (g, o) = bingo::routen(z.clone());
+        geschuetzt = geschuetzt.merge(g);
+        oeffentlich = oeffentlich.merge(o);
+    }
+    if z.konfig.online_schiffe {
+        let (g, o) = schiffe::routen(z.clone());
+        geschuetzt = geschuetzt.merge(g);
+        oeffentlich = oeffentlich.merge(o);
+    }
+    // Gemeinsame Sitzungs-Uebersicht, sobald eines der Online-Spiele angeboten wird
+    if z.konfig.online_bingo || z.konfig.online_schiffe {
+        geschuetzt = geschuetzt.merge(bingo::sitzungen_routen(z.clone()));
+    }
     server::router(z, None, geschuetzt, oeffentlich, "index.html")
 }
 
@@ -83,6 +99,10 @@ mod tests {
     }
 
     fn testserver_mit(dir: &std::path::Path, online_bingo: bool) -> Router {
+        testserver_spiele(dir, online_bingo, online_bingo)
+    }
+
+    fn testserver_spiele(dir: &std::path::Path, online_bingo: bool, online_schiffe: bool) -> Router {
         let vorlagen = dir.join("vorlagen");
         std::fs::create_dir_all(&vorlagen).unwrap();
         std::fs::write(
@@ -103,6 +123,7 @@ mod tests {
             proxy_vertrauen: false,
             app_url: None,
             online_bingo,
+            online_schiffe,
             sicherung_stunden: 0,
         };
         std::fs::create_dir_all(konfig.exporte()).unwrap();
@@ -151,6 +172,25 @@ mod tests {
         let r = anfrage(&aus, "GET", "/api/bingo/leitung", None, "").await;
         assert_eq!(r.status(), StatusCode::NOT_FOUND);
         assert!(text(r).await.contains("Unbekannte Adresse"), "ONLINE_BINGO=false: keine Bingo-Routen");
+        let r = anfrage(&aus, "GET", "/api/bingo/sitzungen", None, "").await;
+        assert_eq!(r.status(), StatusCode::NOT_FOUND, "ohne Online-Spiele keine Sitzungs-Uebersicht");
+    }
+
+    #[tokio::test]
+    async fn online_schiffe_per_schalter() {
+        let dir = tempfile::tempdir().unwrap();
+        // Nur Schiffe versenken: eigene Routen und die gemeinsame Uebersicht, kein Bingo
+        let nur = testserver_spiele(&dir.path().join("nur"), false, true);
+        let r = anfrage(&nur, "GET", "/api/schiffe/leitung", None, "").await;
+        assert!(text(r).await.contains("Spielsitzung"), "Schiffe-Route vorhanden, nur ohne gueltiges Token");
+        let r = anfrage(&nur, "GET", "/api/bingo/leitung", None, "").await;
+        assert!(text(r).await.contains("Unbekannte Adresse"));
+        let r = anfrage(&nur, "GET", "/api/bingo/sitzungen", None, "").await;
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED, "Uebersicht vorhanden, braucht die Anmeldung");
+
+        let ohne = testserver_spiele(&dir.path().join("ohne"), true, false);
+        let r = anfrage(&ohne, "GET", "/api/schiffe/leitung", None, "").await;
+        assert!(text(r).await.contains("Unbekannte Adresse"), "ONLINE_SCHIFFE=false: keine Schiffe-Routen");
     }
 
     #[test]
