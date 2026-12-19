@@ -211,13 +211,35 @@ pub trait Fortschritt: Sync {
 pub struct KeinFortschritt;
 impl Fortschritt for KeinFortschritt {}
 
-/// Aenderungszeit der Datei + geladene Grafik.
-type CacheEintrag = (Option<SystemTime>, Arc<Grafik>);
+/// Hoechstzahl gecachter Vorlagen. Groesser als jede uebliche Auswahl eines Auftrags, aber
+/// begrenzt: wer durch einen Ordner mit tausenden Vorlagen blaettert, haelt sonst jede geladene
+/// Vorlage dauerhaft im Speicher (Server mit Speichergrenze im Container).
+pub const CACHE_MAX_VORLAGEN: usize = 256;
 
-/// Cache geladener Vorlagen (Schluessel: Pfad + Aenderungszeit).
+/// Aenderungszeit der Datei, geladene Grafik und Zeitpunkt der letzten Nutzung (Zaehler).
+struct CacheEintrag {
+    mtime: Option<SystemTime>,
+    grafik: Arc<Grafik>,
+    genutzt: u64,
+}
+
 #[derive(Default)]
+struct CacheInhalt {
+    map: HashMap<PathBuf, CacheEintrag>,
+    zaehler: u64,
+}
+
+/// Cache geladener Vorlagen (Schluessel: Pfad + Aenderungszeit). Ist er voll, faellt die am
+/// laengsten nicht genutzte Vorlage heraus.
 pub struct GrafikCache {
-    map: Mutex<HashMap<PathBuf, CacheEintrag>>,
+    inhalt: Mutex<CacheInhalt>,
+    max: usize,
+}
+
+impl Default for GrafikCache {
+    fn default() -> Self {
+        Self::mit_grenze(CACHE_MAX_VORLAGEN)
+    }
 }
 
 impl GrafikCache {
@@ -225,21 +247,47 @@ impl GrafikCache {
         Self::default()
     }
 
+    /// Cache fuer hoechstens `max` Vorlagen (mindestens eine).
+    pub fn mit_grenze(max: usize) -> Self {
+        Self { inhalt: Mutex::new(CacheInhalt::default()), max: max.max(1) }
+    }
+
     /// Laedt die Vorlage oder liefert sie aus dem Cache.
     pub fn hole(&self, pfad: &Path, fonts: &Fonts) -> Result<Arc<Grafik>> {
         let mtime = std::fs::metadata(pfad).and_then(|m| m.modified()).ok();
-        if let Some((t, g)) = self.map.lock().expect("Cache-Lock").get(pfad) {
-            if *t == mtime {
-                return Ok(g.clone());
+        {
+            let mut c = self.inhalt.lock().expect("Cache-Lock");
+            c.zaehler += 1;
+            let jetzt = c.zaehler;
+            if let Some(e) = c.map.get_mut(pfad) {
+                if e.mtime == mtime {
+                    e.genutzt = jetzt;
+                    return Ok(e.grafik.clone());
+                }
             }
         }
         let g = grafik::lade(pfad, fonts)?;
-        self.map.lock().expect("Cache-Lock").insert(pfad.to_path_buf(), (mtime, g.clone()));
+        let mut c = self.inhalt.lock().expect("Cache-Lock");
+        c.zaehler += 1;
+        let genutzt = c.zaehler;
+        c.map.insert(pfad.to_path_buf(), CacheEintrag { mtime, grafik: g.clone(), genutzt });
+        while c.map.len() > self.max {
+            let aeltester = c.map.iter().min_by_key(|(_, e)| e.genutzt).map(|(p, _)| p.clone());
+            match aeltester {
+                Some(p) => c.map.remove(&p),
+                None => break,
+            };
+        }
         Ok(g)
     }
 
+    /// Anzahl gecachter Vorlagen.
+    pub fn anzahl(&self) -> usize {
+        self.inhalt.lock().expect("Cache-Lock").map.len()
+    }
+
     pub fn leeren(&self) {
-        self.map.lock().expect("Cache-Lock").clear();
+        self.inhalt.lock().expect("Cache-Lock").map.clear();
     }
 }
 

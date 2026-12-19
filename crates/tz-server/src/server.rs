@@ -33,6 +33,12 @@ const AUFRAEUMEN_ALLE: Duration = Duration::from_secs(3600);
 const SEKUNDEN_JE_STUNDE: u64 = 3600;
 /// Zeitlimit der Healthcheck-Abfrage.
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(4);
+/// Hoechstzahl der Hintergrund-Threads (Tokio-Standard: 512). Muss deutlich unter `pids_limit`
+/// des Containers bleiben (Compose-Vorgabe 256), sonst scheitert das Anlegen neuer Threads.
+const MAX_HINTERGRUND_THREADS: usize = 64;
+/// Log-Filter ohne eigene Angabe in `RUST_LOG`. `simplecss` meldet jede `@font-face`-Regel der
+/// Vorlagen als Warnung und fuellt sonst das Log.
+const LOG_FILTER: &str = "info,simplecss=error";
 /// Inhalt der Sicherheits-Header. `style-src 'unsafe-inline'` braucht die Oberflaeche fuer
 /// dynamische Groessen (Svelte `style:`), `data:` fuer die als Data-URL gelieferten Vorschauen.
 const CSP: &str = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; \
@@ -319,19 +325,37 @@ pub fn hauptprogramm<Z: Send + Sync + 'static>(p: Programm<Z>) -> i32 {
         Some("sicherung") => return sicherung_befehl(p.datenbank),
         _ => {}
     }
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
-    let laufzeit = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(LOG_FILTER)).init();
+    panics_protokollieren();
+    let laufzeit = match tokio::runtime::Builder::new_multi_thread()
+        .max_blocking_threads(MAX_HINTERGRUND_THREADS)
+        .enable_all()
+        .build()
+    {
         Ok(l) => l,
         Err(e) => {
             log::error!("Start fehlgeschlagen: {e}");
             return 1;
         }
     };
-    match laufzeit.block_on(starten(p)) {
+    let code = match laufzeit.block_on(starten(p)) {
         Ok(()) => 0,
         Err(e) => {
             log::error!("{e}");
             1
         }
-    }
+    };
+    log::info!("Server beendet (Exit-Code {code})");
+    code
+}
+
+/// Schreibt jeden Panic mit Thread und Ort ins Log (zusaetzlich zur Standardausgabe von Rust),
+/// damit unerwartete Abbrueche im Container-Log eindeutig zu finden sind.
+fn panics_protokollieren() {
+    let standard = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let thread = std::thread::current().name().unwrap_or("unbenannt").to_string();
+        log::error!("Panic im Thread {thread}: {info}");
+        standard(info);
+    }));
 }

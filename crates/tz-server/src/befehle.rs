@@ -276,6 +276,8 @@ pub async fn ausfuehren(z: Geteilt, name: &str, a: Value) -> BefehlErgebnis<Valu
         "miniatur" => {
             let a: MiniaturArgs = args(a)?;
             let pfad = im_ordner(&z.konfig.vorlagen, &a.pfad)?;
+            let _frei = z.miniaturen.acquire().await.map_err(fehler)?;
+            let z = z.clone();
             blocking(move || json(tz_befehle::miniatur(&pfad, a.max_px, &z.fonts(), &z.cache)?)).await
         }
         "exportieren" => {
