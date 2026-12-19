@@ -1,11 +1,13 @@
 <script lang="ts">
   // Spiele-Server: Anmeldung der Spielleitung, danach der Spiele-Dialog als ganze Seite
-  // (Memory, Quiz, Bingo als PDF und Online-Bingo), dazu die Einstellungen der Spiele.
+  // (Memory, Schiffe versenken, Bingo als PDF; Online-Bingo und Online-Schiffe-versenken), dazu die Einstellungen der Spiele.
   import Anmeldung from "../components/Anmeldung.svelte";
   import Rueckfrage from "../components/Rueckfrage.svelte";
   import SpielDialog from "../components/SpielDialog.svelte";
+  import Tour from "../components/Tour.svelte";
   import { aufAbmeldung, fehlerText, zugang } from "../lib/api";
   import { store } from "../lib/store.svelte";
+  import { SPIELE_TOUR_SCHRITTE } from "../lib/tour";
   import SpielEinstellungen from "./SpielEinstellungen.svelte";
 
   const STANDARD_NAME = "Taktische Zeichen Spiele";
@@ -14,6 +16,28 @@
   let geladen = $state(false);
   let appName = $state(STANDARD_NAME);
   let einstellungenOffen = $state(false);
+  let tour = $state<{ ersterStart: boolean } | null>(null);
+
+  /** Merkt im Browser, dass die Tour gesehen wurde (die Einstellungen gelten fuer alle Nutzer). */
+  const TOUR_GESEHEN = "tzdg-spiele-tour-gesehen";
+
+  function tourGesehen(): boolean {
+    try {
+      return localStorage.getItem(TOUR_GESEHEN) === "1";
+    } catch {
+      return true;
+    }
+  }
+
+  function tourEnde(nichtMehrZeigen: boolean): void {
+    tour = null;
+    if (!nichtMehrZeigen) return;
+    try {
+      localStorage.setItem(TOUR_GESEHEN, "1");
+    } catch {
+      // gesperrter Speicher: Tour erscheint beim naechsten Mal wieder
+    }
+  }
 
   zugang
     .status()
@@ -31,6 +55,7 @@
     // Die Einfuehrungstour gehoert zum Druckgenerator
     if (store.einstellungen) store.einstellungen.tour_gesehen = true;
     geladen = true;
+    if (!tourGesehen()) tour = { ersterStart: true };
   }
 
   function nachAnmeldung(): void {
@@ -64,7 +89,10 @@
       <span class="muted version">v{store.info?.version}</span>
       <span class="spacer"></span>
       <button onclick={() => store.katalogNeuLaden()} title="Vorlagen neu einlesen">Neu laden</button>
-      <button onclick={() => (einstellungenOffen = true)}>Einstellungen</button>
+      <button onclick={() => (tour = { ersterStart: false })} title="Einführungstour starten" data-tour="spiele-tour">
+        Tour
+      </button>
+      <button onclick={() => (einstellungenOffen = true)} data-tour="spiele-einstellungen">Einstellungen</button>
       <button onclick={abmelden} title="Sitzung beenden">Abmelden</button>
     </header>
     {#if store.meldung}
@@ -77,6 +105,9 @@
   </div>
   {#if einstellungenOffen}
     <SpielEinstellungen schliessen={() => (einstellungenOffen = false)} />
+  {/if}
+  {#if tour}
+    <Tour schritte={SPIELE_TOUR_SCHRITTE} ersterStart={tour.ersterStart} ende={tourEnde} />
   {/if}
 {/if}
 

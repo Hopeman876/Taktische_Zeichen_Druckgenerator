@@ -1,6 +1,6 @@
 //! Gemeinsamer Rahmen beider Server: Router mit Anmeldung, Sicherheits-Headern, Healthcheck,
-//! Fortschritt und statischer Oberflaeche; Start mit Aufraeumen; Unterbefehle `health` und
-//! `selbsttest`.
+//! Fortschritt und statischer Oberflaeche; Start mit Wiederherstellung, Aufraeumen und
+//! Datensicherung; Unterbefehle `health`, `selbsttest` und `sicherung`.
 
 use std::convert::Infallible;
 use std::io::{Read, Write};
@@ -22,14 +22,23 @@ use tower_http::services::{ServeDir, ServeFile};
 use crate::basis::{Basis, Geteilt};
 use crate::db::Db;
 use crate::konfig::{self, Konfig};
+use crate::sicherung::{self, Ergebnis};
 use crate::{befehle, dateien, selbsttest, zugang};
 
 /// Groesste Anfrage (Auftraege mit vielen Zeichen) in Bytes.
 const MAX_ANFRAGE_BYTES: usize = 16 * 1024 * 1024;
 /// Abstand der Aufraeum-Laeufe (Sitzungen, Exporte und was der Server ergaenzt).
 const AUFRAEUMEN_ALLE: Duration = Duration::from_secs(3600);
+/// Sekunden je Stunde (Abstand der Sicherungen kommt in Stunden).
+const SEKUNDEN_JE_STUNDE: u64 = 3600;
 /// Zeitlimit der Healthcheck-Abfrage.
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(4);
+/// Hoechstzahl der Hintergrund-Threads (Tokio-Standard: 512). Muss deutlich unter `pids_limit`
+/// des Containers bleiben (Compose-Vorgabe 256), sonst scheitert das Anlegen neuer Threads.
+const MAX_HINTERGRUND_THREADS: usize = 64;
+/// Log-Filter ohne eigene Angabe in `RUST_LOG`. `simplecss` meldet jede `@font-face`-Regel der
+/// Vorlagen als Warnung und fuellt sonst das Log.
+const LOG_FILTER: &str = "info,simplecss=error";
 /// Inhalt der Sicherheits-Header. `style-src 'unsafe-inline'` braucht die Oberflaeche fuer
 /// dynamische Groessen (Svelte `style:`), `data:` fuer die als Data-URL gelieferten Vorschauen.
 const CSP: &str = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; \
@@ -204,6 +213,56 @@ fn healthcheck() -> i32 {
     }
 }
 
+/// `sicherung`: Sicherungskopie neben dem laufenden Server schreiben. 0 = gesichert.
+fn sicherung_befehl(datei: &str) -> i32 {
+    let daten = Konfig::daten_ordner();
+    match sicherung::sichern_datei(&daten, datei) {
+        Ok(e) => {
+            let ziel = sicherung::sicherungsdatei(&daten, datei);
+            match e {
+                Ergebnis::Geschrieben => println!("Sicherung geschrieben: {}", ziel.display()),
+                Ergebnis::Unveraendert => println!("Keine Aenderung, Sicherung aktuell: {}", ziel.display()),
+            }
+            0
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
+}
+
+/// Sicherungslaeufe im Hintergrund: beim Start und danach alle `stunden` Stunden.
+fn sicherung_planen(db: Db, daten: std::path::PathBuf, datei: &'static str, stunden: u64) {
+    if stunden == 0 {
+        log::warn!("SICHERUNG_STUNDEN=0: keine automatische Datenbank-Sicherung");
+        return;
+    }
+    log::info!(
+        "Datenbank-Sicherung alle {stunden} Stunde(n) bei Aenderungen nach {}",
+        sicherung::sicherungsdatei(&daten, datei).display()
+    );
+    tokio::spawn(async move {
+        let mut takt = tokio::time::interval(Duration::from_secs(stunden.saturating_mul(SEKUNDEN_JE_STUNDE)));
+        let mut stand = None;
+        loop {
+            takt.tick().await;
+            let (db, daten) = (db.clone(), daten.clone());
+            let lauf = tokio::task::spawn_blocking(move || db.sichern(&daten, datei, stand)).await;
+            match lauf {
+                Ok(Ok((neu, ergebnis))) => {
+                    if ergebnis == Ergebnis::Geschrieben {
+                        log::info!("Datenbank-Sicherung geschrieben");
+                    }
+                    stand = Some(neu);
+                }
+                Ok(Err(e)) => log::error!("{e}"),
+                Err(e) => log::error!("Sicherung: {e}"),
+            }
+        }
+    });
+}
+
 async fn starten<Z: Send + Sync + 'static>(p: Programm<Z>) -> Result<(), String> {
     let konfig = Konfig::aus_umgebung(p.app_name)?;
     log::info!("{} ({}) Version: {}", konfig.app_name, p.name, konfig::version_text());
@@ -219,7 +278,10 @@ async fn starten<Z: Send + Sync + 'static>(p: Programm<Z>) -> Result<(), String>
     if !konfig.cookie_secure {
         log::warn!("COOKIE_SECURE=false: Sitzungs-Cookie auch ohne HTTPS (nur fuer Tests im LAN)");
     }
+    sicherung::ordner_anlegen(&konfig.daten)?;
+    sicherung::wiederherstellen(&konfig.daten, p.datenbank, p.migrationen.len())?;
     let db = Db::oeffnen(&konfig.datenbank(p.datenbank), p.migrationen)?;
+    sicherung_planen(db.clone(), konfig.daten.clone(), p.datenbank, konfig.sicherung_stunden);
     let port = konfig.port;
     let basis: Geteilt = Arc::new(Basis::new(konfig, db));
     let zustand = (p.zustand)(basis.clone());
@@ -254,27 +316,46 @@ async fn starten<Z: Send + Sync + 'static>(p: Programm<Z>) -> Result<(), String>
         .map_err(|e| e.to_string())
 }
 
-/// Einstieg fuer `main()`: Unterbefehle `health` und `selbsttest`, sonst Server starten.
+/// Einstieg fuer `main()`: Unterbefehle `health`, `selbsttest` und `sicherung`, sonst Server starten.
 /// Kehrt nur im Fehlerfall zurueck (Exit-Code).
 pub fn hauptprogramm<Z: Send + Sync + 'static>(p: Programm<Z>) -> i32 {
     match std::env::args().nth(1).as_deref() {
         Some("health") => return healthcheck(),
         Some("selbsttest") => return selbsttest::ausfuehren(),
+        Some("sicherung") => return sicherung_befehl(p.datenbank),
         _ => {}
     }
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
-    let laufzeit = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(LOG_FILTER)).init();
+    panics_protokollieren();
+    let laufzeit = match tokio::runtime::Builder::new_multi_thread()
+        .max_blocking_threads(MAX_HINTERGRUND_THREADS)
+        .enable_all()
+        .build()
+    {
         Ok(l) => l,
         Err(e) => {
             log::error!("Start fehlgeschlagen: {e}");
             return 1;
         }
     };
-    match laufzeit.block_on(starten(p)) {
+    let code = match laufzeit.block_on(starten(p)) {
         Ok(()) => 0,
         Err(e) => {
             log::error!("{e}");
             1
         }
-    }
+    };
+    log::info!("Server beendet (Exit-Code {code})");
+    code
+}
+
+/// Schreibt jeden Panic mit Thread und Ort ins Log (zusaetzlich zur Standardausgabe von Rust),
+/// damit unerwartete Abbrueche im Container-Log eindeutig zu finden sind.
+fn panics_protokollieren() {
+    let standard = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let thread = std::thread::current().name().unwrap_or("unbenannt").to_string();
+        log::error!("Panic im Thread {thread}: {info}");
+        standard(info);
+    }));
 }

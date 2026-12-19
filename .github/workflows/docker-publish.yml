@@ -80,7 +80,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -159,7 +159,7 @@ jobs:
 
       - name: Image fuer den Scan merken
         run: echo "${{ steps.image.outputs.name }}@${{ steps.bau.outputs.digest }}" > image.txt
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: image-${{ matrix.ziel }}
           path: image.txt
@@ -177,7 +177,7 @@ jobs:
       contents: read
       packages: read
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: image-${{ matrix.ziel }}
       - name: Image ermitteln

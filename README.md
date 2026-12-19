@@ -25,7 +25,7 @@
   <tr>
     <td>Windows 10/11, portabel ohne Installation</td>
     <td>Der Druckgenerator im Browser, als Docker-Container auf deiner NAS oder deinem Server – auch am Telefon</td>
-    <td>Memory, Quiz und Bingo zum Drucken plus <b>Online-Bingo am Handy</b>, als eigenständiger Docker-Container</td>
+    <td>Memory, Schiffe versenken und Bingo zum Drucken plus <b>Online-Bingo und Online-Schiffe-versenken am Handy</b>, als eigenständiger Docker-Container</td>
   </tr>
   <tr>
     <td><a href="docs/handbuch/pc-app.md">Handbuch</a> · <a href="#download-und-start">Download</a></td>
@@ -126,14 +126,14 @@ PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe unte
 **Spiele für die Ausbildung**
 - **Memory:** je Zeichen zwei Karten zum Ausschneiden – eine mit der Grafik, eine mit dem Namen
   (Bögen mit Grafik- und Textkarten wechseln sich ab)
-- **Quiz:** A4 quer im „Schiffe versenken“-Stil (Standard 32 Zeichen = 8 Spalten A–H × 4 Zeilen, bis zu 12 Spalten)
-  mit Spalten- und Zeilenbeschriftung; je Seite eine Quiz- und eine gleich angeordnete Lösungsseite,
+- **Schiffe versenken:** A4 quer (Standard 32 Zeichen = 8 Spalten A–H × 4 Zeilen, bis zu 12 Spalten)
+  mit Spalten- und Zeilenbeschriftung; je Seite ein Spielblatt und eine gleich angeordnete Lösungsseite,
   bei vielen Zeichen laufen die Zeilennummern auf den Folgeseiten weiter
 - **Bingo:** Spielerkarten mit ausgelosten Grafiken (3 × 3 bis 5 × 5, Standard 5 × 5 mit Joker in der Mitte),
   Ziehkarten mit den Namen zum Ausschneiden und eine Kontrollliste für die Spielleitung; 5 × 5 liegt einzeln auf
   A4 hoch, 3 × 3 und 4 × 4 zu zweit auf A4 quer. Gleicher **Startwert** ergibt dieselben Karten (Nachdruck),
   „Neu würfeln“ lost neue aus
-- Standardanzahl: Memory 40 Zeichen (mindestens 2 volle Bögen), Quiz 32, Bingo doppelt so viele wie Felder
+- Standardanzahl: Memory 40 Zeichen (mindestens 2 volle Bögen), Schiffe versenken 32, Bingo doppelt so viele wie Felder
   (5 × 5 mit Joker: 48); jeder Spiel-Export legt eine
   Sitzungsdatei `*.tzdg-spiel.json` ab (auch per `tzdg spiel` einlesbar)
 - Zeichen aus dem Katalog wählen, Anzahl vorgeben (mit Hinweis bei zu wenigen oder zu vielen Zeichen),
@@ -197,7 +197,7 @@ Zusätzlich zur Windows-App gibt es zwei **Container**, z. B. für eine Synology
 
 | | Druckgenerator (Web) | Spiele-Server |
 |---|---|---|
-| Wofür | Zeichen drucken wie in der Desktop-App, im Browser; wahlweise mit Online-Bingo | Memory, Quiz und Bingo als PDF und **Online-Bingo am Handy** – eigenständig |
+| Wofür | Zeichen drucken wie in der Desktop-App, im Browser; wahlweise mit Online-Bingo und Online-Schiffe-versenken | Memory, Schiffe versenken und Bingo als PDF und **Online-Spiele am Handy** – eigenständig |
 | Image | `ghcr.io/hopeman876/taktische-zeichen-druckgenerator-web` | `ghcr.io/hopeman876/taktische-zeichen-spiele` |
 | Port | 18946 | 18947 |
 | Vorlagen | dein kompletter Vorlagenordner | ein eigener, kleiner Ordner nur für die Spiele |

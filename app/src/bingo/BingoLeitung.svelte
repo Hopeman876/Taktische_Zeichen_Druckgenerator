@@ -9,6 +9,9 @@
     istLokal,
     kopieren,
     leitungApi,
+    leitungMerken,
+    leitungVergessen,
+    MAX_BEZEICHNUNG,
     MODI,
     teilnahmeLink,
     type Aktion,
@@ -133,6 +136,11 @@
   const verfolgung = folgen(
     api.lesen,
     (a) => {
+      // Erste Antwort: Link fuer die Uebersicht merken, Bezeichnung ins Eingabefeld
+      if (!ansicht) {
+        leitungMerken(a.id, token);
+        bezeichnung = a.bezeichnung;
+      } else if (!bezeichnungAktiv) bezeichnung = a.bezeichnung;
       ansicht = a;
       if (qr === null) void qrLaden(teilnahmeLink(a.teilnahme, a.app_url));
       neueMeldungen(a);
@@ -142,7 +150,10 @@
         blinkenAus();
       }
     },
-    () => (beendet = true),
+    () => {
+      beendet = true;
+      if (ansicht) leitungVergessen(ansicht.id);
+    },
     (f) => (verbindung = f),
   );
   onDestroy(() => {
@@ -180,6 +191,17 @@
     }
   }
 
+  // Bezeichnung (fuer die Sitzungs-Uebersicht): gespeichert beim Verlassen des Feldes oder mit Enter
+  let bezeichnung = $state("");
+  let bezeichnungAktiv = $state(false);
+
+  async function bezeichnungSpeichern(): Promise<void> {
+    bezeichnungAktiv = false;
+    const neu = bezeichnung.trim();
+    if (!ansicht || neu === ansicht.bezeichnung) return;
+    await aktion({ aktion: "bezeichnung", bezeichnung: neu });
+  }
+
   /** Anzeigedauer von „Kopiert ✓“. */
   const KOPIERT_MS = 2000;
 
@@ -212,8 +234,16 @@
   const linkLokal = $derived(link !== null && istLokal(link));
   const wartende = $derived(ansicht?.teilnehmer.filter((t) => !t.karte).length ?? 0);
   const aktuelleMeldung = $derived(offen[0] ?? null);
-  const meldungsKarte = $derived(
-    aktuelleMeldung ? (ansicht?.teilnehmer.find((t) => t.id === aktuelleMeldung.teilnehmer) ?? null) : null,
+  /** Teilnehmer, dessen Karte die Leitung ueber „Karte“ ansieht (ohne Meldung). */
+  let angesehen = $state<number | null>(null);
+  /** Karte im Fenster: die der aktuellen Meldung, sonst die angesehene. */
+  const meldungsKarte = $derived.by(() => {
+    const id = aktuelleMeldung?.teilnehmer ?? angesehen;
+    return id === null ? null : (ansicht?.teilnehmer.find((t) => t.id === id) ?? null);
+  });
+  /** Karte ansehen ist nur sinnvoll, solange der Teilnehmer eine Karte in der laufenden Runde hat. */
+  const ansichtOffen = $derived(
+    !aktuelleMeldung && angesehen !== null && !!meldungsKarte?.karte && meldungsKarte.felder.length > 0,
   );
   const gezogenSet = $derived(new Set(runde?.gezogen ?? []));
   /** Gueltige Meldung: die vollstaendig markierte und gezogene Reihe. Sonst: eine gezogene,
@@ -235,10 +265,24 @@
   const hervorgehoben = $derived(new Set((gewinnReihe ?? verpassteReihe)?.felder ?? []));
 </script>
 
+<svelte:window onkeydown={(e) => e.key === "Escape" && ansichtOffen && (angesehen = null)} />
+
 <main class="seite">
   <header>
     <h1>Bingo – Spielleitung</h1>
     {#if ansicht}
+      <input
+        class="bezeichnung"
+        type="text"
+        maxlength={MAX_BEZEICHNUNG}
+        placeholder="Bezeichnung (optional)"
+        title="Erscheint in der Übersicht der Spielsitzungen"
+        aria-label="Bezeichnung der Spielsitzung"
+        bind:value={bezeichnung}
+        onfocus={() => (bezeichnungAktiv = true)}
+        onblur={bezeichnungSpeichern}
+        onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      />
       <div class="segment" role="group" aria-label="Modus">
         {#each MODI as m (m.id)}
           <button
@@ -314,6 +358,9 @@
                 {#if !t.karte}
                   <span class="marke">{rundeLaeuft ? "ab nächster Runde" : "wartet"}</span>
                 {:else}
+                  {#if t.felder.length > 0}
+                    <button onclick={() => (angesehen = t.id)} title="Karte von {t.name} mit Markierungen ansehen">Karte</button>
+                  {/if}
                   <span class="muted" title="Zeichen der Karte, die schon gezogen wurden · davon richtig markiert">
                     {t.treffer} von {t.felder_anzahl} gezogen · {t.richtig} von {t.treffer} richtig markiert
                   </span>
@@ -433,22 +480,36 @@
       </section>
     {/if}
   {/if}
-  {#if aktuelleMeldung}
-    <div class="meldung-overlay" role="alertdialog" aria-modal="true" aria-labelledby="meldung-titel">
-      <div class="meldung-fenster" class:gueltig={aktuelleMeldung.gueltig}>
-        <h2 id="meldung-titel">BINGO! {aktuelleMeldung.name}</h2>
-        <p class="urteil">
-          {aktuelleMeldung.gueltig ? "Gültig ✓" : "Nicht gültig ✗"}
-          <span class="muted">nach {aktuelleMeldung.nach_ziehung} Ziehungen</span>
-        </p>
+  {#if aktuelleMeldung || ansichtOffen}
+    <div
+      class="meldung-overlay"
+      role={aktuelleMeldung ? "alertdialog" : "dialog"}
+      aria-modal="true"
+      aria-labelledby="meldung-titel"
+      onclick={(e) => !aktuelleMeldung && e.target === e.currentTarget && (angesehen = null)}
+    >
+      <div class="meldung-fenster" class:gueltig={aktuelleMeldung?.gueltig} class:ansicht={!aktuelleMeldung}>
+        {#if aktuelleMeldung}
+          <h2 id="meldung-titel">BINGO! {aktuelleMeldung.name}</h2>
+          <p class="urteil">
+            {aktuelleMeldung.gueltig ? "Gültig ✓" : "Nicht gültig ✗"}
+            <span class="muted">nach {aktuelleMeldung.nach_ziehung} Ziehungen</span>
+          </p>
+        {:else if meldungsKarte}
+          <h2 id="meldung-titel">Karte von {meldungsKarte.name}</h2>
+          <p class="muted">
+            {meldungsKarte.treffer} von {meldungsKarte.felder_anzahl} gezogen · {meldungsKarte.richtig} von
+            {meldungsKarte.treffer} richtig markiert{meldungsKarte.falsch > 0 ? ` · ${meldungsKarte.falsch} falsch markiert` : ""}
+          </p>
+        {/if}
         {#if gewinnReihe}
-          <p class="reihe ok">Gewinnreihe: {gewinnReihe.name}</p>
+          <p class="reihe ok">{aktuelleMeldung ? "Gewinnreihe" : "Gültige Bingo-Reihe"}: {gewinnReihe.name}</p>
         {:else if verpassteReihe}
           <p class="reihe warn">
             Keine Reihe ist vollständig markiert. {verpassteReihe.name} ist vollständig gezogen, aber nicht vollständig
             markiert.
           </p>
-        {:else if !aktuelleMeldung.gueltig}
+        {:else if aktuelleMeldung && !aktuelleMeldung.gueltig}
           <p class="muted">Keine Reihe ist vollständig markiert und gezogen.</p>
         {/if}
         {#if meldungsKarte && meldungsKarte.felder.length > 0 && runde}
@@ -477,11 +538,18 @@
             gezogen
           </p>
         {/if}
-        {#if offen.length > 1}<p class="muted">Weitere Meldungen: {offen.length - 1}</p>{/if}
-        <div class="knoepfe">
-          <button onclick={meldungSchliessen}>{offen.length > 1 ? "Nächste Meldung" : "Weiterspielen"}</button>
-          <button class="primary" onclick={ausMeldungBeenden}>Runde beenden</button>
-        </div>
+        {#if aktuelleMeldung}
+          {#if offen.length > 1}<p class="muted">Weitere Meldungen: {offen.length - 1}</p>{/if}
+          <div class="knoepfe">
+            <button onclick={meldungSchliessen}>{offen.length > 1 ? "Nächste Meldung" : "Weiterspielen"}</button>
+            <button class="primary" onclick={ausMeldungBeenden}>Runde beenden</button>
+          </div>
+        {:else}
+          <div class="knoepfe">
+            <!-- svelte-ignore a11y_autofocus -->
+            <button class="primary" onclick={() => (angesehen = null)} autofocus>Schließen</button>
+          </div>
+        {/if}
       </div>
     </div>
   {/if}
@@ -592,6 +660,9 @@
   }
   .segment {
     display: flex;
+  }
+  .bezeichnung {
+    width: min(260px, 100%);
   }
   .segment button {
     border-radius: 0;
@@ -713,6 +784,13 @@
   }
   .meldung-fenster.gueltig {
     border-color: var(--ok);
+  }
+  .meldung-fenster.ansicht {
+    border-color: var(--accent);
+  }
+  .meldung-fenster.ansicht h2 {
+    font-size: clamp(20px, 4vw, 28px);
+    text-transform: none;
   }
   .meldung-fenster h2 {
     font-size: clamp(26px, 5vw, 40px);

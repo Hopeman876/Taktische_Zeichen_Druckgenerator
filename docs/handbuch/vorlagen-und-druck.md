@@ -94,5 +94,5 @@ vorkommt, ob sie vorhanden ist und aus welcher Datei sie stammt.
 - **Kein Hintergrund:** Das PDF hat keinen weißen Hintergrund; auf farbigem Material bleibt der
   Untergrund sichtbar. Nur weiße Flächen, die in der Vorlage selbst enthalten sind, werden
   mitgedruckt.
-- **Spiele:** Memory-, Quiz- und Bingo-Bögen ebenfalls in tatsächlicher Größe drucken, damit
+- **Spiele:** Memory-, Schiffe-versenken- und Bingo-Bögen ebenfalls in tatsächlicher Größe drucken, damit
   die Karten die eingestellte Größe haben.

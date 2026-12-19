@@ -1,5 +1,5 @@
-//! Spiele-Server des Taktische Zeichen Druckgenerators: Memory, Quiz und Bingo als Druck-PDF
-//! und Online-Bingo mit einem gemeinsamen Teilnahme-Link. Eigenstaendig mit eigenem
+//! Spiele-Server des Taktische Zeichen Druckgenerators: Memory, Schiffe versenken und Bingo als
+//! Druck-PDF, dazu Online-Bingo und Online-Schiffe-versenken mit einem gemeinsamen Teilnahme-Link. Eigenstaendig mit eigenem
 //! Vorlagenordner, eigenen Schriften und eigenem Zugangscode (Betrieb im Container).
 //!
 //! ```text
@@ -12,13 +12,22 @@ mod sets;
 
 use axum::routing::{get, post};
 use axum::Router;
-use tz_server::bingo;
 use tz_server::db::SITZUNG_SCHEMA;
 use tz_server::server::{self, Programm};
 use tz_server::Geteilt;
+use tz_server::{bingo, schiffe};
 
 /// Schema der Datenbank (nur anhaengen, nie aendern).
-pub const MIGRATIONEN: &[&str] = &[SITZUNG_SCHEMA, bingo::SCHEMA, sets::SCHEMA, bingo::SPIELART_SCHEMA];
+pub const MIGRATIONEN: &[&str] = &[
+    SITZUNG_SCHEMA,
+    bingo::SCHEMA,
+    sets::SCHEMA,
+    bingo::SPIELART_SCHEMA,
+    bingo::BEZEICHNUNG_SCHEMA,
+    bingo::LEITUNG_SCHEMA,
+    schiffe::SCHEMA,
+    schiffe::SCHUETZE_SCHEMA,
+];
 
 /// Startseite der Oberflaeche im `STATIC_DIR`.
 const STARTSEITE: &str = "spiele.html";
@@ -44,13 +53,17 @@ const BEFEHLE: &[&str] = &[
 
 fn router(z: Geteilt) -> Router {
     let (bingo_geschuetzt, bingo_oeffentlich) = bingo::routen(z.clone());
+    let (schiffe_geschuetzt, schiffe_oeffentlich) = schiffe::routen(z.clone());
     let geschuetzt = Router::new()
         .route("/api/spiele/sets", get(sets::alle).post(sets::neu))
         .route("/api/spiele/sets/{id}", get(sets::laden).delete(sets::loeschen))
         .route("/api/spiele/sets/{id}/name", post(sets::umbenennen))
         .with_state(z.clone())
-        .merge(bingo_geschuetzt);
-    server::router(z, Some(BEFEHLE), geschuetzt, bingo_oeffentlich, STARTSEITE)
+        .merge(bingo_geschuetzt)
+        .merge(schiffe_geschuetzt)
+        .merge(bingo::sitzungen_routen(z.clone()));
+    let oeffentlich = bingo_oeffentlich.merge(schiffe_oeffentlich);
+    server::router(z, Some(BEFEHLE), geschuetzt, oeffentlich, STARTSEITE)
 }
 
 fn zustand(basis: Geteilt) -> Geteilt {
@@ -106,6 +119,8 @@ mod tests {
             proxy_vertrauen: false,
             app_url: None,
             online_bingo: true,
+            online_schiffe: true,
+            sicherung_stunden: 0,
         };
         std::fs::create_dir_all(konfig.exporte()).unwrap();
         let db = Db::oeffnen(&konfig.datenbank("test.db"), MIGRATIONEN).unwrap();
@@ -338,5 +353,227 @@ mod tests {
         assert_eq!(r.status(), StatusCode::OK);
         let r = mit_header(&app, "GET", "/api/bingo/spieler", t, Some(&anna), "").await;
         assert_eq!(r.status(), StatusCode::NOT_FOUND, "beendet = geloescht");
+    }
+    #[tokio::test]
+    async fn bingo_uebersicht_und_bezeichnung() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = testserver(dir.path());
+        let vorlagen = dir.path().join("vorlagen");
+        let pfad = vorlagen.join("Z.svg");
+        std::fs::write(&pfad, r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>"#).unwrap();
+        let zeichen = serde_json::json!([{ "vorlage": { "art": "datei", "pfad": pfad }, "name": "Z" }]);
+        let cookie = anmelden(&app).await;
+
+        let r = anfrage(&app, "GET", "/api/bingo/sitzungen", None, "").await;
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED, "Übersicht nur mit Zugangscode");
+        let zu_lang =
+            serde_json::json!({ "zeichen": zeichen, "modus": "vor_ort", "bezeichnung": "x".repeat(61) });
+        let r = anfrage(&app, "POST", "/api/bingo/sitzung", Some(&cookie), &zu_lang.to_string()).await;
+        assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+
+        let neu = serde_json::json!({ "zeichen": zeichen, "modus": "vor_ort", "bezeichnung": " Abend " });
+        let angelegt =
+            json(anfrage(&app, "POST", "/api/bingo/sitzung", Some(&cookie), &neu.to_string()).await).await;
+        let leitung = angelegt["leitung"].as_str().unwrap().to_string();
+        let id = angelegt["id"].as_str().unwrap().to_string();
+        let ohne = serde_json::json!({ "zeichen": zeichen, "modus": "verteilt" });
+        let r = anfrage(&app, "POST", "/api/bingo/sitzung", Some(&cookie), &ohne.to_string()).await;
+        assert_eq!(r.status(), StatusCode::OK, "Bezeichnung ist optional");
+
+        let l = ("x-bingo-leitung", leitung.as_str());
+        let le = json(mit_header(&app, "GET", "/api/bingo/leitung", l, None, "").await).await;
+        assert_eq!(le["bezeichnung"], "Abend");
+        assert_eq!(le["id"], id.as_str());
+        let body = r#"{"aktion":"bezeichnung","bezeichnung":"Ausbildung"}"#;
+        let r = mit_header(&app, "POST", "/api/bingo/leitung/aktion", l, None, body).await;
+        assert_eq!(r.status(), StatusCode::OK, "Leitung ändert die Bezeichnung");
+
+        let ue = json(anfrage(&app, "GET", "/api/bingo/sitzungen", Some(&cookie), "").await).await;
+        let liste = ue["sitzungen"].as_array().unwrap();
+        assert_eq!(liste.len(), 2);
+        assert_eq!(ue["inaktiv_tage"], 7);
+        let eintrag = liste.iter().find(|s| s["id"] == id.as_str()).unwrap();
+        assert_eq!(eintrag["bezeichnung"], "Ausbildung");
+        assert!(eintrag.get("leitung").is_none(), "keine Links in der Übersicht");
+        assert_eq!(eintrag["oeffnen"], true);
+
+        let link = format!("/api/bingo/sitzungen/{id}/leitung");
+        let r = anfrage(&app, "GET", &link, None, "").await;
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED, "Leitungslink nur mit Zugangscode");
+        let r = json(anfrage(&app, "GET", &link, Some(&cookie), "").await).await;
+        assert_eq!(r["leitung"], leitung.as_str(), "Übersicht öffnet die Sitzung auf jedem Gerät");
+        let r = anfrage(&app, "GET", "/api/bingo/sitzungen/gibt-es-nicht/leitung", Some(&cookie), "").await;
+        assert_eq!(r.status(), StatusCode::NOT_FOUND);
+
+        let r = anfrage(&app, "DELETE", &format!("/api/bingo/sitzungen/{id}"), None, "").await;
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED);
+        let r = anfrage(&app, "DELETE", &format!("/api/bingo/sitzungen/{id}"), Some(&cookie), "").await;
+        assert_eq!(r.status(), StatusCode::OK);
+        let r = anfrage(&app, "DELETE", &format!("/api/bingo/sitzungen/{id}"), Some(&cookie), "").await;
+        assert_eq!(r.status(), StatusCode::NOT_FOUND);
+        let r = mit_header(&app, "GET", "/api/bingo/leitung", l, None, "").await;
+        assert_eq!(r.status(), StatusCode::NOT_FOUND, "Leitungslink ist danach ungültig");
+        let ue = json(anfrage(&app, "GET", "/api/bingo/sitzungen", Some(&cookie), "").await).await;
+        assert_eq!(ue["sitzungen"].as_array().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn online_schiffe_versenken_ablauf() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = testserver(dir.path());
+        let vorlagen = dir.path().join("vorlagen");
+        let zeichen: Vec<serde_json::Value> = (0..8)
+            .map(|i| {
+                let pfad = vorlagen.join(format!("S{i}.svg"));
+                std::fs::write(&pfad, r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="9" height="9"/></svg>"#).unwrap();
+                serde_json::json!({ "vorlage": { "art": "datei", "pfad": pfad }, "name": format!("Zeichen {i}") })
+            })
+            .collect();
+        let cookie = anmelden(&app).await;
+        let neu = serde_json::json!({ "zeichen": zeichen, "bezeichnung": "Duell", "ziel": 1, "spalten": 2 });
+        let r = anfrage(&app, "POST", "/api/schiffe/sitzung", None, &neu.to_string()).await;
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED, "Anlegen nur mit Zugangscode");
+        let r = anfrage(&app, "POST", "/api/schiffe/sitzung", Some(&cookie), &neu.to_string()).await;
+        assert_eq!(r.status(), StatusCode::OK);
+        let leitung = json(r).await["leitung"].as_str().unwrap().to_string();
+        let l = ("x-bingo-leitung", leitung.as_str());
+
+        // Bingo-Routen kennen die Sitzung nicht (jedes Spiel hat eigene Routen)
+        let r = mit_header(&app, "GET", "/api/bingo/leitung", l, None, "").await;
+        assert_eq!(r.status(), StatusCode::NOT_FOUND);
+        let le = json(mit_header(&app, "GET", "/api/schiffe/leitung", l, None, "").await).await;
+        assert_eq!(le["teams"][0]["name"], "Team 1");
+        assert_eq!(le["einstellungen"]["zeilen"], 4);
+        assert_eq!(le["anzahl_zeichen"], 8);
+        let teilnahme = le["teilnahme"].as_str().unwrap().to_string();
+        let t = ("x-bingo-teilnahme", teilnahme.as_str());
+
+        // Je ein Mitglied pro Team
+        let mut geraete = Vec::new();
+        for (name, team) in [("Anna", 0), ("Ben", 1)] {
+            let body = format!(r#"{{"name":"{name}","team":{team}}}"#);
+            let r = mit_header(&app, "POST", "/api/schiffe/beitreten", t, None, &body).await;
+            assert_eq!(r.status(), StatusCode::OK);
+            let c = r.headers()[header::SET_COOKIE].to_str().unwrap();
+            assert!(c.contains("Path=/api/schiffe"));
+            geraete.push(c.split(';').next().unwrap().to_string());
+        }
+        let (anna, ben) = (geraete[0].as_str(), geraete[1].as_str());
+        let r = mit_header(&app, "GET", "/api/schiffe/team/bilder", t, None, "").await;
+        assert_eq!(r.status(), StatusCode::FORBIDDEN, "Bilder nur fuer Teammitglieder");
+        let bilder = json(mit_header(&app, "GET", "/api/schiffe/team/bilder", t, Some(anna), "").await).await;
+        assert!(bilder[0]["name"].is_null(), "Teams sehen keine Namen");
+
+        // Zu grosses Blatt fuer den Vorrat, Ziel zu hoch, dann 2 x 2 mit 1 Treffer zum Sieg
+        let body = r#"{"aktion":"starten","spalten":3,"zeilen":3,"ziel":1}"#;
+        let r = mit_header(&app, "POST", "/api/schiffe/leitung/aktion", l, None, body).await;
+        assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+        let body = r#"{"aktion":"starten","spalten":2,"zeilen":2,"ziel":3}"#;
+        let r = mit_header(&app, "POST", "/api/schiffe/leitung/aktion", l, None, body).await;
+        assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+        let start = r#"{"aktion":"starten","spalten":2,"zeilen":2,"ziel":1}"#;
+        let r = mit_header(&app, "POST", "/api/schiffe/leitung/aktion", l, None, start).await;
+        assert_eq!(r.status(), StatusCode::OK);
+
+        let le = json(mit_header(&app, "GET", "/api/schiffe/leitung", l, None, "").await).await;
+        let am_zug = le["runde"]["am_zug"].as_u64().unwrap();
+        assert_eq!(le["runde"]["felder"].as_array().unwrap().len(), 4);
+        let (dran, wartet) = if am_zug == 0 { (anna, ben) } else { (ben, anna) };
+        let schuetze = if am_zug == 0 { "Anna" } else { "Ben" };
+
+        // Das andere Team darf nicht waehlen, das Team am Zug schon
+        let r =
+            mit_header(&app, "POST", "/api/schiffe/team/schiessen", t, Some(wartet), r#"{"feld":0}"#).await;
+        assert_eq!(r.status(), StatusCode::CONFLICT);
+        let r = mit_header(&app, "POST", "/api/schiffe/team/schiessen", t, Some(dran), r#"{"feld":3}"#).await;
+        assert_eq!(r.status(), StatusCode::OK);
+        let r = mit_header(&app, "POST", "/api/schiffe/team/schiessen", t, Some(dran), r#"{"feld":2}"#).await;
+        assert_eq!(r.status(), StatusCode::CONFLICT, "erst entscheidet die Leitung");
+        let sp = json(mit_header(&app, "GET", "/api/schiffe/team", t, Some(wartet), "").await).await;
+        assert_eq!(sp["runde"]["offen"]["lage"], "B2");
+        assert!(sp["runde"]["offen"]["name"].is_null(), "das befragte Team sieht den Namen nicht");
+        let le = json(mit_header(&app, "GET", "/api/schiffe/leitung", l, None, "").await).await;
+        assert!(le["runde"]["offen"]["name"].is_string(), "die Leitung sieht den Namen");
+        assert_eq!(le["runde"]["offen"]["von"], schuetze, "wer gewaehlt hat, ist sichtbar");
+
+        // Richtig benannt: abgewehrt, das andere Team ist dran
+        let body = r#"{"aktion":"entscheiden","treffer":false}"#;
+        mit_header(&app, "POST", "/api/schiffe/leitung/aktion", l, None, body).await;
+        let le = json(mit_header(&app, "GET", "/api/schiffe/leitung", l, None, "").await).await;
+        assert_eq!(le["runde"]["am_zug"].as_u64().unwrap(), 1 - am_zug);
+        assert_eq!(le["runde"]["schuesse"][0]["treffer"], false);
+
+        // Die Leitung waehlt stellvertretend; nicht benannt: Treffer, Ziel erreicht, Runde vorbei
+        let r = mit_header(
+            &app,
+            "POST",
+            "/api/schiffe/leitung/aktion",
+            l,
+            None,
+            r#"{"aktion":"schiessen","feld":3}"#,
+        )
+        .await;
+        assert_eq!(r.status(), StatusCode::CONFLICT, "Feld schon gewaehlt");
+        mit_header(
+            &app,
+            "POST",
+            "/api/schiffe/leitung/aktion",
+            l,
+            None,
+            r#"{"aktion":"schiessen","feld":0}"#,
+        )
+        .await;
+        mit_header(
+            &app,
+            "POST",
+            "/api/schiffe/leitung/aktion",
+            l,
+            None,
+            r#"{"aktion":"entscheiden","treffer":true}"#,
+        )
+        .await;
+        let le = json(mit_header(&app, "GET", "/api/schiffe/leitung", l, None, "").await).await;
+        let sieger = 1 - am_zug;
+        assert_eq!(le["runde"]["laeuft"], false);
+        assert_eq!(le["runde"]["ende"]["team"].as_u64(), Some(sieger));
+        assert_eq!(le["teams"][sieger as usize]["siege"], 1);
+        let sp = json(mit_header(&app, "GET", "/api/schiffe/team", t, Some(anna), "").await).await;
+        assert!(sp["runde"]["schuesse"][1]["name"].is_string(), "nach Rundenende sehen Teams die Namen");
+        assert_eq!(sp["runde"]["schuesse"][0]["von"], schuetze);
+        assert!(sp["runde"]["schuesse"][1]["von"].is_null(), "stellvertretend von der Leitung");
+        let r = mit_header(&app, "POST", "/api/schiffe/team/schiessen", t, Some(dran), r#"{"feld":1}"#).await;
+        assert_eq!(r.status(), StatusCode::CONFLICT, "nach Rundenende keine Markierungen mehr");
+
+        // Korrektur der letzten Entscheidung oeffnet die Runde wieder und nimmt den Sieg zurueck
+        mit_header(&app, "POST", "/api/schiffe/leitung/aktion", l, None, r#"{"aktion":"korrigieren"}"#).await;
+        let le = json(mit_header(&app, "GET", "/api/schiffe/leitung", l, None, "").await).await;
+        assert_eq!(le["runde"]["laeuft"], true);
+        assert_eq!(le["teams"][sieger as usize]["siege"], 0);
+        mit_header(&app, "POST", "/api/schiffe/leitung/aktion", l, None, r#"{"aktion":"korrigieren"}"#).await;
+
+        // Naechste Runde: der Verlierer beginnt, Historie ist weg
+        let r = mit_header(&app, "POST", "/api/schiffe/leitung/aktion", l, None, start).await;
+        assert_eq!(r.status(), StatusCode::OK);
+        let le = json(mit_header(&app, "GET", "/api/schiffe/leitung", l, None, "").await).await;
+        assert_eq!(le["runde"]["nr"], 2);
+        assert_eq!(le["runde"]["beginner"].as_u64(), Some(am_zug), "Verlierer beginnt");
+        assert_eq!(le["runde"]["schuesse"].as_array().unwrap().len(), 0);
+
+        // Teams umbenennen, Mitglied umsetzen, Uebersicht zeigt die Spielart
+        let body = r#"{"aktion":"teams","namen":["Rot","Blau"]}"#;
+        mit_header(&app, "POST", "/api/schiffe/leitung/aktion", l, None, body).await;
+        let id = le["teams"][0]["mitglieder"][0]["id"].as_i64().unwrap();
+        let body = format!(r#"{{"aktion":"team","teilnehmer":{id},"team":1}}"#);
+        mit_header(&app, "POST", "/api/schiffe/leitung/aktion", l, None, &body).await;
+        let le = json(mit_header(&app, "GET", "/api/schiffe/leitung", l, None, "").await).await;
+        assert_eq!(le["teams"][1]["name"], "Blau");
+        assert_eq!(le["teams"][1]["mitglieder"].as_array().unwrap().len(), 2);
+        let ue = json(anfrage(&app, "GET", "/api/bingo/sitzungen", Some(&cookie), "").await).await;
+        assert_eq!(ue["sitzungen"][0]["spielart"], "schiffe");
+
+        let body = r#"{"aktion":"sitzung_beenden"}"#;
+        mit_header(&app, "POST", "/api/schiffe/leitung/aktion", l, None, body).await;
+        let r = mit_header(&app, "GET", "/api/schiffe/team", t, Some(anna), "").await;
+        assert_eq!(r.status(), StatusCode::NOT_FOUND);
     }
 }

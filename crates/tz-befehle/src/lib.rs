@@ -107,6 +107,8 @@ pub struct AppInfo {
     pub standard_oberflaeche: Oberflaeche,
     /// Bietet der Server Online-Bingo an? (Desktop-App: nie)
     pub online_bingo: bool,
+    /// Bietet der Server Online-Schiffe-versenken an? (Desktop-App: nie)
+    pub online_schiffe: bool,
 }
 
 /// Ordner, die eine Oberflaeche fuer `app_info` kennt.
@@ -132,6 +134,7 @@ pub fn app_info(plattform: Plattform, ordner: Ordner) -> AppInfo {
         daten_ordner: ordner.daten,
         standard_oberflaeche: Oberflaeche::default(),
         online_bingo: false,
+        online_schiffe: false,
     }
 }
 

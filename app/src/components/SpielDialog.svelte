@@ -1,7 +1,10 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { api, fehlerText, istSpieleServer, istWeb, zeichenSets, type ZeichenSet } from "../lib/api";
-  import { leitungsLink, MODI as BINGO_MODI, sitzungAnlegen, type BingoModus } from "../lib/bingo";
+  import { leitungsLink, MAX_BEZEICHNUNG, MODI as BINGO_MODI, sitzungAnlegen, type BingoModus } from "../lib/bingo";
+  import * as schiffe from "../lib/schiffe";
+  import BingoSitzungen from "./BingoSitzungen.svelte";
+  import ZeichenSetsVerwalten from "./ZeichenSetsVerwalten.svelte";
   import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
   import { spiel, vorlagenSchluessel } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
@@ -40,12 +43,32 @@
   let setName = $state("");
   let setSpeichernOffen = $state(false);
   let setMeldung = $state<string | null>(null);
+  /** Auswahl (Reihenfolge der Schluessel), auf die sich Meldung und gewaehltes Set beziehen. */
+  const auswahlStand = $derived(spiel.auswahl.map((z) => vorlagenSchluessel(z.info)).join("\n"));
+  let setStand: string | null = null;
+
+  /** Meldung zum Set zeigen; sie verschwindet, sobald sich die Auswahl danach aendert. */
+  function setMelden(text: string): void {
+    setMeldung = text;
+    setStand = auswahlStand;
+  }
+
+  // Auswahl geaendert (Zeichen dazu/weg, Leeren, Mischen, Zufall): Meldung und Set-Auswahl gelten nicht mehr
+  $effect(() => {
+    const stand = auswahlStand;
+    untrack(() => {
+      if (setStand === null || stand === setStand) return;
+      setStand = null;
+      setMeldung = null;
+      setId = null;
+    });
+  });
 
   async function setsLaden(): Promise<void> {
     try {
       sets = await zeichenSets.liste();
     } catch (e) {
-      setMeldung = fehlerText(e);
+      setMelden(fehlerText(e));
     }
   }
   if (istSpieleServer) void setsLaden();
@@ -59,12 +82,13 @@
       const inhalt = await zeichenSets.laden(id);
       spiel.uebernehmen(inhalt.zeichen, store.katalog);
       setName = inhalt.name;
-      setMeldung =
+      setMelden(
         inhalt.fehlend.length > 0
           ? `${inhalt.fehlend.length} Vorlage(n) gibt es nicht mehr: ${inhalt.fehlend.join(", ")}`
-          : `Set „${inhalt.name}“ geladen (${inhalt.zeichen.length} Zeichen)`;
+          : `Set „${inhalt.name}“ geladen (${inhalt.zeichen.length} Zeichen)`,
+      );
     } catch (e) {
-      setMeldung = fehlerText(e);
+      setMelden(fehlerText(e));
     }
   }
 
@@ -73,25 +97,20 @@
     try {
       const r = await zeichenSets.speichern(setName, spiel.zeichen());
       setSpeichernOffen = false;
-      setMeldung = `Set „${r.name}“ gespeichert`;
       await setsLaden();
       setId = r.id;
+      setMelden(`Set „${r.name}“ gespeichert`);
     } catch (err) {
-      setMeldung = fehlerText(err);
+      setMelden(fehlerText(err));
     }
   }
 
-  async function setLoeschen(): Promise<void> {
-    const s = sets.find((x) => x.id === setId);
-    if (!s || !(await store.bestaetigen("Set löschen", `Set „${s.name}“ löschen? Die Auswahl bleibt erhalten.`, "Löschen"))) return;
-    try {
-      await zeichenSets.loeschen(s.id);
-      setId = null;
-      setMeldung = `Set „${s.name}“ gelöscht`;
-      await setsLaden();
-    } catch (e) {
-      setMeldung = fehlerText(e);
-    }
+  let setsVerwaltenOffen = $state(false);
+
+  /** Nach Umbenennen/Loeschen in der Verwaltung: Liste neu laden, Auswahl ggf. zuruecksetzen. */
+  async function setsGeaendert(): Promise<void> {
+    await setsLaden();
+    if (setId !== null && !sets.some((x) => x.id === setId)) setId = null;
   }
 
   /** Aufloesung der Seitenvorschau und der vergroesserten Ansicht (dpi). */
@@ -428,18 +447,37 @@
   }
 
   // ---------------------------------------------------------------------------------------------
-  // Online-Bingo (nur Web-Version): Spielsitzung mit der Auswahl anlegen, Leitung im neuen Tab
+  // Online-Bingo und Online-Schiffe-versenken (nur Web-Version): Spielsitzung mit der Auswahl
+  // anlegen, Leitung im neuen Tab
   // ---------------------------------------------------------------------------------------------
 
   /** Kleinste Karte (3 x 3 mit Joker) braucht so viele Zeichen. */
   const ONLINE_MIN_ZEICHEN = 8;
   let onlineModus = $state<BingoModus>("vor_ort");
+  let onlineBezeichnung = $state("");
   let onlineLaeuft = $state(false);
+  let sitzungenOffen = $state(false);
+
+  let schiffeZiel = $state(schiffe.STANDARD_ZIEL);
+  const onlineBingo = $derived((istSpieleServer || !!store.info?.online_bingo) && spiel.art === "bingo");
+  const onlineSchiffe = $derived((istSpieleServer || !!store.info?.online_schiffe) && spiel.art === "quiz");
+  /** Schiffe versenken: Felder eines Blatts (Spalten x Standard-Zeilen). */
+  const schiffeFelder = $derived(store.config.spiel.quiz_spalten * schiffe.STANDARD_ZEILEN);
+  /** Vorschlag fuer mehrere Runden mit neu gemischten Zeichen: doppelt so viele wie Felder. */
+  const schiffeVorschlag = $derived(2 * schiffeFelder);
+
+  function schiffeVorschlagUebernehmen(): void {
+    spiel.anzahl = schiffeVorschlag;
+    spiel.anzahlManuell = true;
+  }
 
   async function onlineStarten(): Promise<void> {
     if (onlineLaeuft) return;
-    if (spiel.auswahl.length < ONLINE_MIN_ZEICHEN) {
-      exportFehler = `Für Online-Bingo bitte mindestens ${ONLINE_MIN_ZEICHEN} Zeichen auswählen.`;
+    const istSchiffe = spiel.art === "quiz";
+    const minimum = istSchiffe ? schiffe.MIN_FELDER : ONLINE_MIN_ZEICHEN;
+    if (spiel.auswahl.length < minimum) {
+      const name = istSchiffe ? "Schiffe versenken" : "Online-Bingo";
+      exportFehler = `Für ${name} bitte mindestens ${minimum} Zeichen auswählen.`;
       return;
     }
     // Tab sofort öffnen (sonst blockiert der Browser das Popup nach dem await)
@@ -447,9 +485,15 @@
     onlineLaeuft = true;
     exportFehler = null;
     try {
-      const token = await sitzungAnlegen(spiel.zeichen(), onlineModus);
-      if (tab) tab.location.href = leitungsLink(token);
-      else location.href = leitungsLink(token);
+      const link = istSchiffe
+        ? leitungsLink(
+            await schiffe.sitzungAnlegen(spiel.zeichen(), onlineBezeichnung.trim(), schiffeZiel, store.config.spiel.quiz_spalten),
+            "schiffe",
+          )
+        : leitungsLink(await sitzungAnlegen(spiel.zeichen(), onlineModus, onlineBezeichnung.trim()));
+      onlineBezeichnung = "";
+      if (tab) tab.location.href = link;
+      else location.href = link;
     } catch (e) {
       tab?.close();
       exportFehler = fehlerText(e);
@@ -515,7 +559,7 @@
         />
       </label>
       {#if spiel.art === "quiz"}
-        <label class="anzahl" title="Spalten der Quizseite (A, B, C …); die Zeilen ergeben sich aus der Anzahl">
+        <label class="anzahl" title="Spalten des Spielblatts (A, B, C …); die Zeilen ergeben sich aus der Anzahl">
           <span>Spalten</span>
           <input
             type="number"
@@ -647,13 +691,14 @@
           </span>
         </div>
         {#if istSpieleServer}
-          <div class="leiste sets">
+          <div class="leiste sets" data-tour="spiel-sets">
             <select
               aria-label="Gespeichertes Zeichen-Set laden"
               value={setId ?? ""}
               onchange={(e) => {
                 const id = Number(e.currentTarget.value);
                 setId = id || null;
+                setMeldung = null;
                 if (id) void setUebernehmen(id);
               }}
               disabled={exportLaeuft}
@@ -668,9 +713,14 @@
             >
               Als Set speichern…
             </button>
-            {#if setId !== null}
-              <button class="ghost" onclick={setLoeschen} title="Gewähltes Set löschen">Set löschen</button>
-            {/if}
+            <button
+              class="ghost"
+              onclick={() => (setsVerwaltenOffen = true)}
+              disabled={sets.length === 0 || exportLaeuft}
+              title="Gespeicherte Sets umbenennen oder löschen"
+            >
+              Sets verwalten…
+            </button>
           </div>
           {#if setSpeichernOffen}
             <form class="leiste sets" onsubmit={setSpeichern}>
@@ -801,13 +851,79 @@
         </div>
       {/if}
       <span class="spacer"></span>
-      {#if (istSpieleServer || store.info?.online_bingo) && spiel.art === "bingo"}
-        <span class="online" title="Bingo am Handy: ein Link für alle, Karten nach Bestätigung der Spielleitung">
-          <select bind:value={onlineModus} aria-label="Modus für Online-Bingo" disabled={onlineLaeuft}>
+      {#if onlineSchiffe}
+        <span class="online" data-tour="spiel-online-schiffe" title="Schiffe versenken online: zwei Teams am Handy, eine Spielleitung">
+          <input
+            class="online-bezeichnung"
+            type="text"
+            maxlength={MAX_BEZEICHNUNG}
+            placeholder="Bezeichnung (optional)"
+            title="Erscheint in der Übersicht der Spielsitzungen, z. B. „Ausbildungsabend 12.01.“"
+            aria-label="Bezeichnung der Spielsitzung"
+            bind:value={onlineBezeichnung}
+            disabled={onlineLaeuft}
+          />
+          <label
+            class="anzahl"
+            title="Mit so vielen Treffern gewinnt ein Team die Runde (in der Spielleitung änderbar)"
+            data-tour="spiel-schiffe-ziel"
+          >
+            <span>Treffer zum Sieg</span>
+            <input type="number" min="1" max={Math.floor(schiffeFelder / 2)} step="1" bind:value={schiffeZiel} disabled={onlineLaeuft} />
+          </label>
+          {#if spiel.anzahl < schiffeVorschlag}
+            <button
+              onclick={schiffeVorschlagUebernehmen}
+              disabled={onlineLaeuft}
+              title="Doppelt so viele Zeichen wie Felder: mehrere Runden hintereinander mit neu gemischten Zeichen"
+            >
+              {schiffeVorschlag} Zeichen für mehrere Runden
+            </button>
+          {/if}
+          <button
+            onclick={onlineStarten}
+            disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}
+            data-tour="spiel-schiffe-start"
+          >
+            Online spielen…
+          </button>
+          <button
+            onclick={() => (sitzungenOffen = true)}
+            title="Alle Spielsitzungen anzeigen, öffnen und löschen"
+            data-tour="spiel-sitzungen"
+          >
+            Sitzungen…
+          </button>
+        </span>
+      {/if}
+      {#if onlineBingo}
+        <span class="online" data-tour="spiel-online" title="Bingo am Handy: ein Link für alle, Karten nach Bestätigung der Spielleitung">
+          <input
+            class="online-bezeichnung"
+            type="text"
+            maxlength={MAX_BEZEICHNUNG}
+            placeholder="Bezeichnung (optional)"
+            title="Erscheint in der Übersicht der Spielsitzungen, z. B. „Ausbildungsabend 12.01.“"
+            aria-label="Bezeichnung der Spielsitzung"
+            bind:value={onlineBezeichnung}
+            disabled={onlineLaeuft}
+          />
+          <select bind:value={onlineModus} aria-label="Modus für Online-Bingo" disabled={onlineLaeuft} data-tour="spiel-online-modus">
             {#each BINGO_MODI as m (m.id)}<option value={m.id} title={m.text}>{m.label}</option>{/each}
           </select>
-          <button onclick={onlineStarten} disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}>
+          <button
+            onclick={onlineStarten}
+            disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}
+            data-tour="spiel-online-start"
+          >
             Online spielen…
+          </button>
+          <button
+            onclick={() => (sitzungenOffen = true)}
+            title="Alle Spielsitzungen anzeigen, öffnen und löschen"
+            data-tour="spiel-sitzungen"
+          >
+            Sitzungen…
           </button>
         </span>
       {/if}
@@ -826,6 +942,13 @@
 
 {#if zufallOffen}
   <ZufallDialog schliessen={() => (zufallOffen = false)} />
+{/if}
+
+{#if setsVerwaltenOffen}
+  <ZeichenSetsVerwalten schliessen={() => (setsVerwaltenOffen = false)} geaendert={setsGeaendert} />
+{/if}
+{#if sitzungenOffen}
+  <BingoSitzungen schliessen={() => (sitzungenOffen = false)} />
 {/if}
 
 {#if gross}
@@ -1291,6 +1414,31 @@
   .online {
     display: flex;
     gap: 4px;
+    flex-wrap: wrap;
+  }
+  .online-bezeichnung {
+    width: 190px;
+  }
+  /* Telefon: Knoepfe mit Luft dazwischen statt dicht an dicht */
+  @media (max-width: 760px) {
+    .segment {
+      gap: 8px;
+    }
+    .segment button {
+      flex: 1 1 auto;
+    }
+    .online {
+      gap: 8px;
+      flex-basis: 100%;
+    }
+    .online-bezeichnung {
+      flex: 1 1 160px;
+      width: auto;
+      min-width: 0;
+    }
+    .online button {
+      flex: 1 1 auto;
+    }
   }
   input.doppelt {
     border-color: var(--danger);

@@ -130,6 +130,8 @@ export const zeichenSets = {
   laden: (id: number) => webAnfrage<ZeichenSetInhalt>("GET", `/api/spiele/sets/${id}`),
   speichern: (name: string, zeichen: SpielZeichen[]) =>
     webAnfrage<{ id: number; name: string }>("POST", "/api/spiele/sets", { name, zeichen }),
+  umbenennen: (id: number, name: string) =>
+    webAnfrage<{ id: number; name: string }>("POST", `/api/spiele/sets/${id}/name`, { name }),
   loeschen: (id: number) => webAnfrage<{ ok: boolean }>("DELETE", `/api/spiele/sets/${id}`),
 };
 

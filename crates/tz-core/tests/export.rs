@@ -159,3 +159,24 @@ fn massblatt_png_zeigt_zeichen_in_originalgroesse() {
         assert_eq!((kurz, lang), (827, 1169), "{layout:?}");
     }
 }
+
+#[test]
+fn grafik_cache_haelt_nur_die_zuletzt_genutzten_vorlagen() {
+    let dir = tempfile::tempdir().unwrap();
+    let pfade: Vec<_> = (0..3)
+        .map(|i| {
+            let p = dir.path().join(format!("v{i}.svg"));
+            std::fs::write(&p, SVG_VORLAGE).unwrap();
+            p
+        })
+        .collect();
+    let fonts = Fonts::system();
+    let cache = GrafikCache::mit_grenze(2);
+    let a = cache.hole(&pfade[0], &fonts).unwrap();
+    cache.hole(&pfade[1], &fonts).unwrap();
+    // v0 erneut nutzen: danach ist v1 die am laengsten unbenutzte Vorlage
+    assert!(std::sync::Arc::ptr_eq(&a, &cache.hole(&pfade[0], &fonts).unwrap()), "Treffer aus dem Cache");
+    cache.hole(&pfade[2], &fonts).unwrap();
+    assert_eq!(cache.anzahl(), 2, "Grenze eingehalten");
+    assert!(std::sync::Arc::ptr_eq(&a, &cache.hole(&pfade[0], &fonts).unwrap()), "v0 blieb erhalten");
+}

@@ -8,17 +8,17 @@ Daten und einen eigenen Zugangscode. Du kannst einen oder beide betreiben.
 
 | | Web-App (Druckgenerator) | Spiele-App (Spiele-Server) |
 |---|---|---|
-| Wofür | Zeichen drucken im Browser, wahlweise mit Online-Bingo | Memory, Quiz, Bingo als PDF und Online-Bingo, **eigenständig** |
+| Wofür | Zeichen drucken im Browser, wahlweise mit Online-Bingo und Online-Schiffe-versenken | Memory, Schiffe versenken, Bingo als PDF und beide Online-Spiele, **eigenständig** |
 | Image | `ghcr.io/hopeman876/taktische-zeichen-druckgenerator-web` | `ghcr.io/hopeman876/taktische-zeichen-spiele` |
 | Port (`HOST_PORT`) | 18946 | 18947 |
 | Vorlage für Dockhand | [`deploy/druckgenerator/`](../../deploy/druckgenerator/) | [`deploy/spiele/`](../../deploy/spiele/) |
 
-**Online-Bingo, wo?** Die Spiele-App bietet es immer an. In der Web-App ist es mit
-`ONLINE_BINGO=true` eingeschaltet (Standard).
+**Online-Spiele, wo?** Die Spiele-App bietet Online-Bingo und Online-Schiffe-versenken immer an.
+In der Web-App sind sie mit `ONLINE_BINGO=true` bzw. `ONLINE_SCHIFFE=true` eingeschaltet (Standard).
 
 - Nur ein Container gewünscht: Web-App mit Online-Bingo.
 - Bingo getrennt betreiben (kleiner Vorlagenordner, Zeichen-Sets): Spiele-App, und in der
-  Web-App `ONLINE_BINGO=false`.
+  Web-App `ONLINE_BINGO=false` und `ONLINE_SCHIFFE=false`.
 
 Für den Betrieb brauchst du nur den Ordner [`deploy/`](../../deploy/). Das `Dockerfile` im
 Hauptordner ist die Bauanleitung der Images.
@@ -65,6 +65,7 @@ Optional (Standardwert in Klammern):
 | Variable | Bedeutung |
 |---|---|
 | `ONLINE_BINGO` | nur Web-App: Online-Bingo anbieten (`true`) |
+| `ONLINE_SCHIFFE` | nur Web-App: Online-Schiffe-versenken anbieten (`true`) |
 | `APP_URL` | öffentliche Adresse hinter dem Reverse-Proxy, z. B. `https://spiele.example.org`, für Bingo-Links und QR-Codes. Leer: die gerade aufgerufene Adresse |
 | `APP_NAME` | Anzeigename („Taktische Zeichen Druckgenerator“ bzw. „Taktische Zeichen Spiele“) |
 | `APP_TIMEZONE` | Zeitzone (`Europe/Berlin`) |
@@ -122,17 +123,68 @@ installiert, z. B. Roboto Slab). Auf der Kommandozeile geht es auch mit
 
 ## Datensicherung
 
-Alles, was der Server speichert, liegt im **Datenordner** (`DATA_DIR`), z. B. mit Hyper
-Backup sichern:
+Alles, was der Server speichert, liegt im **Datenordner** (`DATA_DIR`):
 
-| Datei/Ordner | Inhalt |
-|---|---|
-| `tzdg-web.db` bzw. `tzdg-spiele.db` (SQLite, mit `-wal`/`-shm`) | Anmeldungen, Online-Bingo, Zeichen-Sets |
-| `settings.json` | gemeinsame Einstellungen |
-| `exporte/` | Exporte zum Herunterladen, werden nach 24 Stunden gelöscht (muss nicht gesichert werden) |
+| Datei/Ordner | Inhalt | Sichern? |
+|---|---|---|
+| `sicherung/tzdg-web.db` bzw. `sicherung/tzdg-spiele.db` | konsistente Sicherungskopie der Datenbank | **ja** |
+| `settings.json` | gemeinsame Einstellungen | **ja** |
+| `tzdg-web.db` bzw. `tzdg-spiele.db` (mit `-wal`/`-shm`) | laufende Datenbank: Anmeldungen, Online-Bingo, Zeichen-Sets | nein |
+| `…-vor-wiederherstellung.db` | alte Datenbank nach einer Wiederherstellung | nein |
+| `wiederherstellen/` | Ablage für eine Wiederherstellung, normalerweise leer | nein |
+| `exporte/` | Exporte zum Herunterladen, werden nach 24 Stunden gelöscht | nein |
 
-Für eine konsistente Sicherung der Datenbank den Container kurz anhalten.
-Vorlagen- und Schriften-Ordner werden nur gelesen und separat gesichert.
+**So funktioniert die Sicherungskopie:** Der Server schreibt beim Start und danach jede
+Stunde (`SICHERUNG_STUNDEN`, `0` = aus) eine Kopie der Datenbank nach `sicherung/`. Die
+Kopie entsteht im laufenden Betrieb und ist trotzdem in sich stimmig, der Container muss
+nicht angehalten werden. Sie ist immer **eine** Datei mit **gleichem Namen**. Hat sich
+seit der letzten Kopie nichts geändert, bleibt die Datei unberührt. Ältere Stände hebt
+nicht der Server auf, sondern Hyper Backup.
+
+Die laufende Datenbank selbst nicht sichern: Hyper Backup kopiert die Hauptdatei und die
+`-wal`-Datei nacheinander, die Sicherung kann dann unvollständig sein. Außerdem ändern
+sich diese Dateien laufend und würden die Sicherung unnötig wachsen lassen.
+
+### Hyper Backup einrichten
+
+1. Sicherungsaufgabe anlegen bzw. die vorhandene bearbeiten.
+2. Bei den Quellordnern nur auswählen:
+   - `…/data/sicherung/`
+   - `…/data/settings.json`
+
+   Alles andere im Datenordner abwählen. Vorlagen- und Schriften-Ordner werden nur gelesen
+   und separat gesichert.
+3. Zeitplan nach Wunsch, z. B. täglich nachts. Da die Kopie stündlich aktualisiert wird,
+   sichert Hyper Backup höchstens den Stand der letzten Stunde.
+4. Bei der Rotation (z. B. „Smart Recycle“) die Zahl der Versionen begrenzen. Weil sich nur
+   eine kleine Datei ändert und unveränderte Teile dedupliziert werden, wächst die
+   Sicherung pro Version nur um die geänderten Blöcke.
+
+Eine Kopie sofort anlegen, z. B. vor einem Update (Dockhand-Konsole des Containers):
+
+```sh
+/app/tz-web sicherung      # Spiele-Server: /app/tz-spiele sicherung
+```
+
+### Wiederherstellen
+
+1. In Hyper Backup die gewünschte Version von `sicherung/tzdg-web.db` (bzw.
+   `tzdg-spiele.db`) auswählen und in den Ordner `…/data/wiederherstellen/` kopieren.
+   Der Dateiname muss gleich bleiben, und in dem Ordner darf nur diese eine Datei liegen.
+2. Container neu starten.
+3. Der Server prüft die Datei beim Start: lesbar, unbeschädigt, von diesem Server und nicht
+   von einer neueren App-Version. Dann legt er die bisherige Datenbank als
+   `tzdg-web-vor-wiederherstellung.db` beiseite, setzt die Sicherung ein und leert
+   `wiederherstellen/`. Das Log zeigt beides an. Ältere Sicherungen werden automatisch auf
+   den aktuellen Stand gebracht.
+4. Passt die Datei nicht, startet der Container nicht und das Log nennt den Grund. Die
+   bisherige Datenbank bleibt dabei unverändert. Datei aus `wiederherstellen/` entfernen
+   oder austauschen und neu starten.
+
+`settings.json` stellt man einfach durch Zurückkopieren in den Datenordner wieder her
+(Container danach neu starten). Fehlen in der File Station die Schreibrechte für den
+Datenordner, als root kopieren und danach `chown 1000:1000 <Datei>` ausführen (bzw. die
+Werte von `PUID`/`PGID`).
 
 ## Prüfen und Fehlersuche
 
@@ -146,6 +198,7 @@ Vorlagen- und Schriften-Ordner werden nur gelesen und separat gesichert.
 | Container startet nicht, Meldung zum Zugangscode | `ZUGANG_CODE` setzen, mindestens 8 Zeichen |
 | Anmeldung klappt im LAN nicht | über `http://` getestet? Dann `COOKIE_SECURE=false` |
 | Keine Vorlagen sichtbar oder Container „unhealthy“ | `VORLAGEN_DIR` prüfen (der Healthcheck schlägt fehl, wenn der Ordner fehlt), Leserechte in der File Station geben |
+| Container startet nach Wiederherstellung nicht | Log lesen, Datei in `wiederherstellen/` entfernen oder austauschen, siehe [Wiederherstellen](#wiederherstellen) |
 | Schreibfehler im Datenordner | `chown -R 1000:1000 <DATA_DIR>` (bzw. `PUID`/`PGID` passend setzen) |
 | Zeichen sehen anders aus als am PC | Schriften fehlen, siehe [Schriften](#schriften) |
 | Bingo-Link geht nur im WLAN | `APP_URL` auf die öffentliche Adresse setzen |

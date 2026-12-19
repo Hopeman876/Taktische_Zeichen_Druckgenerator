@@ -31,7 +31,7 @@ seit dem ersten Fehlversuch vergangen sind.
 | Sessions | „Session speichern…“ lädt die Datei herunter, „Session öffnen…“ lädt sie hoch |
 | Einstellungen | gelten für **alle**, die mit dem Zugangscode arbeiten |
 | Schriften | nur die Schriften im `SCHRIFTEN_DIR` des Servers |
-| Online-Bingo | im Dialog „Spiele…“, falls der Administrator es eingeschaltet hat |
+| Online-Bingo | im Dialog „Spiele…“, falls der Administrator es eingeschaltet hat; die Einführungstour erklärt dann auch „Online spielen…“ und „Sitzungen…“ |
 
 ## Am Telefon
 
@@ -50,3 +50,8 @@ bei Bingo den Knopf **„Online spielen…“**. Der Ablauf ist derselbe wie in 
 
 Wer Bingo lieber getrennt betreibt, nimmt die [Spiele-App](spiele-app.md) und schaltet es in
 der Web-App ab.
+
+## Online-Schiffe-versenken
+
+Ist es eingeschaltet (`ONLINE_SCHIFFE=true`, Standard), gibt es bei Schiffe versenken ebenfalls
+**„Online spielen…“**. Ablauf: [Online-Schiffe-versenken](spiele-app.md#online-schiffe-versenken).

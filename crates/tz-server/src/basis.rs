@@ -5,7 +5,7 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
 
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, Semaphore};
 use tz_core::fonts::Fonts;
 use tz_core::job::GrafikCache;
 
@@ -16,6 +16,9 @@ use crate::zugang::Fehlversuche;
 
 /// Gepufferte Fortschrittsmeldungen je Empfaenger (aeltere werden uebersprungen).
 const FORTSCHRITT_PUFFER: usize = 64;
+/// Gleichzeitig gerenderte Vorschaubilder. Beim schnellen Blaettern durch grosse Vorlagenordner
+/// fordert jede sichtbare Kachel eines an; ohne Grenze laufen hunderte Render-Threads parallel.
+pub const MINIATUREN_GLEICHZEITIG: usize = 4;
 
 pub struct Basis {
     pub konfig: Konfig,
@@ -29,6 +32,8 @@ pub struct Basis {
     pub fehlversuche: Fehlversuche,
     /// Aenderungsstaende der Online-Bingo-Sitzungen (Live-Abfragen).
     pub bingo: Staende,
+    /// Begrenzt parallel laufende Vorschaubilder (siehe [`MINIATUREN_GLEICHZEITIG`]).
+    pub miniaturen: Semaphore,
 }
 
 pub type Geteilt = Arc<Basis>;
@@ -44,6 +49,7 @@ impl Basis {
             fortschritt: broadcast::channel(FORTSCHRITT_PUFFER).0,
             fehlversuche: Fehlversuche::default(),
             bingo: Staende::default(),
+            miniaturen: Semaphore::new(MINIATUREN_GLEICHZEITIG),
         }
     }
 

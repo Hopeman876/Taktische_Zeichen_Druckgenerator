@@ -79,7 +79,7 @@
       .then(
         (b) =>
           (quizRasterText =
-            `Quiz (A4 quer): bis zu ${b.spalten} × ${b.zeilen} = ${b.spalten * b.zeilen} Zeichen pro Seite, ` +
+            `Schiffe versenken (A4 quer): bis zu ${b.spalten} × ${b.zeilen} = ${b.spalten * b.zeilen} Zeichen pro Seite, ` +
             `Zellen ${mm(b.zeichen_w_mm)} × ${mm(b.zeichen_h_mm)} mm`),
       )
       .catch((e) => (quizRasterText = fehlerText(e)));
@@ -236,11 +236,11 @@
             <Zahl label="Bogenrand oben/unten" einheit="mm" bind:wert={cfg.export.bogen_rand_vertikal_mm} onchange={geaendert} />
           </fieldset>
           <fieldset>
-            <legend>Spiele (Memory, Quiz, Bingo)</legend>
+            <legend>Spiele (Memory, Schiffe versenken, Bingo)</legend>
             <Zahl label="Memory: Kartengröße (quadratisch)" einheit="mm" bind:wert={cfg.spiel.karte_mm} onchange={geaendert} />
             <Zahl label="Memory: Seitenrand" einheit="mm" bind:wert={cfg.spiel.rand_mm} onchange={geaendert} />
             <p class="muted klein">{memoryRasterText}</p>
-            <Zahl label="Quiz: Spalten" schritt={1} min={1} max={QUIZ_SPALTEN_MAX} bind:wert={cfg.spiel.quiz_spalten} onchange={geaendert} />
+            <Zahl label="Schiffe versenken: Spalten" schritt={1} min={1} max={QUIZ_SPALTEN_MAX} bind:wert={cfg.spiel.quiz_spalten} onchange={geaendert} />
             <p class="muted klein">{quizRasterText}</p>
             <Zahl label="Bingo: Feldgröße (3 = 3 × 3 … 5 = 5 × 5)" schritt={1} min={BINGO_FELD.min} max={BINGO_FELD.max} bind:wert={cfg.spiel.bingo_feld} onchange={geaendert} />
             <label class="feld">

@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use axum::extract::{ConnectInfo, Query, State};
+use axum::extract::{ConnectInfo, Path, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -29,28 +29,32 @@ use tz_core::spiel::SpielZeichen;
 
 use crate::basis::{Basis, Geteilt};
 use crate::befehle::im_ordner;
-use crate::db_bingo::{BingoDb, Geraet, Karte, Runde, Sitzung, Teilnehmer};
+use crate::db_bingo::{BingoDb, Geraet, Karte, Runde, Sitzung, SitzungInfo, Teilnehmer};
 use crate::zugang::{self, hash_hex, jetzt, neues_token};
 
-const LEITUNG_HEADER: &str = "x-bingo-leitung";
-const TEILNAHME_HEADER: &str = "x-bingo-teilnahme";
+pub(crate) const LEITUNG_HEADER: &str = "x-bingo-leitung";
+pub(crate) const TEILNAHME_HEADER: &str = "x-bingo-teilnahme";
 const GERAET_COOKIE: &str = "tzdg_bingo";
 /// Laenge der Sitzungs-Kennung (Hex-Zeichen); nur intern, nie Teil eines Links.
-const ID_LAENGE: usize = 16;
+pub(crate) const ID_LAENGE: usize = 16;
 pub const MAX_TEILNEHMER: usize = 100;
 const MAX_NAME: usize = 30;
-const MAX_ZEICHEN: usize = 500;
+/// Laengste Bezeichnung einer Spielsitzung (Zeichen).
+const MAX_BEZEICHNUNG: usize = 60;
+pub(crate) const MAX_ZEICHEN: usize = 500;
 /// Kantenlaenge der Zeichen-Bilder auf den Karten (Pixel).
 const BILD_PX: u32 = 256;
 /// Laengste Wartezeit einer Live-Abfrage; danach fragt der Browser erneut.
 const WARTEN: Duration = Duration::from_secs(25);
 /// Spielsitzungen ohne Aktivitaet werden nach so vielen Tagen geloescht.
 pub const INAKTIV_TAGE: i64 = 7;
-const SEKUNDEN_JE_TAG: i64 = 24 * 3600;
+pub(crate) const SEKUNDEN_JE_TAG: i64 = 24 * 3600;
 const MAX_QR_TEXT: usize = 512;
 const QR_PX: u32 = 320;
 const MODI: [&str; 2] = ["vor_ort", "verteilt"];
 const MODUS_VERTEILT: &str = "verteilt";
+/// Spielart dieser Sitzungen in der gemeinsamen Sitzungstabelle.
+pub const SPIELART: &str = "bingo";
 
 /// Aenderungszaehler je Spielsitzung fuer die Live-Abfragen.
 #[derive(Default)]
@@ -72,14 +76,16 @@ impl Staende {
         }
     }
 
+    /// Wartende Live-Abfragen wecken (sie bekommen danach 404) und den Zaehler entfernen.
     fn entfernen(&self, id: &str) {
+        self.melden(id);
         if let Ok(mut map) = self.0.lock() {
             map.remove(id);
         }
     }
 
     /// Wartet, bis sich der Stand gegenueber `bekannt` aendert (hoechstens [`WARTEN`]).
-    async fn abwarten(&self, id: &str, bekannt: Option<u64>) -> u64 {
+    pub(crate) async fn abwarten(&self, id: &str, bekannt: Option<u64>) -> u64 {
         let Some(mut rx) = self.empfaenger(id) else { return 0 };
         let aktuell = *rx.borrow_and_update();
         if bekannt == Some(aktuell) {
@@ -94,7 +100,7 @@ impl Staende {
 
 /// Fehlerantwort: Status und Text fuer die Oberflaeche.
 #[derive(Debug)]
-pub struct Fehler(StatusCode, String);
+pub struct Fehler(pub(crate) StatusCode, pub(crate) String);
 
 impl IntoResponse for Fehler {
     fn into_response(self) -> Response {
@@ -102,78 +108,117 @@ impl IntoResponse for Fehler {
     }
 }
 
-fn fehler(status: StatusCode, text: impl Into<String>) -> Fehler {
+pub(crate) fn fehler(status: StatusCode, text: impl Into<String>) -> Fehler {
     Fehler(status, text.into())
 }
 
-fn intern(e: String) -> Fehler {
+pub(crate) fn intern(e: String) -> Fehler {
     log::error!("{e}");
     fehler(StatusCode::INTERNAL_SERVER_ERROR, "Interner Fehler, bitte erneut versuchen.")
 }
 
-fn ok() -> Response {
+pub(crate) fn ok() -> Response {
     Json(serde_json::json!({ "ok": true })).into_response()
 }
 
-type Ergebnis<T> = Result<T, Fehler>;
+pub(crate) type Ergebnis<T> = Result<T, Fehler>;
 
-fn header_text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+pub(crate) fn header_text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers.get(name)?.to_str().ok().map(str::trim).filter(|t| !t.is_empty())
 }
 
 /// Das Teilnahme-Token haengt am Leitungs-Token: So kann die Leitung den Link jederzeit wieder
 /// anzeigen, ohne dass er im Klartext gespeichert wird.
-fn teilnahme_token(leitung: &str) -> String {
+pub(crate) fn teilnahme_token(leitung: &str) -> String {
     hash_hex(format!("teilnahme:{leitung}").as_bytes())
 }
 
-fn nicht_gefunden() -> Fehler {
+pub(crate) fn nicht_gefunden() -> Fehler {
     fehler(StatusCode::NOT_FOUND, "Diese Spielsitzung gibt es nicht (mehr).")
 }
 
-/// Spielsitzung und Leitungs-Token aus dem Header.
-fn leitung(z: &Geteilt, headers: &HeaderMap) -> Ergebnis<(Sitzung, String)> {
+/// Spielsitzung einer Spielart und Leitungs-Token aus dem Header. Eine Sitzung einer anderen
+/// Spielart gilt als nicht gefunden (jedes Spiel hat seine eigenen Routen).
+pub(crate) fn leitung_fuer(z: &Geteilt, headers: &HeaderMap, spielart: &str) -> Ergebnis<(Sitzung, String)> {
     let token = header_text(headers, LEITUNG_HEADER).ok_or_else(nicht_gefunden)?;
     match z.db.bingo_per_leitung(&hash_hex(token.as_bytes())).map_err(intern)? {
-        Some(s) => Ok((s, token.to_string())),
-        None => Err(nicht_gefunden()),
+        Some(s) if s.spielart == spielart => Ok((s, token.to_string())),
+        _ => Err(nicht_gefunden()),
     }
+}
+
+/// Spielsitzung einer Spielart zum Teilnahme-Token aus dem Header.
+pub(crate) fn teilnahme_fuer(z: &Geteilt, headers: &HeaderMap, spielart: &str) -> Ergebnis<Sitzung> {
+    let token = header_text(headers, TEILNAHME_HEADER).ok_or_else(nicht_gefunden)?;
+    match z.db.bingo_per_teilnahme(&hash_hex(token.as_bytes())).map_err(intern)? {
+        Some(s) if s.spielart == spielart => Ok(s),
+        _ => Err(nicht_gefunden()),
+    }
+}
+
+fn leitung(z: &Geteilt, headers: &HeaderMap) -> Ergebnis<(Sitzung, String)> {
+    leitung_fuer(z, headers, SPIELART)
 }
 
 fn teilnahme(z: &Geteilt, headers: &HeaderMap) -> Ergebnis<Sitzung> {
-    let token = header_text(headers, TEILNAHME_HEADER).ok_or_else(nicht_gefunden)?;
-    z.db.bingo_per_teilnahme(&hash_hex(token.as_bytes())).map_err(intern)?.ok_or_else(nicht_gefunden)
+    teilnahme_fuer(z, headers, SPIELART)
 }
 
-fn geraet(z: &Geteilt, headers: &HeaderMap, sitzung: &Sitzung) -> Ergebnis<Option<Geraet>> {
-    match zugang::cookie_wert(headers, GERAET_COOKIE) {
+/// Geraet zum Cookie `cookie` (jedes Spiel hat ein eigenes Geraete-Cookie).
+pub(crate) fn geraet_mit(
+    z: &Geteilt,
+    headers: &HeaderMap,
+    sitzung: &Sitzung,
+    cookie: &str,
+) -> Ergebnis<Option<Geraet>> {
+    match zugang::cookie_wert(headers, cookie) {
         Some(t) => z.db.geraet(&sitzung.id, &hash_hex(t.as_bytes())).map_err(intern),
         None => Ok(None),
     }
+}
+
+fn geraet(z: &Geteilt, headers: &HeaderMap, sitzung: &Sitzung) -> Ergebnis<Option<Geraet>> {
+    geraet_mit(z, headers, sitzung, GERAET_COOKIE)
 }
 
 /// Teilnehmer, der mitspielt (kein wartendes Uebernahme-Geraet).
 fn spieler(z: &Geteilt, headers: &HeaderMap, sitzung: &Sitzung) -> Ergebnis<Teilnehmer> {
     match geraet(z, headers, sitzung)? {
         Some(Geraet::Teilnehmer(t)) => Ok(t),
-        _ => Err(fehler(StatusCode::FORBIDDEN, "Du bist dieser Spielsitzung (noch) nicht beigetreten.")),
+        _ => Err(nicht_beigetreten()),
     }
 }
 
-fn geraet_cookie(z: &Geteilt, wert: &str) -> HeaderValue {
+pub(crate) fn nicht_beigetreten() -> Fehler {
+    fehler(StatusCode::FORBIDDEN, "Du bist dieser Spielsitzung (noch) nicht beigetreten.")
+}
+
+/// Geraete-Cookie `name`, gueltig nur fuer die API-Pfade unter `pfad`.
+pub(crate) fn geraet_cookie_mit(z: &Geteilt, name: &str, pfad: &str, wert: &str) -> HeaderValue {
     let secure = if z.konfig.cookie_secure { "; Secure" } else { "" };
     let alter = INAKTIV_TAGE * SEKUNDEN_JE_TAG;
-    let text =
-        format!("{GERAET_COOKIE}={wert}; Path=/api/bingo; HttpOnly; SameSite=Lax; Max-Age={alter}{secure}");
+    let text = format!("{name}={wert}; Path={pfad}; HttpOnly; SameSite=Lax; Max-Age={alter}{secure}");
     HeaderValue::from_str(&text).unwrap_or_else(|_| HeaderValue::from_static(""))
 }
 
+fn geraet_cookie(z: &Geteilt, wert: &str) -> HeaderValue {
+    geraet_cookie_mit(z, GERAET_COOKIE, "/api/bingo", wert)
+}
+
 /// Aenderung festhalten: Aktivitaet merken und alle Live-Abfragen wecken.
-fn geaendert(z: &Geteilt, sitzung: &str) {
+pub(crate) fn geaendert(z: &Geteilt, sitzung: &str) {
     if let Err(e) = z.db.bingo_aktiv(sitzung, jetzt()) {
         log::error!("{e}");
     }
     z.bingo.melden(sitzung);
+}
+
+/// Spielsitzung mit allem Zubehoer loeschen und offene Live-Abfragen beenden.
+/// Einziger Weg zum Loeschen (Leitung, Uebersicht, Aufraeumen); `false` = gab es nicht (mehr).
+pub(crate) fn sitzung_loeschen(z: &Basis, id: &str) -> Result<bool, String> {
+    let geloescht = z.db.bingo_loeschen(id)?;
+    z.bingo.entfernen(id);
+    Ok(geloescht)
 }
 
 /// Koennte die Karte gewinnen (volle Reihe aus gezogenen Zeichen, Markierungen egal)?
@@ -208,7 +253,7 @@ fn falsch_markiert(karte: &Karte, gezogen: &HashSet<usize>) -> usize {
 
 /// Gleiche Namen unterscheiden: zuerst mit dem Ordnernamen, notfalls mit einer Nummer.
 /// Sonst wuesste beim Ziehen niemand, welches Zeichen gemeint ist.
-fn eindeutige_namen(zeichen: &mut [(String, String, String)]) {
+pub(crate) fn eindeutige_namen(zeichen: &mut [(String, String, String)]) {
     let schluessel = |n: &str| n.to_lowercase();
     let mut anzahl: HashMap<String, usize> = HashMap::new();
     for (name, _, _) in zeichen.iter() {
@@ -229,14 +274,14 @@ fn eindeutige_namen(zeichen: &mut [(String, String, String)]) {
     }
 }
 
-fn zufallszahl() -> Ergebnis<u32> {
+pub(crate) fn zufallszahl() -> Ergebnis<u32> {
     let mut b = [0u8; 4];
     getrandom::fill(&mut b).map_err(|e| intern(format!("Zufallsquelle: {e}")))?;
     Ok(u32::from_le_bytes(b))
 }
 
 /// Name pruefen: getrimmt, 1 bis [`MAX_NAME`] Zeichen, keine Steuerzeichen.
-fn name_pruefen(name: &str) -> Result<String, String> {
+pub(crate) fn name_pruefen(name: &str) -> Result<String, String> {
     let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
     let laenge = name.chars().count();
     if laenge == 0 {
@@ -250,9 +295,24 @@ fn name_pruefen(name: &str) -> Result<String, String> {
     }
 }
 
+/// Bezeichnung pruefen: getrimmt, hoechstens [`MAX_BEZEICHNUNG`] Zeichen, leer erlaubt.
+pub(crate) fn bezeichnung_pruefen(text: &str) -> Ergebnis<String> {
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.chars().count() > MAX_BEZEICHNUNG {
+        Err(fehler(
+            StatusCode::BAD_REQUEST,
+            format!("Die Bezeichnung darf höchstens {MAX_BEZEICHNUNG} Zeichen lang sein."),
+        ))
+    } else if text.chars().any(char::is_control) {
+        Err(fehler(StatusCode::BAD_REQUEST, "Die Bezeichnung enthält unzulässige Zeichen."))
+    } else {
+        Ok(text)
+    }
+}
+
 #[derive(Deserialize)]
 pub struct StandAbfrage {
-    stand: Option<u64>,
+    pub(crate) stand: Option<u64>,
 }
 
 // --- Anlegen (mit Zugangscode) --------------------------------------------------------------
@@ -261,24 +321,68 @@ pub struct StandAbfrage {
 pub struct NeueSitzung {
     zeichen: Vec<SpielZeichen>,
     modus: String,
+    #[serde(default)]
+    bezeichnung: String,
 }
 
-/// `POST /api/bingo/sitzung`: Spielsitzung anlegen; liefert das Leitungs-Token.
+/// `POST /api/bingo/sitzung`: Spielsitzung anlegen; liefert das Leitungs-Token und die Kennung
+/// (fuer die Uebersicht, die sich der Browser zusammen mit dem Leitungslink merkt).
 pub async fn anlegen(State(z): State<Geteilt>, Json(a): Json<NeueSitzung>) -> Ergebnis<Response> {
     if !MODI.contains(&a.modus.as_str()) {
         return Err(fehler(StatusCode::BAD_REQUEST, "Unbekannter Modus."));
     }
-    if a.zeichen.is_empty() || a.zeichen.len() > MAX_ZEICHEN {
+    let bezeichnung = bezeichnung_pruefen(&a.bezeichnung)?;
+    let zeichen = zeichen_rendern(&z, a.zeichen).await?;
+    let (id, leitung) = neue_kennung()?;
+    let sitzung = Sitzung { id, spielart: SPIELART.into(), modus: a.modus, bezeichnung };
+    sitzung_speichern(&z, &sitzung, &leitung, &zeichen)?;
+    log::info!("Bingo-Spielsitzung angelegt ({} Zeichen)", zeichen.len());
+    Ok(Json(serde_json::json!({ "leitung": leitung, "id": sitzung.id })).into_response())
+}
+
+/// Neue Kennung und neues Leitungs-Token einer Spielsitzung.
+pub(crate) fn neue_kennung() -> Ergebnis<(String, String)> {
+    let leitung = neues_token().map_err(intern)?;
+    let id = neues_token().map_err(intern)?[..ID_LAENGE].to_string();
+    Ok((id, leitung))
+}
+
+/// Spielsitzung mit Zeichen speichern (Teilnahme-Token haengt am Leitungs-Token).
+pub(crate) fn sitzung_speichern(
+    z: &Geteilt,
+    sitzung: &Sitzung,
+    leitung: &str,
+    zeichen: &[(String, String)],
+) -> Ergebnis<()> {
+    let teilnahme = teilnahme_token(leitung);
+    z.db.bingo_anlegen(
+        sitzung,
+        leitung,
+        &hash_hex(leitung.as_bytes()),
+        &hash_hex(teilnahme.as_bytes()),
+        jetzt(),
+        zeichen,
+    )
+    .map_err(intern)
+}
+
+/// Zeichen einmal als Bild rendern (Name, Bild als Data-URL); gleiche Namen werden
+/// unterschieden. Teilnehmer sehen so nie den Vorlagenkatalog.
+pub(crate) async fn zeichen_rendern(
+    z: &Geteilt,
+    zeichen: Vec<SpielZeichen>,
+) -> Ergebnis<Vec<(String, String)>> {
+    if zeichen.is_empty() || zeichen.len() > MAX_ZEICHEN {
         return Err(fehler(StatusCode::BAD_REQUEST, format!("Bitte 1 bis {MAX_ZEICHEN} Zeichen auswählen.")));
     }
     let z2 = z.clone();
     let bilder = tokio::task::spawn_blocking(move || -> Result<Vec<(String, String, String)>, String> {
         let fonts = z2.fonts();
-        a.zeichen
+        zeichen
             .iter()
             .map(|s| {
                 let VorlageRef::Datei { pfad } = &s.vorlage else {
-                    return Err("Blanko-Vorlagen eignen sich nicht für Bingo.".to_string());
+                    return Err("Blanko-Vorlagen eignen sich nicht für Online-Spiele.".to_string());
                 };
                 let pfad = im_ordner(&z2.konfig.vorlagen, pfad)?;
                 let ordner = pfad
@@ -296,21 +400,7 @@ pub async fn anlegen(State(z): State<Geteilt>, Json(a): Json<NeueSitzung>) -> Er
     let mut zeichen =
         bilder.map_err(|e| intern(e.to_string()))?.map_err(|e| fehler(StatusCode::BAD_REQUEST, e))?;
     eindeutige_namen(&mut zeichen);
-    let zeichen: Vec<(String, String)> = zeichen.into_iter().map(|(name, _, bild)| (name, bild)).collect();
-    let leitung = neues_token().map_err(intern)?;
-    let id = neues_token().map_err(intern)?[..ID_LAENGE].to_string();
-    let sitzung = Sitzung { id, modus: a.modus };
-    let teilnahme = teilnahme_token(&leitung);
-    z.db.bingo_anlegen(
-        &sitzung,
-        &hash_hex(leitung.as_bytes()),
-        &hash_hex(teilnahme.as_bytes()),
-        jetzt(),
-        &zeichen,
-    )
-    .map_err(intern)?;
-    log::info!("Bingo-Spielsitzung angelegt ({} Zeichen)", zeichen.len());
-    Ok(Json(serde_json::json!({ "leitung": leitung })).into_response())
+    Ok(zeichen.into_iter().map(|(name, _, bild)| (name, bild)).collect())
 }
 
 // --- Leitung --------------------------------------------------------------------------------
@@ -364,7 +454,10 @@ struct MeldungZeile {
 #[derive(Serialize)]
 pub struct LeitungAnsicht {
     stand: u64,
+    /// Kennung fuer die Uebersicht (der Browser merkt sich dazu den Leitungslink).
+    id: String,
     modus: String,
+    bezeichnung: String,
     teilnahme: String,
     teilnehmer: Vec<TeilnehmerZeile>,
     runde: Option<RundenAnsicht>,
@@ -422,7 +515,9 @@ fn leitung_ansicht(z: &Geteilt, s: &Sitzung, token: &str, stand: u64) -> Result<
     };
     Ok(LeitungAnsicht {
         stand,
+        id: s.id.clone(),
         modus: s.modus.clone(),
+        bezeichnung: s.bezeichnung.clone(),
         teilnahme: teilnahme_token(token),
         teilnehmer,
         runde: runde.map(|r| {
@@ -450,6 +545,9 @@ pub async fn leitung_lesen(
     Query(q): Query<StandAbfrage>,
 ) -> Ergebnis<Json<LeitungAnsicht>> {
     let (s, token) = leitung(&z, &headers)?;
+    if q.stand.is_none() {
+        z.db.bingo_leitung_nachtragen(&s.id, &token).map_err(intern)?;
+    }
     let stand = z.bingo.abwarten(&s.id, q.stand).await;
     // Nach dem Warten neu lesen: die Sitzung kann inzwischen beendet sein
     let s =
@@ -459,9 +557,9 @@ pub async fn leitung_lesen(
 
 #[derive(Serialize)]
 pub struct ZeichenZeile {
-    nr: usize,
-    name: Option<String>,
-    bild: String,
+    pub(crate) nr: usize,
+    pub(crate) name: Option<String>,
+    pub(crate) bild: String,
 }
 
 /// `GET /api/bingo/leitung/zeichen`: alle Zeichen mit Namen und Bild.
@@ -478,6 +576,7 @@ pub async fn leitung_zeichen(
 #[serde(tag = "aktion", rename_all = "snake_case")]
 pub enum Aktion {
     Modus { modus: String },
+    Bezeichnung { bezeichnung: String },
     Entfernen { teilnehmer: i64 },
     Uebernahme { teilnehmer: i64, erlauben: bool },
     Starten { groesse: usize, joker: bool, zeichen: Vec<usize> },
@@ -536,6 +635,9 @@ fn aktion_ausfuehren(z: &Geteilt, s: &Sitzung, a: Aktion) -> Ergebnis<()> {
             }
             z.db.bingo_modus(&s.id, &modus).map_err(intern)
         }
+        Aktion::Bezeichnung { bezeichnung } => {
+            z.db.bingo_bezeichnung(&s.id, &bezeichnung_pruefen(&bezeichnung)?).map_err(intern)
+        }
         Aktion::Entfernen { teilnehmer } => {
             z.db.teilnehmer_entfernen(&s.id, teilnehmer).map(|_| ()).map_err(intern)
         }
@@ -559,7 +661,7 @@ fn aktion_ausfuehren(z: &Geteilt, s: &Sitzung, a: Aktion) -> Ergebnis<()> {
             None => Ok(()),
         },
         Aktion::SitzungBeenden => {
-            z.db.bingo_loeschen(&s.id).map_err(intern)?;
+            sitzung_loeschen(z, &s.id).map_err(intern)?;
             log::info!("Bingo-Spielsitzung beendet und geloescht");
             Ok(())
         }
@@ -575,10 +677,7 @@ pub async fn leitung_aktion(
     let (s, _) = leitung(&z, &headers)?;
     let ende = matches!(a, Aktion::SitzungBeenden);
     aktion_ausfuehren(&z, &s, a)?;
-    if ende {
-        z.bingo.melden(&s.id);
-        z.bingo.entfernen(&s.id);
-    } else {
+    if !ende {
         geaendert(&z, &s.id);
     }
     Ok(ok())
@@ -586,7 +685,7 @@ pub async fn leitung_aktion(
 
 #[derive(Deserialize)]
 pub struct QrAnfrage {
-    text: String,
+    pub(crate) text: String,
 }
 
 /// `POST /api/bingo/leitung/qr`: QR-Code (SVG) fuer den Teilnahme-Link.
@@ -596,6 +695,11 @@ pub async fn leitung_qr(
     Json(a): Json<QrAnfrage>,
 ) -> Ergebnis<Response> {
     leitung(&z, &headers)?;
+    qr_antwort(&a)
+}
+
+/// QR-Code (SVG) als Antwort `{ "svg": ... }`.
+pub(crate) fn qr_antwort(a: &QrAnfrage) -> Ergebnis<Response> {
     if a.text.len() > MAX_QR_TEXT {
         return Err(fehler(StatusCode::BAD_REQUEST, "Text zu lang."));
     }
@@ -829,9 +933,52 @@ pub async fn bingo_melden(State(z): State<Geteilt>, headers: HeaderMap) -> Ergeb
     Ok(Json(serde_json::json!({ "gueltig": gueltig })).into_response())
 }
 
-/// Spielsitzungen ohne Aktivitaet seit [`INAKTIV_TAGE`] loeschen.
+/// Spielsitzungen ohne Aktivitaet seit [`INAKTIV_TAGE`] loeschen (samt Live-Zaehlern).
 pub fn aufraeumen(z: &Basis) -> Result<usize, String> {
-    z.db.bingo_aufraeumen(jetzt() - INAKTIV_TAGE * SEKUNDEN_JE_TAG)
+    let ids = z.db.bingo_aufraeumen(jetzt() - INAKTIV_TAGE * SEKUNDEN_JE_TAG)?;
+    for id in &ids {
+        z.bingo.entfernen(id);
+    }
+    Ok(ids.len())
+}
+
+// --- Uebersicht (mit Zugangscode) ------------------------------------------------------------
+
+#[derive(Serialize)]
+pub struct Uebersicht {
+    sitzungen: Vec<SitzungInfo>,
+    /// Tage ohne Aktivitaet bis zum automatischen Loeschen.
+    inaktiv_tage: i64,
+}
+
+/// `GET /api/bingo/sitzungen`: alle Spielsitzungen (ohne Links).
+pub async fn uebersicht(State(z): State<Geteilt>) -> Ergebnis<Json<Uebersicht>> {
+    let sitzungen = z.db.bingo_liste().map_err(intern)?;
+    Ok(Json(Uebersicht { sitzungen, inaktiv_tage: INAKTIV_TAGE }))
+}
+
+/// `GET /api/bingo/sitzungen/{id}/leitung`: Leitungs-Token, damit die Uebersicht jede Sitzung
+/// oeffnen kann, auch auf einem anderen Geraet als dem, auf dem sie angelegt wurde.
+pub async fn uebersicht_leitung(State(z): State<Geteilt>, Path(id): Path<String>) -> Ergebnis<Response> {
+    match z.db.bingo_leitung_token(&id).map_err(intern)? {
+        Some(Some(leitung)) => Ok(Json(serde_json::json!({ "leitung": leitung })).into_response()),
+        Some(None) => Err(fehler(
+            StatusCode::NOT_FOUND,
+            "Der Leitungslink dieser Spielsitzung ist dem Server nicht bekannt. Öffne sie einmal über den \
+             ursprünglichen Leitungslink, danach geht es auch hier.",
+        )),
+        None => Err(nicht_gefunden()),
+    }
+}
+
+/// `DELETE /api/bingo/sitzungen/{id}`: Spielsitzung aus der Uebersicht loeschen.
+pub async fn uebersicht_loeschen(State(z): State<Geteilt>, Path(id): Path<String>) -> Ergebnis<Response> {
+    if sitzung_loeschen(&z, &id).map_err(intern)? {
+        log::info!("Bingo-Spielsitzung ueber die Uebersicht geloescht");
+        Ok(ok())
+    } else {
+        Err(nicht_gefunden())
+    }
 }
 
 /// Online-Bingo: Spielsitzung mit Zeichen-Pool, Teilnehmern und Runden.
@@ -892,8 +1039,17 @@ pub const SCHEMA: &str = "CREATE TABLE bingo_sitzung (
 pub const SPIELART_SCHEMA: &str =
     "ALTER TABLE bingo_sitzung ADD COLUMN spielart TEXT NOT NULL DEFAULT 'bingo'";
 
+/// Bezeichnung je Sitzung fuer die Uebersicht (bestehende Sitzungen: leer).
+pub const BEZEICHNUNG_SCHEMA: &str =
+    "ALTER TABLE bingo_sitzung ADD COLUMN bezeichnung TEXT NOT NULL DEFAULT ''";
+
+/// Leitungs-Token je Sitzung, damit die Uebersicht (mit Zugangscode) jede Sitzung oeffnen kann.
+/// Bestehende Sitzungen: leer, bis die Leitung sie einmal mit ihrem Link oeffnet.
+pub const LEITUNG_SCHEMA: &str = "ALTER TABLE bingo_sitzung ADD COLUMN leitung_token TEXT";
+
 /// Routen des Online-Bingos: (mit Anmeldung, ohne Anmeldung). Die Leitung weist sich per
-/// Token im Header aus, Teilnehmer per Link-Token und Geraete-Cookie.
+/// Token im Header aus, Teilnehmer per Link-Token und Geraete-Cookie. Die gemeinsame
+/// Sitzungs-Uebersicht aller Online-Spiele kommt aus [`sitzungen_routen`].
 pub fn routen(z: Geteilt) -> (Router, Router) {
     let geschuetzt = Router::new().route("/api/bingo/sitzung", post(anlegen)).with_state(z.clone());
     let oeffentlich = Router::new()
@@ -908,6 +1064,15 @@ pub fn routen(z: Geteilt) -> (Router, Router) {
         .route("/api/bingo/spieler/bingo", post(bingo_melden))
         .with_state(z);
     (geschuetzt, oeffentlich)
+}
+
+/// Gemeinsame Uebersicht der Spielsitzungen aller Online-Spiele (nur mit Anmeldung).
+pub fn sitzungen_routen(z: Geteilt) -> Router {
+    Router::new()
+        .route("/api/bingo/sitzungen", get(uebersicht))
+        .route("/api/bingo/sitzungen/{id}", axum::routing::delete(uebersicht_loeschen))
+        .route("/api/bingo/sitzungen/{id}/leitung", get(uebersicht_leitung))
+        .with_state(z)
 }
 
 /// Aufraeumen mit Log-Zeile (stuendlich aus dem Server-Rahmen).
@@ -929,6 +1094,14 @@ mod tests {
         assert!(name_pruefen("   ").is_err());
         assert!(name_pruefen(&"x".repeat(MAX_NAME + 1)).is_err());
         assert!(name_pruefen("a\u{7}b").is_err());
+    }
+
+    #[test]
+    fn bezeichnung_darf_leer_sein() {
+        assert_eq!(bezeichnung_pruefen("  ").unwrap(), "");
+        assert_eq!(bezeichnung_pruefen(" Ausbildung  12.01. ").unwrap(), "Ausbildung 12.01.");
+        assert!(bezeichnung_pruefen(&"x".repeat(MAX_BEZEICHNUNG + 1)).is_err());
+        assert!(bezeichnung_pruefen("a\u{7}b").is_err());
     }
 
     fn karte(felder: Vec<Option<usize>>, markiert: Vec<usize>) -> Karte {

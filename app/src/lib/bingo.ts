@@ -1,4 +1,5 @@
-// Online-Bingo im Browser (Server: crates/tz-web/src/bingo.rs).
+// Online-Bingo im Browser (Server: crates/tz-server/src/bingo.rs) und die gemeinsamen Teile aller
+// Online-Spiele (Anfragen, Live-Abfrage, Sitzungs-Uebersicht, gemerkte Leitungslinks).
 // Tokens stehen nur im URL-Fragment (#l=... Leitung, #t=... Teilnahme) und gehen als Header
 // an den Server - so tauchen sie weder in Server-Logs noch in Referrern auf.
 
@@ -59,7 +60,10 @@ export interface RundenAnsicht {
 
 export interface LeitungAnsicht {
   stand: number;
+  /** Kennung der Spielsitzung (fuer die Uebersicht). */
+  id: string;
   modus: BingoModus;
+  bezeichnung: string;
   teilnahme: string;
   teilnehmer: TeilnehmerZeile[];
   runde: RundenAnsicht | null;
@@ -91,6 +95,7 @@ export interface SpielerAnsicht {
 
 export type Aktion =
   | { aktion: "modus"; modus: BingoModus }
+  | { aktion: "bezeichnung"; bezeichnung: string }
   | { aktion: "entfernen"; teilnehmer: number }
   | { aktion: "uebernahme"; teilnehmer: number; erlauben: boolean }
   | { aktion: "starten"; groesse: number; joker: boolean; zeichen: number[] }
@@ -108,13 +113,13 @@ export class BingoFehler extends Error {
   }
 }
 
-const LEITUNG_HEADER = "x-bingo-leitung";
-const TEILNAHME_HEADER = "x-bingo-teilnahme";
+export const LEITUNG_HEADER = "x-bingo-leitung";
+export const TEILNAHME_HEADER = "x-bingo-teilnahme";
 /** Pause nach einem Verbindungsfehler, bevor die Live-Abfrage es erneut versucht. */
 const WIEDERHOLEN_MS = 3000;
 
-async function anfrage<T>(
-  methode: "GET" | "POST",
+export async function anfrage<T>(
+  methode: "GET" | "POST" | "DELETE",
   pfad: string,
   kopf: Record<string, string>,
   body?: unknown,
@@ -147,8 +152,16 @@ export function tokenAusAdresse(): { art: "leitung" | "teilnahme"; token: string
   return null;
 }
 
-export function leitungsLink(token: string): string {
-  return `${location.origin}/bingo#l=${token}`;
+/** Online-Spiele mit Spielsitzung (gemeinsame Uebersicht). */
+export type OnlineSpiel = "bingo" | "schiffe";
+
+/** Seite des Online-Spiels (`/bingo` bzw. `/schiffe`). */
+export function spielPfad(spiel: OnlineSpiel): string {
+  return spiel === "schiffe" ? "/schiffe" : "/bingo";
+}
+
+export function leitungsLink(token: string, spiel: OnlineSpiel = "bingo"): string {
+  return `${location.origin}${spielPfad(spiel)}#l=${token}`;
 }
 
 /** Eine Reihe der Karte: Feld-Indizes und Bezeichnung fuer die Anzeige. */
@@ -177,8 +190,8 @@ export function findeReihe(felder: (number | null)[], groesse: number, ok: (feld
 }
 
 /** Teilnahme-Link; `basis` = oeffentliche Adresse (APP_URL), sonst die aufgerufene Adresse. */
-export function teilnahmeLink(token: string, basis: string | null = null): string {
-  return `${basis ?? location.origin}/bingo#t=${token}`;
+export function teilnahmeLink(token: string, basis: string | null = null, spiel: OnlineSpiel = "bingo"): string {
+  return `${basis ?? location.origin}${spielPfad(spiel)}#t=${token}`;
 }
 
 /** Private Netze und localhost: von aussen (Mobilfunk) nicht erreichbar. */
@@ -223,10 +236,104 @@ export async function kopieren(text: string): Promise<boolean> {
   return ok;
 }
 
-/** Spielsitzung anlegen (braucht die Anmeldung mit Zugangscode); liefert das Leitungs-Token. */
-export async function sitzungAnlegen(zeichen: SpielZeichen[], modus: BingoModus): Promise<string> {
-  const r = await anfrage<{ leitung: string }>("POST", "/api/bingo/sitzung", {}, { zeichen, modus });
+/** Laengste Bezeichnung einer Spielsitzung (wie MAX_BEZEICHNUNG im Server). */
+export const MAX_BEZEICHNUNG = 60;
+
+/**
+ * Spielsitzung anlegen (braucht die Anmeldung mit Zugangscode); liefert das Leitungs-Token.
+ * Der Leitungslink wird in diesem Browser gemerkt, damit die Uebersicht ihn wieder oeffnen kann.
+ */
+export async function sitzungAnlegen(zeichen: SpielZeichen[], modus: BingoModus, bezeichnung: string): Promise<string> {
+  const r = await anfrage<{ leitung: string; id: string }>("POST", "/api/bingo/sitzung", {}, { zeichen, modus, bezeichnung });
+  leitungMerken(r.id, r.leitung);
   return r.leitung;
+}
+
+/** Zeile der Sitzungs-Uebersicht (Zeiten in Unix-Sekunden). */
+export interface SitzungInfo {
+  id: string;
+  spielart: OnlineSpiel;
+  bezeichnung: string;
+  /** Nur Bingo (Schiffe versenken: leer). */
+  modus: BingoModus | "";
+  angelegt: number;
+  /** Letzte Aktivitaet. */
+  aktiv: number;
+  teilnehmer: number;
+  runden: number;
+  runde_laeuft: boolean;
+  /** Der Server kennt den Leitungslink: „Öffnen“ geht auf jedem Gerät. */
+  oeffnen: boolean;
+}
+
+export interface SitzungsUebersicht {
+  sitzungen: SitzungInfo[];
+  /** Tage ohne Aktivitaet bis zum automatischen Loeschen. */
+  inaktiv_tage: number;
+}
+
+/** Alle Spielsitzungen (braucht die Anmeldung mit Zugangscode). */
+export function sitzungenLaden(): Promise<SitzungsUebersicht> {
+  return anfrage<SitzungsUebersicht>("GET", "/api/bingo/sitzungen", {});
+}
+
+/**
+ * Leitungs-Token einer Spielsitzung vom Server holen (braucht die Anmeldung mit Zugangscode)
+ * und in diesem Browser merken.
+ */
+export async function leitungHolen(id: string): Promise<string> {
+  const r = await anfrage<{ leitung: string }>("GET", `/api/bingo/sitzungen/${encodeURIComponent(id)}/leitung`, {});
+  leitungMerken(id, r.leitung);
+  return r.leitung;
+}
+
+/** Spielsitzung loeschen (braucht die Anmeldung mit Zugangscode). */
+export async function sitzungLoeschen(id: string): Promise<void> {
+  await anfrage<{ ok: boolean }>("DELETE", `/api/bingo/sitzungen/${encodeURIComponent(id)}`, {});
+  leitungVergessen(id);
+}
+
+// Gemerkte Leitungslinks in diesem Browser (localStorage): Oeffnen ohne Anfrage an den Server.
+const GEMERKT_SCHLUESSEL = "tzdg-bingo-leitung";
+
+/** Gemerkte Leitungs-Tokens je Sitzungs-Kennung. */
+export function gemerkteLeitungen(): Record<string, string> {
+  try {
+    const wert: unknown = JSON.parse(localStorage.getItem(GEMERKT_SCHLUESSEL) ?? "{}");
+    if (!wert || typeof wert !== "object" || Array.isArray(wert)) return {};
+    return Object.fromEntries(Object.entries(wert).filter((e): e is [string, string] => typeof e[1] === "string"));
+  } catch {
+    return {};
+  }
+}
+
+function gemerktSpeichern(liste: Record<string, string>): void {
+  try {
+    localStorage.setItem(GEMERKT_SCHLUESSEL, JSON.stringify(liste));
+  } catch {
+    // Speicher voll oder gesperrt (privates Fenster): dann eben ohne „Öffnen“
+  }
+}
+
+export function leitungMerken(id: string, token: string): void {
+  const liste = gemerkteLeitungen();
+  if (liste[id] === token) return;
+  gemerktSpeichern({ ...liste, [id]: token });
+}
+
+export function leitungVergessen(id: string): void {
+  const liste = gemerkteLeitungen();
+  if (!(id in liste)) return;
+  delete liste[id];
+  gemerktSpeichern(liste);
+}
+
+/** Gemerkte Links von Sitzungen entfernen, die es nicht mehr gibt. */
+export function gemerkteAbgleichen(vorhanden: string[]): void {
+  const ids = new Set(vorhanden);
+  const liste = gemerkteLeitungen();
+  const bleibt = Object.fromEntries(Object.entries(liste).filter(([id]) => ids.has(id)));
+  if (Object.keys(bleibt).length !== Object.keys(liste).length) gemerktSpeichern(bleibt);
 }
 
 export function leitungApi(token: string) {

@@ -13,7 +13,7 @@ Rendering-Kern, die Ergebnisse (PDF, PNG, Spielbögen) sehen also überall gleic
 |---|---|---|---|
 | **PC-App** | Alle, die Zeichen beschriften und drucken | Windows 10/11, portabel ohne Installation | [PC-App](pc-app.md) |
 | **Web-App** (Druckgenerator im Browser) | Mehrere Nutzer, ohne Installation am PC, auch am Telefon | Docker-Container, z. B. auf der NAS | [Web-App](web-app.md) |
-| **Spiele-App** (Spiele-Server) | Ausbilder: Memory, Quiz und Bingo drucken, Online-Bingo am Handy | eigener Docker-Container, unabhängig von den anderen | [Spiele-App](spiele-app.md) |
+| **Spiele-App** (Spiele-Server) | Ausbilder: Memory, Schiffe versenken und Bingo drucken, Online-Bingo und Online-Schiffe-versenken am Handy | eigener Docker-Container, unabhängig von den anderen | [Spiele-App](spiele-app.md) |
 
 Für alle drei gilt:
 
