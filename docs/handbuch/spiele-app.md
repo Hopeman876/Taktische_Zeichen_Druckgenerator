@@ -166,7 +166,7 @@ Schritte zur Spielleitung (Teilnehmer, Runde, Bingo-Meldung, Spielfeld, Entschei
 (oben steht „Beispielansicht der Spielleitung“). Dabei wird nichts gespeichert.
 
 <p align="center">
-  <img src="../bilder/schiffe_tour.png" alt="Einführungstour beim Schritt Schiffe versenken: Treffer zum Sieg" width="600">
+  <img src="../bilder/schiffe_tour.png" alt="Einführungstour beim Schritt Schiffe versenken: Ein Zug, mit der Beispielansicht der Spielleitung" width="600">
 </p>
 
 ### Für die Spielleitung
