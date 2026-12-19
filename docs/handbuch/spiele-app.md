@@ -152,6 +152,13 @@ Wer während einer laufenden Runde beitritt, spielt ab der nächsten Runde mit.
 Zwei Teams spielen gegeneinander, die Spielleitung entscheidet. Beide Teams haben **dasselbe
 Blatt** (Standard 8 × 4 = 32 Zeichen, wie beim gedruckten Spiel).
 
+Die Einführungstour (**„Tour“** oben) erklärt Online-Bingo und Online-Schiffe-versenken in je sechs
+kurzen Schritten: Einstellungen, Starten, Teilnehmer, Ablauf einer Runde und Auswertung.
+
+<p align="center">
+  <img src="../bilder/schiffe_tour.png" alt="Einführungstour beim Schritt Schiffe versenken: Treffer zum Sieg" width="600">
+</p>
+
 ### Für die Spielleitung
 
 1. **Schiffe versenken** wählen und Zeichen auswählen. Für mehrere Runden hintereinander nimmst
@@ -160,38 +167,72 @@ Blatt** (Standard 8 × 4 = 32 Zeichen, wie beim gedruckten Spiel).
    noch nicht dran waren.
 2. Optional eine **Bezeichnung**, dazu **„Treffer zum Sieg“** (Standard 5) und **„Online
    spielen…“**. Es öffnet sich die Seite der Spielleitung (dein **Leitungs-Link**).
+
+   <p align="center">
+     <img src="../bilder/schiffe_online_leiste.png" alt="Leiste unten in der Spiele-App: Bezeichnung, Treffer zum Sieg, 64 Zeichen für mehrere Runden, Online spielen und Sitzungen" width="900">
+   </p>
+
 3. **Teilnahme-Link** oder **QR-Code** weitergeben. Jeder tritt mit Namen einem Team bei. Die
-   Teamnamen lassen sich ändern, mit ← / → setzt du jemanden ins andere Team.
+   Teamnamen lassen sich ändern, mit ← / → setzt du jemanden ins andere Team, mit ✕ entfernst
+   du jemanden.
+
+   <p align="center">
+     <img src="../bilder/schiffe_leitung_warten.png" alt="Leitungsseite mit QR-Code und den beiden Teams samt ihren Mitgliedern" width="800">
+   </p>
+
 4. Spalten, Zeilen und Treffer zum Sieg prüfen und **„Runde starten“**. Die erste Runde beginnt
    ein zufälliges Team, jede weitere der Verlierer der letzten Runde.
 5. Das Team am Zug wählt ein Feld. Das Zeichen erscheint bei dir groß, **der Name ist
    eingeklappt** („Name anzeigen“, wird vor jedem neuen Zeichen wieder eingeklappt). Das andere
-   Team sieht das Zeichen als Fenster am Handy, ohne Namen.
+   Team sieht das Zeichen als Fenster am Handy, ohne Namen. Hinter der Lage steht, **wer im Team
+   gewählt hat** (z. B. „von Carla“), damit es bei Diskussionen im Team klar ist.
 6. Das befragte Team nennt den Namen. Du entscheidest: **„Richtig benannt – abgewehrt“** oder
    **„Nicht benannt – Treffer“**. Danach ist das andere Team dran.
 7. Wer zuerst die Treffer zum Sieg hat, gewinnt die Runde. Sind alle Felder gewählt, gewinnt das
    Team mit mehr Treffern, sonst ist es unentschieden. Die gewonnenen Runden zählen mit.
 
+<p align="center">
+  <img src="../bilder/schiffe_leitung_runde.png" alt="Laufende Runde bei der Spielleitung: Punktestand, Spielblatt mit farbigen Feldern und das gewählte Zeichen mit Name einklappbar und den Knöpfen zum Entscheiden" width="900">
+</p>
+
 - **„Groß anzeigen“** ist die Beamer-Ansicht: Punktestand und Blatt, bei einem gewählten Feld
   das Zeichen groß (Name eingeklappt) mit den Knöpfen zum Entscheiden.
+
+  <p align="center">
+    <img src="../bilder/schiffe_beamer.png" alt="Beamer-Ansicht mit Punktestand und dem gewählten Zeichen, Name eingeklappt" width="800">
+  </p>
+
 - Hat ein Team kein Gerät, klickst du das Feld auf dem Blatt für das Team an, das am Zug ist.
 - **„Auswahl zurücknehmen“** hilft, wenn sich ein Team verklickt hat. **„Letzte Entscheidung
   ändern“** kehrt die letzte Entscheidung um, auch wenn sie die Runde beendet hat.
 - Unter dem Blatt steht die ausklappbare **Historie**: je Team eine Spalte mit Miniatur, Lage
-  (z. B. „A4“) und „Treffer“ oder „Abgewehrt“. Ein Klick auf die Miniatur zeigt das Zeichen groß,
+  (z. B. „A4“), „Treffer“ oder „Abgewehrt“ und wer gewählt hat („von Anna“, bei stellvertretender
+  Wahl „von Spielleitung“). Ein Klick auf die Miniatur zeigt das Zeichen groß,
   gut für die Nachbesprechung. Nach Rundenende sind keine Markierungen mehr möglich, die Historie
   bleibt bis zur nächsten Runde.
 - Spielsitzungen erscheinen in derselben Übersicht **„Sitzungen…“** wie Online-Bingo und werden
   ebenfalls nach 7 Tagen ohne Aktivität gelöscht.
 
-Auf dem Blatt bedeutet **✕** einen Treffer (Farbe des Teams, das gewählt hat) und **✓** ein
-abgewehrtes Zeichen (Farbe des Teams, das es richtig benannt hat).
+**So liest du das Blatt:** Ein entschiedenes Feld wird ganz in der Farbe des Teams gefüllt, das
+den **Punkt** bekommt. Ein **Stern** ist ein Treffer (Punkt für das Team, das gewählt hat), ein
+**Schild** ein abgewehrtes Zeichen (Punkt für das Team, das es richtig benannt hat). Die Zahl in
+der Ecke ist die Teamnummer, auf breiten Bildschirmen stehen zusätzlich „Treffer“ oder
+„Abgewehrt“ und der Teamname im Feld. Die Legende steht unter dem Blatt. Ein blinkendes Feld ist
+gewählt, aber noch nicht entschieden. Fährst du mit der Maus über ein Feld, siehst du auch, wer
+es gewählt hat.
 
 ### Für die Teams
 
 1. Teilnahme-Link öffnen oder QR-Code scannen, **Namen** eingeben, **Team** wählen und
    **„Beitreten“**. Mehrere Geräte pro Team sind möglich.
-2. Seid ihr am Zug, tippt ein Feld an und bestätigt. Wer aus dem Team zuerst tippt, wählt.
+2. Seid ihr am Zug, tippt ein Feld an und bestätigt. Wer aus dem Team zuerst tippt, wählt. Alle
+   sehen, wer gewählt hat („Ihr habt C4 gewählt (von Carla)“), auch später in der Historie.
 3. Hat das andere Team gewählt, erscheint das Zeichen ohne Namen: Nennt der Spielleitung den
-   Namen.
+   Namen. **„Ausblenden“** schließt das Fenster, wenn ihr das Blatt sehen wollt.
 4. Die Namen der Zeichen stehen erst nach Rundenende in der Historie.
+
+<p align="center">
+  <img src="../bilder/schiffe_team_beitreten.png" alt="Beitreten am Handy mit Name und Teamwahl" width="240">
+  <img src="../bilder/schiffe_team_frage.png" alt="Fenster am Handy: Wie heißt dieses Zeichen? mit dem gewählten Zeichen ohne Namen" width="240">
+  <img src="../bilder/schiffe_team_historie.png" alt="Spielblatt am Handy mit farbigen Feldern, Legende und Historie mit wer gewählt hat" width="240">
+</p>

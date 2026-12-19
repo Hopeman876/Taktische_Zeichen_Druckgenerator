@@ -26,6 +26,7 @@ pub const MIGRATIONEN: &[&str] = &[
     bingo::BEZEICHNUNG_SCHEMA,
     bingo::LEITUNG_SCHEMA,
     schiffe::SCHEMA,
+    schiffe::SCHUETZE_SCHEMA,
 ];
 
 /// Startseite der Oberflaeche im `STATIC_DIR`.
@@ -478,6 +479,7 @@ mod tests {
         let am_zug = le["runde"]["am_zug"].as_u64().unwrap();
         assert_eq!(le["runde"]["felder"].as_array().unwrap().len(), 4);
         let (dran, wartet) = if am_zug == 0 { (anna, ben) } else { (ben, anna) };
+        let schuetze = if am_zug == 0 { "Anna" } else { "Ben" };
 
         // Das andere Team darf nicht waehlen, das Team am Zug schon
         let r =
@@ -492,6 +494,7 @@ mod tests {
         assert!(sp["runde"]["offen"]["name"].is_null(), "das befragte Team sieht den Namen nicht");
         let le = json(mit_header(&app, "GET", "/api/schiffe/leitung", l, None, "").await).await;
         assert!(le["runde"]["offen"]["name"].is_string(), "die Leitung sieht den Namen");
+        assert_eq!(le["runde"]["offen"]["von"], schuetze, "wer gewaehlt hat, ist sichtbar");
 
         // Richtig benannt: abgewehrt, das andere Team ist dran
         let body = r#"{"aktion":"entscheiden","treffer":false}"#;
@@ -536,6 +539,8 @@ mod tests {
         assert_eq!(le["teams"][sieger as usize]["siege"], 1);
         let sp = json(mit_header(&app, "GET", "/api/schiffe/team", t, Some(anna), "").await).await;
         assert!(sp["runde"]["schuesse"][1]["name"].is_string(), "nach Rundenende sehen Teams die Namen");
+        assert_eq!(sp["runde"]["schuesse"][0]["von"], schuetze);
+        assert!(sp["runde"]["schuesse"][1]["von"].is_null(), "stellvertretend von der Leitung");
         let r = mit_header(&app, "POST", "/api/schiffe/team/schiessen", t, Some(dran), r#"{"feld":1}"#).await;
         assert_eq!(r.status(), StatusCode::CONFLICT, "nach Rundenende keine Markierungen mehr");
 

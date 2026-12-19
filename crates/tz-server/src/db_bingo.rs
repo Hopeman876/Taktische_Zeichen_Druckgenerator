@@ -532,6 +532,7 @@ pub(crate) mod tests {
         BEZEICHNUNG_SCHEMA,
         LEITUNG_SCHEMA,
         crate::schiffe::SCHEMA,
+        crate::schiffe::SCHUETZE_SCHEMA,
     ];
 
     fn sitzung(db: &Db) -> Sitzung {

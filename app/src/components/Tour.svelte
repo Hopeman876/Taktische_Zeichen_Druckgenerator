@@ -22,7 +22,12 @@
   const onlineBingo = store.info?.online_bingo ?? false;
   const onlineSchiffe = store.info?.online_schiffe ?? false;
   const liste = $derived(
-    alleSchritte.filter((s) => (!s.nurOnlineBingo || onlineBingo) && (!s.nurOnlineSchiffe || onlineSchiffe)),
+    alleSchritte.filter(
+      (s) =>
+        (!s.nurOnlineBingo || onlineBingo) &&
+        (!s.nurOnlineSchiffe || onlineSchiffe) &&
+        (!s.nurOnlineSpiel || onlineBingo || onlineSchiffe),
+    ),
   );
 
   const ABSTAND_PX = 12;

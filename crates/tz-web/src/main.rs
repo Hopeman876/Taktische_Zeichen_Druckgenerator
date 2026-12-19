@@ -40,6 +40,7 @@ const MIGRATIONEN: &[&str] = &[
     bingo::BEZEICHNUNG_SCHEMA,
     bingo::LEITUNG_SCHEMA,
     schiffe::SCHEMA,
+    schiffe::SCHUETZE_SCHEMA,
 ];
 
 fn router(z: Arc<tz_server::Basis>) -> Router {

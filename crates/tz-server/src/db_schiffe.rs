@@ -42,7 +42,7 @@ pub struct SchiffeRunde {
 }
 
 /// Ein gewaehltes Feld: `treffer` ist `None`, solange die Leitung nicht entschieden hat.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Schuss {
     pub id: i64,
     /// Team, das das Feld gewaehlt hat.
@@ -50,6 +50,8 @@ pub struct Schuss {
     pub feld: usize,
     /// `true` = Treffer (das andere Team konnte das Zeichen nicht benennen), `false` = abgewehrt.
     pub treffer: Option<bool>,
+    /// Name des Mitglieds, das gewaehlt hat (`None` = stellvertretend von der Leitung).
+    pub von: Option<String>,
 }
 
 fn json<T: serde::Serialize>(wert: &T) -> String {
@@ -194,7 +196,7 @@ pub trait SchiffeDb {
     fn schiffe_schuesse(&self, runde: i64) -> DbErgebnis<Vec<Schuss>> {
         self.db().mit(|c| {
             let mut st = c.prepare(
-                "SELECT id, team, feld, treffer FROM schiffe_schuss WHERE runde_id = ?1 ORDER BY id",
+                "SELECT id, team, feld, treffer, von FROM schiffe_schuss WHERE runde_id = ?1 ORDER BY id",
             )?;
             let liste = st
                 .query_map([runde], |r| {
@@ -203,6 +205,7 @@ pub trait SchiffeDb {
                         team: team(r.get(1)?),
                         feld: zahl(r.get(2)?),
                         treffer: r.get::<_, Option<i64>>(3)?.map(|t| t != 0),
+                        von: r.get(4)?,
                     })
                 })?
                 .collect();
@@ -212,15 +215,15 @@ pub trait SchiffeDb {
 
     /// Feld waehlen. `false`, wenn die Runde nicht laeuft, noch ein Feld offen ist oder das Feld
     /// schon gewaehlt wurde (in einem Schritt, damit zwei gleichzeitige Klicks nicht beide zaehlen).
-    fn schiffe_schiessen(&self, runde: i64, team: u8, feld: usize) -> DbErgebnis<bool> {
+    fn schiffe_schiessen(&self, runde: i64, team: u8, feld: usize, von: Option<&str>) -> DbErgebnis<bool> {
         self.db().mit(|c| {
             c.execute(
-                "INSERT INTO schiffe_schuss (runde_id, team, feld)
-                 SELECT ?1, ?2, ?3
+                "INSERT INTO schiffe_schuss (runde_id, team, feld, von)
+                 SELECT ?1, ?2, ?3, ?4
                  WHERE EXISTS (SELECT 1 FROM schiffe_runde WHERE id = ?1 AND laeuft = 1)
                    AND NOT EXISTS (SELECT 1 FROM schiffe_schuss WHERE runde_id = ?1 AND treffer IS NULL)
                  ON CONFLICT DO NOTHING",
-                params![runde, i64::from(team), feld as i64],
+                params![runde, i64::from(team), feld as i64, von],
             )
             .map(|n| n > 0)
         })
@@ -355,22 +358,22 @@ mod tests {
         let r = db.schiffe_runde_aktuell("s1").unwrap().unwrap();
         assert_eq!((r.id, r.beginner, r.felder.clone(), r.laeuft), (id, 1, vec![3, 1, 0, 2], true));
 
-        assert!(db.schiffe_schiessen(id, 1, 2).unwrap());
-        assert!(!db.schiffe_schiessen(id, 0, 3).unwrap(), "erst entscheiden, dann weiter");
+        assert!(db.schiffe_schiessen(id, 1, 2, Some("Anna")).unwrap());
+        assert!(!db.schiffe_schiessen(id, 0, 3, None).unwrap(), "erst entscheiden, dann weiter");
         assert!(db.schiffe_entscheiden(id, true).unwrap());
         assert!(!db.schiffe_entscheiden(id, false).unwrap(), "nichts mehr offen");
-        assert!(!db.schiffe_schiessen(id, 0, 2).unwrap(), "Feld schon gewaehlt");
-        assert!(db.schiffe_schiessen(id, 0, 0).unwrap());
+        assert!(!db.schiffe_schiessen(id, 0, 2, None).unwrap(), "Feld schon gewaehlt");
+        assert!(db.schiffe_schiessen(id, 0, 0, None).unwrap());
         assert!(db.schiffe_zuruecknehmen(id).unwrap());
         assert_eq!(
             db.schiffe_schuesse(id).unwrap(),
-            vec![Schuss { id: 1, team: 1, feld: 2, treffer: Some(true) }]
+            vec![Schuss { id: 1, team: 1, feld: 2, treffer: Some(true), von: Some("Anna".into()) }]
         );
         db.schiffe_schuss_setzen(1, false).unwrap();
         assert_eq!(db.schiffe_schuesse(id).unwrap()[0].treffer, Some(false));
 
         db.schiffe_runde_ergebnis("s1", id, false, Some(0), [1, 0], Some(1)).unwrap();
-        assert!(!db.schiffe_schiessen(id, 0, 1).unwrap(), "Runde beendet");
+        assert!(!db.schiffe_schiessen(id, 0, 1, None).unwrap(), "Runde beendet");
         let r = db.schiffe_runde_aktuell("s1").unwrap().unwrap();
         assert_eq!((r.laeuft, r.sieger), (false, Some(0)));
         let e = db.schiffe_einstellungen("s1").unwrap().unwrap();
@@ -397,7 +400,7 @@ mod tests {
         assert_eq!(db.teilnehmer_liste("s1").unwrap()[0].team, 1);
 
         let id = db.schiffe_runde_anlegen("s1", &runde(1)).unwrap();
-        db.schiffe_schiessen(id, 1, 0).unwrap();
+        db.schiffe_schiessen(id, 1, 0, None).unwrap();
         assert!(db.bingo_loeschen("s1").unwrap());
         assert_eq!(db.schiffe_einstellungen("s1").unwrap(), None, "Loeschen entfernt alles");
         assert_eq!(db.schiffe_runde_aktuell("s1").unwrap(), None);

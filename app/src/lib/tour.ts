@@ -17,6 +17,8 @@ export interface TourSchritt {
   nurOnlineBingo?: boolean;
   /** Schritt nur zeigen, wenn Online-Schiffe-versenken verfuegbar ist (Web-Version mit ONLINE_SCHIFFE). */
   nurOnlineSchiffe?: boolean;
+  /** Schritt nur zeigen, wenn mindestens ein Online-Spiel verfuegbar ist. */
+  nurOnlineSpiel?: boolean;
 }
 
 // Schritte des Spiele-Dialogs, die beide Touren zeigen ---------------------------------------
@@ -66,33 +68,112 @@ const SPIEL_VORSCHAU: Omit<TourSchritt, "titel"> = {
     "eine Seite. Hinweise, z.B. zu langen Namen, stehen darunter.",
 };
 
-const SPIEL_ONLINE: Omit<TourSchritt, "titel"> = {
-  ziel: "spiel-online",
-  spielart: "bingo",
-  text:
-    "Bingo geht auch am Handy: Bezeichnung und Modus wählen, dann „Online spielen…“. Es öffnet sich die " +
-    "Seite der Spielleitung mit Teilnahme-Link und QR-Code. Dort startest du die Runden, ziehst die " +
-    "Zeichen und siehst über „Karte“ die Karte jedes Teilnehmers mit seinen Markierungen.",
-};
+/** Online-Schritt mit Kurztitel; die Touren setzen Nummer bzw. „Spiele:“ davor. */
+type OnlineSchritt = Omit<TourSchritt, "titel"> & { kurz: string };
 
-const SPIEL_SCHIFFE_ONLINE: Omit<TourSchritt, "titel"> = {
-  ziel: "spiel-online-schiffe",
-  spielart: "quiz",
-  text:
-    "Schiffe versenken geht auch online: zwei Teams am Handy, eine Spielleitung. Treffer zum Sieg wählen, " +
-    "dann „Online spielen…“. Für mehrere Runden nimmst du am besten doppelt so viele Zeichen wie Felder – " +
-    "jede Runde bekommt neu gemischte Zeichen. Ein Team wählt ein Feld, das andere benennt das Zeichen, " +
-    "die Spielleitung entscheidet: Treffer oder abgewehrt.",
-};
+const BINGO_ONLINE: OnlineSchritt[] = [
+  {
+    kurz: "Online-Bingo",
+    ziel: "spiel-online",
+    text:
+      "Bingo geht auch am Handy. Die Zeichen wählst du wie zum Drucken. Die Bezeichnung ist freiwillig, " +
+      "z. B. „Ausbildungsabend 12.01.“, und erscheint später in der Übersicht der Spielsitzungen.",
+  },
+  {
+    kurz: "Online-Bingo: Modus",
+    ziel: "spiel-online-modus",
+    text:
+      "Vor Ort: Die gezogenen Zeichen sieht nur die Spielleitung, z. B. am Beamer. Verteilt: Sie erscheinen " +
+      "auch auf allen Handys. Den Modus kannst du auf der Leitungsseite noch umstellen.",
+  },
+  {
+    kurz: "Online-Bingo: Starten",
+    ziel: "spiel-online-start",
+    text:
+      "„Online spielen…“ öffnet die Seite der Spielleitung. Ihre Adresse ist dein Leitungs-Link: als " +
+      "Lesezeichen speichern und nicht weitergeben.",
+  },
+  {
+    kurz: "Online-Bingo: Teilnehmer",
+    ziel: null,
+    text:
+      "Auf der Leitungsseite zeigst du den QR-Code oder gibst den Teilnahme-Link weiter. Jeder tritt am Handy " +
+      "mit seinem Namen bei, ohne Konto und ohne Zugangscode.",
+  },
+  {
+    kurz: "Online-Bingo: Runde",
+    ziel: null,
+    text:
+      "Sind alle da, legst du Feldgröße und Joker fest und startest die Runde. Erst dann bekommt jeder seine " +
+      "Karte. „Zeichen ziehen“ zieht das nächste Zeichen, „Groß anzeigen“ zeigt es für den Beamer.",
+  },
+  {
+    kurz: "Online-Bingo: Bingo!",
+    ziel: null,
+    text:
+      "Meldet jemand Bingo, ertönt ein Signal und du siehst seine Karte mit der Gewinnreihe. Über „Karte“ " +
+      "siehst du jederzeit die Markierungen jedes Teilnehmers. Danach weiterspielen oder die Runde beenden.",
+  },
+].map((s) => ({ ...s, spielart: "bingo", nurOnlineBingo: true }));
+
+const SCHIFFE_ONLINE: OnlineSchritt[] = [
+  {
+    kurz: "Schiffe versenken online",
+    ziel: "spiel-online-schiffe",
+    text:
+      "Zwei Teams spielen am Handy gegeneinander, du leitest das Spiel. Beide Teams haben dasselbe Blatt. " +
+      "Die Bezeichnung ist freiwillig und erscheint in der Übersicht der Spielsitzungen.",
+  },
+  {
+    kurz: "Schiffe versenken: Treffer zum Sieg",
+    ziel: "spiel-schiffe-ziel",
+    text:
+      "Mit so vielen Treffern gewinnt ein Team die Runde. Für mehrere Runden nimmst du am besten doppelt so " +
+      "viele Zeichen wie Felder (Knopf „… Zeichen für mehrere Runden“). Jede Runde bekommt neu gemischte Zeichen.",
+  },
+  {
+    kurz: "Schiffe versenken: Starten",
+    ziel: "spiel-schiffe-start",
+    text:
+      "„Online spielen…“ öffnet die Seite der Spielleitung mit QR-Code und Teilnahme-Link. Jeder tritt mit " +
+      "Namen einem Team bei. Teamnamen änderst du dort, mit ← / → setzt du jemanden ins andere Team.",
+  },
+  {
+    kurz: "Schiffe versenken: Ein Zug",
+    ziel: null,
+    text:
+      "Die erste Runde beginnt ein zufälliges Team, danach der Verlierer. Das Team am Zug wählt ein Feld. " +
+      "Du siehst das Zeichen, der Name ist eingeklappt. Das andere Team sieht es ohne Namen am Handy und nennt ihn dir.",
+  },
+  {
+    kurz: "Schiffe versenken: Entscheiden",
+    ziel: null,
+    text:
+      "Richtig benannt heißt abgewehrt (Schild), nicht benannt heißt Treffer (Stern). Das Feld färbt sich in " +
+      "der Farbe des Teams, das den Punkt bekommt. Danach ist das andere Team dran.",
+  },
+  {
+    kurz: "Schiffe versenken: Historie",
+    ziel: null,
+    text:
+      "Die Historie zeigt jedes Zeichen mit Lage, Ergebnis und wer im Team es gewählt hat. Ein Klick auf die " +
+      "Miniatur zeigt es groß, gut für die Nachbesprechung. Gewonnene Runden zählen mit.",
+  },
+].map((s) => ({ ...s, spielart: "quiz", nurOnlineSchiffe: true }));
 
 const SPIEL_SITZUNGEN: Omit<TourSchritt, "titel"> = {
   ziel: "spiel-sitzungen",
-  spielart: "bingo",
+  nurOnlineSpiel: true,
   text:
     "„Sitzungen…“ listet alle Spielsitzungen von Online-Bingo und Schiffe versenken. Mit „Öffnen“ " +
-    "übernimmst du die Spielleitung auf diesem Gerät – auch wenn die Sitzung auf einem anderen angelegt " +
+    "übernimmst du die Spielleitung auf diesem Gerät, auch wenn die Sitzung auf einem anderen angelegt " +
     "wurde. „Löschen“ beendet eine Sitzung samt Teilnehmern und Runden.",
 };
+
+/** Online-Schritte mit Titel (`titel` bildet aus Nummer und Kurztitel den Titel). */
+function onlineSchritte(titel: (kurz: string, i: number) => string, extra: Partial<TourSchritt> = {}): TourSchritt[] {
+  return [...BINGO_ONLINE, ...SCHIFFE_ONLINE].map(({ kurz, ...s }, i) => ({ ...s, ...extra, titel: titel(kurz, i) }));
+}
 
 export const TOUR_SCHRITTE: TourSchritt[] = [
   {
@@ -184,15 +265,18 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
       "Erstellt ein PDF im Ausgabeordner. Dazu wird eine Sitzungsdatei gespeichert, mit der sich das " +
       "Spiel später genauso wieder erzeugen lässt.",
   },
-  { ...SPIEL_ONLINE, dialog: "spiel", nurOnlineBingo: true, titel: "Spiele: Online-Bingo" },
-  { ...SPIEL_SCHIFFE_ONLINE, dialog: "spiel", nurOnlineSchiffe: true, titel: "Spiele: Schiffe versenken online" },
-  { ...SPIEL_SITZUNGEN, dialog: "spiel", nurOnlineBingo: true, titel: "Spiele: Spielsitzungen" },
+  ...onlineSchritte((kurz) => `Spiele: ${kurz}`, { dialog: "spiel" }),
+  { ...SPIEL_SITZUNGEN, dialog: "spiel", titel: "Spiele: Spielsitzungen" },
   {
     ziel: "hilfe",
     titel: "Fertig!",
     text: "Über das ?-Menü erreichst du diese Tour und die Programminformationen jederzeit wieder. Viel Erfolg!",
   },
 ];
+
+/** Nummer des ersten Online-Schritts in der Spiele-Tour (davor: Auswahl bis Drucken). */
+const ERSTER_ONLINE_SCHRITT = 9;
+const ANZAHL_ONLINE_SCHRITTE = BINGO_ONLINE.length + SCHIFFE_ONLINE.length;
 
 /** Tour des Spiele-Servers: Der Spiele-Dialog ist dort die ganze Seite. */
 export const SPIELE_TOUR_SCHRITTE: TourSchritt[] = [
@@ -222,12 +306,11 @@ export const SPIELE_TOUR_SCHRITTE: TourSchritt[] = [
     titel: "8. Drucken",
     text: "Erstellt das PDF zum Herunterladen. Beim Bingo gibt es dazu Ziehkarten und eine Kontrollliste.",
   },
-  { ...SPIEL_ONLINE, titel: "9. Online-Bingo" },
-  { ...SPIEL_SCHIFFE_ONLINE, titel: "10. Schiffe versenken online" },
-  { ...SPIEL_SITZUNGEN, titel: "11. Spielsitzungen" },
+  ...onlineSchritte((kurz, i) => `${ERSTER_ONLINE_SCHRITT + i}. ${kurz}`),
+  { ...SPIEL_SITZUNGEN, titel: `${ERSTER_ONLINE_SCHRITT + ANZAHL_ONLINE_SCHRITTE}. Spielsitzungen` },
   {
     ziel: "spiele-einstellungen",
-    titel: "12. Einstellungen",
+    titel: `${ERSTER_ONLINE_SCHRITT + ANZAHL_ONLINE_SCHRITTE + 1}. Einstellungen`,
     text:
       "Kartengröße und Seitenrand für Memory, die Schrift der Namen und „Schriften prüfen…“. Mit „Auf " +
       "Standardeinstellungen setzen“ stehen alle Spiel-Einstellungen nach einer Rückfrage wieder auf den " +
