@@ -10,13 +10,14 @@ use std::path::{Path, PathBuf};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 
+use tz_core::beispiele;
 use tz_core::compose::{ComposeOptionen, Hinweis, ZeichenSpec};
 use tz_core::config::DruckConfig;
 use tz_core::export::bogen::BogenLayout;
 use tz_core::export::{massblatt, raster};
 use tz_core::fonts::Fonts;
 use tz_core::job::{self, ExportFormat, GrafikCache};
-use tz_core::katalog::{self, Kategorie};
+use tz_core::katalog::{self, Kategorie, VorlageInfo};
 use tz_core::modus::{Modus, ModusInfo};
 use tz_core::spiel::{self, Spiel, SpielInfo, SpielZeichen, Spielart};
 
@@ -193,6 +194,11 @@ pub fn vorschau(
         hoehe_mm: k.geometrie.datei.h,
         dritte_zeile_moeglich: k.dritte_zeile_moeglich,
     })
+}
+
+/// Generische Beispielzeichen der Tour (fuer einen leeren Vorlagenordner), abgelegt in `ordner`.
+pub fn beispiel_zeichen(ordner: &Path) -> BefehlErgebnis<Vec<VorlageInfo>> {
+    beispiele::bereitstellen(ordner).map_err(fehler)
 }
 
 /// Miniatur einer Vorlage als Data-URL.

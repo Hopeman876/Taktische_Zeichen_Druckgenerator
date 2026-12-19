@@ -23,6 +23,7 @@ use serde_json::Value;
 use tokio::sync::broadcast;
 
 use tz_befehle::{fehler, AppEinstellungen, BefehlErgebnis, Ordner, Plattform, EINSTELLUNGEN_DATEI};
+use tz_core::beispiele::BEISPIEL_ORDNER;
 use tz_core::compose::ZeichenSpec;
 use tz_core::config::DruckConfig;
 use tz_core::export::bogen::BogenLayout;
@@ -76,9 +77,16 @@ pub fn im_ordner(basis: &Path, pfad: &Path) -> BefehlErgebnis<PathBuf> {
     }
 }
 
+/// Pfad einer Vorlage: im Vorlagenordner oder bei den Beispielzeichen der Tour
+/// (`DATA_DIR/beispiele`). Liefert den aufgeloesten Pfad.
+fn vorlagen_pfad(z: &Geteilt, pfad: &Path) -> BefehlErgebnis<PathBuf> {
+    im_ordner(&z.konfig.vorlagen, pfad)
+        .or_else(|e| im_ordner(&z.konfig.daten.join(BEISPIEL_ORDNER), pfad).map_err(|_| e))
+}
+
 fn pruefe_vorlage(z: &Geteilt, v: &VorlageRef) -> BefehlErgebnis<()> {
     match v {
-        VorlageRef::Datei { pfad } => im_ordner(&z.konfig.vorlagen, pfad).map(|_| ()),
+        VorlageRef::Datei { pfad } => vorlagen_pfad(z, pfad).map(|_| ()),
         VorlageRef::Blanko { .. } => Ok(()),
     }
 }
@@ -260,6 +268,9 @@ pub async fn ausfuehren(z: Geteilt, name: &str, a: Value) -> BefehlErgebnis<Valu
             })
             .await
         }
+        "beispiel_zeichen" => {
+            blocking(move || json(tz_befehle::beispiel_zeichen(&z.konfig.daten.join(BEISPIEL_ORDNER))?)).await
+        }
         "katalog_laden" => blocking(move || json(katalog::scan(&z.konfig.vorlagen).map_err(fehler)?)).await,
         "schriften" => blocking(move || json(z.fonts().familien())).await,
         "schriften_bericht" => {
@@ -276,7 +287,7 @@ pub async fn ausfuehren(z: Geteilt, name: &str, a: Value) -> BefehlErgebnis<Valu
         }
         "miniatur" => {
             let a: MiniaturArgs = args(a)?;
-            let pfad = im_ordner(&z.konfig.vorlagen, &a.pfad)?;
+            let pfad = vorlagen_pfad(&z, &a.pfad)?;
             let _frei = z.miniaturen.acquire().await.map_err(fehler)?;
             let z = z.clone();
             blocking(move || json(tz_befehle::miniatur(&pfad, a.max_px, &z.fonts(), &z.cache)?)).await

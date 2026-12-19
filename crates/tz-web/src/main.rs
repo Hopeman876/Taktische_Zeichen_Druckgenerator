@@ -251,6 +251,21 @@ mod tests {
         .await;
         assert_eq!(r.status(), StatusCode::BAD_REQUEST, "Pfade ausserhalb der Vorlagen sind gesperrt");
 
+        // Beispielzeichen der Tour liegen im Datenordner und duerfen gerendert werden
+        let r = anfrage(&app, "POST", "/api/befehl/beispiel_zeichen", Some(&cookie), "{}").await;
+        assert_eq!(r.status(), StatusCode::OK);
+        let beispiele: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
+        let pfad = beispiele[0]["vorlage"]["pfad"].as_str().unwrap().to_string();
+        let r = anfrage(
+            &app,
+            "POST",
+            "/api/befehl/miniatur",
+            Some(&cookie),
+            &serde_json::json!({ "pfad": pfad, "maxPx": 64 }).to_string(),
+        )
+        .await;
+        assert_eq!(r.status(), StatusCode::OK, "Miniatur eines Beispielzeichens");
+
         let r = anfrage(&app, "GET", "/api/download?pfad=/etc/passwd", Some(&cookie), "").await;
         assert_eq!(r.status(), StatusCode::NOT_FOUND);
 

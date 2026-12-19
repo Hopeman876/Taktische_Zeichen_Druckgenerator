@@ -27,15 +27,27 @@
     ZEILEN_MAX,
     type Aktion,
     type LeitungAnsicht,
+    type SchiffeLeitungApi,
     type Team,
   } from "../lib/schiffe";
   import Historie from "./Historie.svelte";
   import Punktestand from "./Punktestand.svelte";
   import Spielblatt from "./Spielblatt.svelte";
 
-  let { token }: { token: string } = $props();
+  let {
+    token,
+    beispiel,
+    historieOffen = false,
+  }: {
+    token: string;
+    /** Beispieldaten der Einfuehrungstour: nichts wird gespeichert. */
+    beispiel?: SchiffeLeitungApi;
+    /** Historie aufgeklappt zeigen (Tour). */
+    historieOffen?: boolean;
+  } = $props();
 
-  const api = leitungApi(token);
+  // svelte-ignore state_referenced_locally
+  const api = beispiel ?? leitungApi(token);
   let ansicht = $state<LeitungAnsicht | null>(null);
   let zeichen = $state<BingoZeichen[]>([]);
   let beendet = $state(false);
@@ -60,7 +72,7 @@
     api.lesen,
     (a) => {
       if (!ansicht) {
-        leitungMerken(a.id, token);
+        if (!beispiel) leitungMerken(a.id, token);
         spalten = a.einstellungen.spalten;
         zeilen = a.einstellungen.zeilen;
         ziel = a.einstellungen.ziel;
@@ -74,7 +86,7 @@
     },
     () => {
       beendet = true;
-      if (ansicht) leitungVergessen(ansicht.id);
+      if (ansicht && !beispiel) leitungVergessen(ansicht.id);
     },
     (f) => (verbindung = f),
   );
@@ -179,7 +191,7 @@
 
 {#snippet aktuellesZeichen()}
   {#if offen}
-    <div class="gewaehlt" style:--farbe={TEAM_FARBEN[offen.team]}>
+    <div class="gewaehlt" style:--farbe={TEAM_FARBEN[offen.team]} data-tour="schiffe-zug">
       <p class="frage">
         <strong style:color={TEAM_FARBEN[offen.team]}>{teams[offen.team]?.name}</strong> hat <strong>{offen.lage}</strong> gewählt
         <span class="von">(von {gewaehltVon(offen)})</span> –
@@ -190,7 +202,7 @@
         <summary>Name anzeigen</summary>
         <strong>{offen.name ?? offenesZeichen?.name ?? ""}</strong>
       </details>
-      <div class="entscheidung">
+      <div class="entscheidung" data-tour="schiffe-entscheiden">
         <button class="abwehr" onclick={() => aktion({ aktion: "entscheiden", treffer: false })} disabled={laeuft}>
           Richtig benannt – abgewehrt
         </button>
@@ -352,7 +364,7 @@
             </div>
           </div>
         </div>
-        <Historie schuesse={runde.schuesse} {teams} {bilder} />
+        <Historie schuesse={runde.schuesse} {teams} {bilder} offen={historieOffen} />
       </section>
     {/if}
 

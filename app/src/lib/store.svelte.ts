@@ -8,6 +8,7 @@
 // - Aenderungen an Posten werden erst mit "Aenderung speichern" uebernommen;
 //   beim Wechsel mit ungespeicherten Aenderungen gibt es eine Rueckfrage.
 
+import type { AppBereich } from "./tour";
 import { api, fehlerText, fuelleLuecken, werkseinstellungenSetzen } from "./api";
 import type {
   Ansicht,
@@ -77,6 +78,8 @@ class Store {
   ladeStatus = $state("Programm wird gestartet …");
   /** Pfad der gewaehlten Kategorie ("" = Wurzel, "#blanko" = Blanko). */
   kategoriePfad = $state<string>("");
+  /** Sichtbarer Reiter im Telefon-Layout (die Tour schaltet ihn um). */
+  bereich = $state<AppBereich>("vorlagen");
   posten = $state<Posten[]>([]);
   /** Angehakte Posten (Ids). */
   markiert = $state<number[]>([]);
@@ -504,6 +507,19 @@ class Store {
     }
     this.hinweis(`${vorlagen.length} Zeichen hinzugefügt`);
     void this.#schriftenWarnen(vorlagen.map((v) => v.vorlage));
+  }
+
+  /** Beispielzeichen der Tour in den Auftrag legen (ohne Meldung); liefert ihre Ids. */
+  beispielPostenAnlegen(vorlagen: VorlageInfo[]): number[] {
+    const neu: Posten[] = vorlagen.map((v) => ({
+      id: naechsteId++,
+      name: v.name,
+      vorlage: v.vorlage,
+      kategorie: this.kategorieVon(v.vorlage),
+      ...this.standardParameter(),
+    }));
+    this.posten.push(...neu);
+    return neu.map((p) => p.id);
   }
 
   aenderungSpeichern(): void {

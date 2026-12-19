@@ -12,10 +12,18 @@
     sitzungenLaden,
     sitzungLoeschen,
     type SitzungInfo,
+    type SitzungsUebersicht,
   } from "../lib/bingo";
   import { store } from "../lib/store.svelte";
 
-  let { schliessen }: { schliessen: () => void } = $props();
+  let {
+    schliessen,
+    beispiel,
+  }: {
+    schliessen: () => void;
+    /** Beispieldaten der Einfuehrungstour statt der Liste vom Server (nichts wird geaendert). */
+    beispiel?: SitzungsUebersicht;
+  } = $props();
 
   const SEKUNDEN_JE_TAG = 24 * 3600;
   const MS_JE_SEKUNDE = 1000;
@@ -29,9 +37,11 @@
   async function laden(): Promise<void> {
     fehler = null;
     try {
-      const u = await sitzungenLaden();
+      const u = beispiel ?? (await sitzungenLaden());
       sitzungen = u.sitzungen;
       inaktivTage = u.inaktiv_tage;
+      // Beispiele kennen die gemerkten Links dieses Browsers nicht: dort nichts abgleichen
+      if (beispiel) return;
       gemerkteAbgleichen(u.sitzungen.map((s) => s.id));
       gemerkt = gemerkteLeitungen();
     } catch (e) {
@@ -115,7 +125,7 @@
       {:else if sitzungen.length === 0}
         <p class="muted">Es gibt keine Spielsitzungen.</p>
       {:else}
-        <ul class="liste">
+        <ul class="liste" data-tour="sitzungen-liste">
           {#each sitzungen as s (s.id)}
             <li>
               <div class="text">

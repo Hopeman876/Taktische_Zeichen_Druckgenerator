@@ -16,6 +16,7 @@ use tz_befehle::{
     fehler, AppEinstellungen, AppInfo, BefehlErgebnis as CmdResult, MassblattAntwort, Ordner, Plattform,
     SpielRasterAntwort, SpielVorschauAntwort, VorschauAntwort, EINSTELLUNGEN_DATEI,
 };
+use tz_core::beispiele::BEISPIEL_ORDNER;
 use tz_core::compose::ZeichenSpec;
 use tz_core::config::DruckConfig;
 use tz_core::export::bogen::BogenLayout;
@@ -23,7 +24,7 @@ use tz_core::fonts::Fonts;
 use tz_core::job::{
     self, ExportAuftrag, ExportBericht, Fortschritt, GrafikCache, PostenPruefung, SchriftProblem,
 };
-use tz_core::katalog::{self, Kategorie, VorlageRef};
+use tz_core::katalog::{self, Kategorie, VorlageInfo, VorlageRef};
 use tz_core::spiel::{self, SpielAuftrag, SpielZeichen, Spielart};
 
 /// Standard-Ordnernamen (kompatibel zur portablen Python-Version).
@@ -172,6 +173,12 @@ async fn vorschau(
     let fonts = state.fonts();
     let cache = state.cache.clone();
     blocking(move || tz_befehle::vorschau(&zeichen, &config, schnittlinien, max_px, &fonts, &cache)).await
+}
+
+#[tauri::command]
+async fn beispiel_zeichen(state: State<'_, AppState>) -> CmdResult<Vec<VorlageInfo>> {
+    let ordner = state.daten().join(BEISPIEL_ORDNER);
+    blocking(move || tz_befehle::beispiel_zeichen(&ordner)).await
 }
 
 #[tauri::command]
@@ -368,6 +375,7 @@ pub fn run() {
             massblatt_vorschau,
             spiel_exportieren,
             katalog_laden,
+            beispiel_zeichen,
             schriften,
             vorschau,
             miniatur,

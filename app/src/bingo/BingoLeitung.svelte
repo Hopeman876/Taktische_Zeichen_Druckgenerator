@@ -15,19 +15,28 @@
     MODI,
     teilnahmeLink,
     type Aktion,
+    type BingoLeitungApi,
     type BingoModus,
     type BingoZeichen,
     type LeitungAnsicht,
     type MeldungZeile,
   } from "../lib/bingo";
 
-  let { token }: { token: string } = $props();
+  let {
+    token,
+    beispiel,
+  }: {
+    token: string;
+    /** Beispieldaten der Einfuehrungstour: nichts wird gespeichert, Meldungen sind gleich offen. */
+    beispiel?: BingoLeitungApi;
+  } = $props();
 
   /** Feldgroessen wie beim Druck-Bingo (tz-core grenzen::BINGO_FELD). */
   const FELDER = [3, 4, 5];
   const STANDARD_FELD = 5;
 
-  const api = leitungApi(token);
+  // svelte-ignore state_referenced_locally
+  const api = beispiel ?? leitungApi(token);
   let ansicht = $state<LeitungAnsicht | null>(null);
   let zeichen = $state<BingoZeichen[]>([]);
   let beendet = $state(false);
@@ -110,8 +119,9 @@
   function neueMeldungen(a: LeitungAnsicht): void {
     const hoechste = Math.max(0, ...a.meldungen.map((m) => m.id));
     if (gesehen === null) {
-      // Beim Oeffnen der Seite keine alten Meldungen als neu melden
+      // Beim Oeffnen der Seite keine alten Meldungen als neu melden (Beispiel: gleich zeigen)
       gesehen = hoechste;
+      if (beispiel) offen = a.meldungen;
       return;
     }
     const neu = a.meldungen.filter((m) => m.id > gesehen!);
@@ -138,7 +148,7 @@
     (a) => {
       // Erste Antwort: Link fuer die Uebersicht merken, Bezeichnung ins Eingabefeld
       if (!ansicht) {
-        leitungMerken(a.id, token);
+        if (!beispiel) leitungMerken(a.id, token);
         bezeichnung = a.bezeichnung;
       } else if (!bezeichnungAktiv) bezeichnung = a.bezeichnung;
       ansicht = a;
@@ -152,7 +162,7 @@
     },
     () => {
       beendet = true;
-      if (ansicht) leitungVergessen(ansicht.id);
+      if (ansicht && !beispiel) leitungVergessen(ansicht.id);
     },
     (f) => (verbindung = f),
   );
@@ -320,7 +330,7 @@
       Diese Seite ist dein <strong>Leitungs-Link</strong> – als Lesezeichen speichern und nicht weitergeben. Wer ihn hat, leitet
       das Spiel.
     </p>
-    <div class="spalten">
+    <div class="spalten" data-tour="bingo-teilnehmer">
       <section class="box teilnahme">
         <h2>Teilnahme-Link</h2>
         {#if qr}<div class="qr" aria-label="QR-Code des Teilnahme-Links">{@html qr}</div>{/if}
@@ -389,7 +399,7 @@
     </div>
 
     {#if rundeLaeuft && runde}
-      <section class="box ziehung" class:gross>
+      <section class="box ziehung" class:gross data-tour="bingo-runde">
         <div class="zeile">
           <h2>Runde {runde.nr} · {runde.groesse} × {runde.groesse}{runde.joker ? " mit Joker" : ""}</h2>
           <span class="spacer"></span>
@@ -488,7 +498,7 @@
       aria-labelledby="meldung-titel"
       onclick={(e) => !aktuelleMeldung && e.target === e.currentTarget && (angesehen = null)}
     >
-      <div class="meldung-fenster" class:gueltig={aktuelleMeldung?.gueltig} class:ansicht={!aktuelleMeldung}>
+      <div class="meldung-fenster" data-tour="bingo-meldung" class:gueltig={aktuelleMeldung?.gueltig} class:ansicht={!aktuelleMeldung}>
         {#if aktuelleMeldung}
           <h2 id="meldung-titel">BINGO! {aktuelleMeldung.name}</h2>
           <p class="urteil">

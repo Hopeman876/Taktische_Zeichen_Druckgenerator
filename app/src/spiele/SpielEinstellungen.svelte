@@ -48,7 +48,7 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && !store.rueckfrage && !pruefenOffen && schliessen()} />
 
 <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && schliessen()}>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="einst-titel">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="einst-titel" data-tour="spiele-einstellungen-dialog">
     <header>
       <h3 id="einst-titel">Einstellungen der Spiele</h3>
       <span class="spacer"></span>

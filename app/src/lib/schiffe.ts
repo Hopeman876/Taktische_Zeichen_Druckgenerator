@@ -143,6 +143,9 @@ export function leitungApi(token: string) {
   };
 }
 
+/** Schnittstelle der Leitungsseite (die Tour setzt dafuer Beispieldaten ein). */
+export type SchiffeLeitungApi = ReturnType<typeof leitungApi>;
+
 export function teamApi(token: string) {
   const kopf = { [TEILNAHME_HEADER]: token };
   return {

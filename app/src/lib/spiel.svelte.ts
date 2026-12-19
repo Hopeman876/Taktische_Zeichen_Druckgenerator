@@ -1,6 +1,7 @@
 // Zustand des Spiel-Dialogs (Memory, Quiz, Bingo). Bleibt erhalten, wenn der Dialog geschlossen und
 // wieder geoeffnet wird. Die Fachlogik (Karten, Seiten, Raster) liegt komplett in tz-core.
 
+import type { SpielBereich } from "./tour";
 import type { DruckConfig, Kategorie, Spielart, SpielAuftrag, SpielZeichen, VorlageInfo, VorlageRef } from "./types";
 
 /** Vorbelegung bis der Kern den Standard liefert (Memory: 2 volle Seitenbloecke, Quiz: 1 Seite). */
@@ -86,6 +87,8 @@ function vorlageAusPfad(vorlage: VorlageRef): VorlageInfo {
 
 class SpielZustand {
   art = $state<Spielart>("memory");
+  /** Sichtbarer Reiter im Telefon-Layout (die Tour schaltet ihn um). */
+  bereich = $state<SpielBereich>("waehlen");
   anzahl = $state(STANDARD_ANZAHL);
   /** Hat der Benutzer die Anzahl selbst eingegeben? Sonst gilt der Standard der Spielart. */
   anzahlManuell = $state(false);

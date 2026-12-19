@@ -3,6 +3,7 @@
   import AuftragListe from "./components/AuftragListe.svelte";
   import EinstellungenDialog from "./components/EinstellungenDialog.svelte";
   import ExportDialog from "./components/ExportDialog.svelte";
+  import MassblattAnsicht from "./components/MassblattAnsicht.svelte";
   import HilfeMenu from "./components/HilfeMenu.svelte";
   import KategorieBaum from "./components/KategorieBaum.svelte";
   import Rueckfrage from "./components/Rueckfrage.svelte";
@@ -17,20 +18,19 @@
   import { api, aufAbmeldung, fehlerText, istWeb, zugang } from "./lib/api";
   import { jsonOeffnen, jsonSpeichernUnter, ordnerWaehlen as ordnerDialog } from "./lib/plattform";
   import { store } from "./lib/store.svelte";
-  import type { TourDialog } from "./lib/tour";
+  import type { AppBereich, TourDialog } from "./lib/tour";
   import type { Layout, Session } from "./lib/types";
 
   const SESSION_FILTER = [{ name: "Druckgenerator-Session", extensions: ["tzdg.json", "json"] }];
 
-  let dialog = $state<"einstellungen" | "export" | "spiel" | "ueber" | "schriften" | null>(null);
+  let dialog = $state<"einstellungen" | "export" | "spiel" | "ueber" | "schriften" | "massblatt" | null>(null);
 
   // ---------------------------------------------------------------------------------------------
   // Schmale Bildschirme (Telefon): statt der Spalten ein Bereich mit Reitern.
   // Grenze passend zu den @media-Regeln in den Komponenten (max-width: 760px).
   // ---------------------------------------------------------------------------------------------
   const SCHMAL_MEDIA = "(max-width: 760px)";
-  type Bereich = "kategorien" | "vorlagen" | "auftrag" | "vorschau";
-  const BEREICHE: { id: Bereich; label: string }[] = [
+  const BEREICHE: { id: AppBereich; label: string }[] = [
     { id: "kategorien", label: "Ordner" },
     { id: "vorlagen", label: "Vorlagen" },
     { id: "auftrag", label: "Auftrag" },
@@ -39,19 +39,18 @@
   const schmalAbfrage = window.matchMedia(SCHMAL_MEDIA);
   let schmal = $state(schmalAbfrage.matches);
   schmalAbfrage.addEventListener("change", (e) => (schmal = e.matches));
-  let bereich = $state<Bereich>("vorlagen");
   // Auswahl im Katalog oder Auftrag zeigt am Telefon direkt die Vorschau
   let letzteAnsicht: unknown = null;
   $effect(() => {
     const a = store.ansicht;
-    if (schmal && a && a !== letzteAnsicht) bereich = "vorschau";
+    if (schmal && a && a !== letzteAnsicht) store.bereich = "vorschau";
     letzteAnsicht = a;
   });
   // Ordnerwahl am Telefon fuehrt zu den Vorlagen
   let letzterPfad = store.kategoriePfad;
   $effect(() => {
     const p = store.kategoriePfad;
-    if (schmal && p !== letzterPfad) bereich = "vorlagen";
+    if (schmal && p !== letzterPfad) store.bereich = "vorlagen";
     letzterPfad = p;
   });
 
@@ -110,6 +109,8 @@
   let dialogVonTour = false;
 
   function tourDialog(d: TourDialog | null): void {
+    // Dialoge der Spiele-Seite gibt es hier nicht
+    if (d === "spiele-einstellungen") d = null;
     if (d) {
       if (dialog !== d) {
         dialog = d;
@@ -308,7 +309,7 @@
     {#if schmal}
       <nav class="reiter" aria-label="Bereich">
         {#each BEREICHE as b (b.id)}
-          <button class:aktiv={bereich === b.id} onclick={() => (bereich = b.id)}>
+          <button class:aktiv={store.bereich === b.id} onclick={() => (store.bereich = b.id)}>
             {b.label}{#if b.id === "auftrag"}&nbsp;({store.posten.length}){/if}
           </button>
         {/each}
@@ -316,7 +317,7 @@
     {/if}
     <main
       class:schmal
-      data-bereich={bereich}
+      data-bereich={store.bereich}
       bind:this={hauptEl}
       style:grid-template-columns={schmal
         ? null
@@ -385,6 +386,8 @@
   <UeberDialog schliessen={() => (dialog = null)} />
 {:else if dialog === "schriften"}
   <SchriftenDialog schliessen={() => (dialog = null)} />
+{:else if dialog === "massblatt"}
+  <MassblattAnsicht spec={store.beispielZeichen.spec} schliessen={() => (dialog = null)} />
 {/if}
 
 {#if tour && !splash}
