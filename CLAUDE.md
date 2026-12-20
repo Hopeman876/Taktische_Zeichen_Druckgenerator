@@ -35,6 +35,7 @@ app/src/          UI (Svelte 5 runes): lib/store.svelte.ts (state), lib/api.ts, 
                   phone layout < 760px; two Vite entries: index.html and spiele.html
 app/src-tauri/    Thin Tauri command layer over tz-core (settings, dialogs, threads, progress)
 docs/             ARCHITEKTUR.md (architecture, layout rules), ROADMAP.md (open items), bilder/ (README images)
+                  releases/v<version>.md (change notes, German, read by the release workflow)
 README.md         user-facing project page (German, with screenshots) - keep technical details in ENTWICKLUNG.md
 ENTWICKLUNG.md    developer docs: build, CLI, release via "Run workflow", licenses, portable files
 .github/workflows/build.yml   tests, clippy, frontend check; Windows build + release only via workflow_dispatch (input version)

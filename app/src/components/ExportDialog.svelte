@@ -146,7 +146,7 @@
 {/if}
 
 <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && zu()}>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="export-titel">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="export-titel" data-tour="export-dialog">
     <header>
       <h3 id="export-titel">Exportieren</h3>
       <span class="muted">{store.anzahlZeichen} Zeichen</span>

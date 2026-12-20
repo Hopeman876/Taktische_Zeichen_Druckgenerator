@@ -19,7 +19,11 @@ Zurück zur [Übersicht](README.md).
 Systemvoraussetzung: Windows 10 oder 11 (64 Bit).
 
 Beim ersten Start führt eine kurze **Einführungstour** durch die App. Sie ist jederzeit im
-**?-Menü** wieder aufrufbar.
+**?-Menü** wieder aufrufbar. Die Tour zeigt jede Stelle mit Inhalt: Ist der Auftrag leer, legt sie
+vorübergehend Beispielzeichen aus dem Vorlagenordner hinein (bei leerem Ordner einfache
+geometrische Formen als eigene Kategorie) und öffnet Einstellungen, Export und Maßblatt dort, wo
+sie erklärt werden. Nach der Tour ist alles wieder wie vorher. Die Karte der Tour steht immer unten,
+die Knöpfe „Zurück“ und „Weiter“ bleiben dadurch an derselben Stelle.
 
 ## Zeichen drucken in fünf Schritten
 

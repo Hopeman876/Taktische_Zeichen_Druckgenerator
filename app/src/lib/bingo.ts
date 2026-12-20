@@ -347,6 +347,9 @@ export function leitungApi(token: string) {
   };
 }
 
+/** Schnittstelle der Leitungsseite (die Tour setzt dafuer Beispieldaten ein). */
+export type BingoLeitungApi = ReturnType<typeof leitungApi>;
+
 export function spielerApi(token: string) {
   const kopf = { [TEILNAHME_HEADER]: token };
   return {

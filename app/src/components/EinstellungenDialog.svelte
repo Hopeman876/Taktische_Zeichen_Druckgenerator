@@ -137,7 +137,7 @@
     <div class="koerper">
     <div class="inhalt">
       {#if tab === "groesse"}
-        <div class="spalten">
+        <div class="spalten" data-tour="einstellungen-groesse">
           <fieldset class:aktiv={cfg.layout === "s2"}>
             <legend>S2 – Einzelschild</legend>
             <Zahl label="Höhe" einheit="mm" bind:wert={cfg.s2.hoehe_mm} onchange={hoeheGeaendert} />

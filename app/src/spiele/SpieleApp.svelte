@@ -7,7 +7,7 @@
   import Tour from "../components/Tour.svelte";
   import { aufAbmeldung, fehlerText, zugang } from "../lib/api";
   import { store } from "../lib/store.svelte";
-  import { SPIELE_TOUR_SCHRITTE } from "../lib/tour";
+  import { SPIELE_TOUR_SCHRITTE, type TourDialog } from "../lib/tour";
   import SpielEinstellungen from "./SpielEinstellungen.svelte";
 
   const STANDARD_NAME = "Taktische Zeichen Spiele";
@@ -26,6 +26,19 @@
       return localStorage.getItem(TOUR_GESEHEN) === "1";
     } catch {
       return true;
+    }
+  }
+
+  /** Die Tour oeffnet die Einstellungen fuer ihren Schritt (und schliesst sie danach wieder). */
+  let einstellungenVonTour = false;
+
+  function tourDialog(d: TourDialog | null): void {
+    if (d === "spiele-einstellungen") {
+      if (!einstellungenOffen) einstellungenVonTour = true;
+      einstellungenOffen = true;
+    } else if (einstellungenVonTour) {
+      einstellungenOffen = false;
+      einstellungenVonTour = false;
     }
   }
 
@@ -107,7 +120,7 @@
     <SpielEinstellungen schliessen={() => (einstellungenOffen = false)} />
   {/if}
   {#if tour}
-    <Tour schritte={SPIELE_TOUR_SCHRITTE} ersterStart={tour.ersterStart} ende={tourEnde} />
+    <Tour schritte={SPIELE_TOUR_SCHRITTE} ersterStart={tour.ersterStart} ende={tourEnde} dialogSetzen={tourDialog} />
   {/if}
 {/if}
 

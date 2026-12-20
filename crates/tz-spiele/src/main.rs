@@ -35,6 +35,7 @@ const STARTSEITE: &str = "spiele.html";
 /// Befehle der Oberflaeche, die der Spiele-Server anbietet (Spiele-Dialog, Einstellungen).
 const BEFEHLE: &[&str] = &[
     "app_info",
+    "beispiel_zeichen",
     "einstellungen_laden",
     "einstellungen_speichern",
     "config_pruefen",
