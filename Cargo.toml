@@ -6,7 +6,7 @@ members = ["crates/tz-core", "crates/tz-cli", "crates/tz-befehle", "crates/tz-se
 default-members = ["crates/tz-core", "crates/tz-cli", "crates/tz-befehle", "crates/tz-server", "crates/tz-spiele", "crates/tz-web", "app/src-tauri"]
 
 [workspace.package]
-version = "2.2.0"
+version = "2.3.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Ramon Hoffmann"]
