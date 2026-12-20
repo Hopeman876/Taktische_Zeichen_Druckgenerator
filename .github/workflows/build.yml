@@ -8,6 +8,7 @@ name: Test, Build und Release
 #     veroeffentlichen (GitHub-Releases sind nach dem Veroeffentlichen unveraenderlich).
 #     Der Installer (NSIS) wird nur mit dem Haken "installer" gebaut; sonst entsteht nur die EXE
 #     samt portabler ZIP. Ohne Version (Testbau) laeuft ein schnelleres Release-Profil.
+#     Beschreibung des Releases: docs/releases/v<version>.md, falls vorhanden, sonst automatisch.
 #     Danach wird die Version im Repository nachgefuehrt (Commit auf den gewaehlten Branch).
 #     Zum veroeffentlichten Release entstehen ausserdem die Docker-Images (Druckgenerator und
 #     Spiele-Server)
@@ -161,7 +162,24 @@ jobs:
           $tag = "v$($env:VERSION)"
           $dateien = @("app/portable/TaktischeZeichenDruckgenerator_portable.zip")
           if ("${{ inputs.installer }}" -eq "true") { $dateien += (Get-ChildItem target/release/bundle/nsis/*.exe).FullName }
-          $optionen = @("--draft", "--target", "${{ github.sha }}", "--title", "Release $tag", "--generate-notes")
+          # Beschreibung: docs/releases/<tag>.md, falls vorhanden (erste Zeile "# Titel" wird zum
+          # Release-Titel), sonst automatisch aus den Pull Requests erzeugt
+          $titel = "Release $tag"
+          $notizen = "docs/releases/$tag.md"
+          if (Test-Path $notizen) {
+            $zeilen = @(Get-Content $notizen -Encoding utf8)
+            if ($zeilen.Count -gt 0 -and $zeilen[0].StartsWith("# ")) {
+              $titel = $zeilen[0].Substring(2).Trim()
+              $zeilen = @($zeilen | Select-Object -Skip 1)
+            }
+            $text = Join-Path $env:RUNNER_TEMP "release-notes.md"
+            ($zeilen -join "`n").Trim() | Set-Content $text -Encoding utf8
+            $optionen = @("--draft", "--target", "${{ github.sha }}", "--title", $titel, "--notes-file", $text)
+            Write-Host "Beschreibung aus $notizen"
+          } else {
+            $optionen = @("--draft", "--target", "${{ github.sha }}", "--title", $titel, "--generate-notes")
+            Write-Host "Keine $notizen gefunden, Beschreibung wird aus den Pull Requests erzeugt"
+          }
           # Versionen mit Bindestrich (z.B. 2.0.0-pre-release) sind Vorabversionen
           if ($env:VERSION.Contains("-")) { $optionen += "--prerelease" } else { $optionen += "--latest" }
           # Erst als Entwurf mit allen Dateien anlegen ...
