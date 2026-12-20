@@ -220,10 +220,16 @@ z.B. `2.0.0-pre-release` oder `2.0.0`, und starten. Der Workflow
    (`node app/scripts/version-setzen.mjs <version>`).
 
 Versionen mit Bindestrich (`2.0.0-pre-release`, `2.0.0-rc.1`) werden als **Vorabversion**
-veröffentlicht, Versionen ohne (`2.0.0`) als „Latest“-Release. Die Beschreibung wird aus den
-Commits erzeugt und kann auf der Website jederzeit bearbeitet werden. Wer sie vor dem
-Veröffentlichen schreiben möchte, setzt beim Start den Haken „entwurf“ und veröffentlicht den
-Entwurf anschließend selbst unter „Releases“.
+veröffentlicht, Versionen ohne (`2.0.0`) als „Latest“-Release.
+
+**Change Notes:** Vor dem Release die Datei `docs/releases/v<version>.md` anlegen (z.B.
+`docs/releases/v2.3.0.md`) und mit dem Release-PR nach `main` bringen. Der Workflow nimmt sie als
+Beschreibung; eine erste Zeile `# Titel` wird zum Titel des Releases. Gegliedert für Nutzer, nicht
+als Commit-Liste: kurze Einleitung, dann **Neu**, **Verbessert**, **Behoben** und **Hinweise für den
+Betrieb** (Umgebungsvariablen, Datenbank, Compose, neue Ordner). Leere Abschnitte weglassen.
+Fehlt die Datei, erzeugt GitHub die Beschreibung aus den Pull Requests. Sie lässt sich auf der
+Website jederzeit bearbeiten; wer sie dort vor dem Veröffentlichen schreiben möchte, setzt beim
+Start den Haken „entwurf“ und veröffentlicht den Entwurf anschließend selbst unter „Releases“.
 
 > **Wichtig:** Kein Release vorab auf der Website anlegen. GitHub-Releases sind nach dem
 > Veröffentlichen unveränderlich; danach lassen sich keine Dateien mehr anhängen.
