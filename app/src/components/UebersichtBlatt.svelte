@@ -3,23 +3,20 @@
   // (wie im Druck); Texte schrumpfen wie im Druck, bis sie passen.
   import { einpassen } from "../lib/uebersichtMasse";
   import { uebersicht } from "../lib/uebersicht.svelte";
-  import { geometrie, schluessel, zelleBei } from "../lib/uebersicht";
+  import { darstellungVon, geometrie, schluessel, zelleBei } from "../lib/uebersicht";
   import { ziehen } from "../lib/uebersichtZiehen.svelte";
+  import type { Zoom } from "../lib/zoom.svelte";
   import UebersichtBild from "./UebersichtBild.svelte";
-  import type { Darstellung, Zelle } from "../lib/types";
+  import ZoomFenster from "./ZoomFenster.svelte";
+  import type { Zelle } from "../lib/types";
 
-  /** Zoom 1 = 100 %; `null` = ganzes Blatt einpassen. */
-  let { zoom = null }: { zoom?: number | null } = $props();
+  let { zoom }: { zoom: Zoom } = $props();
 
   /** CSS-Pixel je mm. Das Blatt ist in dieser Groesse aufgebaut und wird als Ganzes skaliert. */
   const MM = 96 / 25.4;
-  const RAND_PX = 24;
-  const ZOOM_MIN = 0.2;
   /** Aufloesung der Bilder je mm Zellbreite, damit sie auch vergroessert scharf bleiben. */
   const BILD_FAKTOR = 1.5;
 
-  let breite = $state(0);
-  let hoehe = $state(0);
   let fenster: HTMLDivElement | undefined = $state();
   let raster: HTMLDivElement | undefined = $state();
   $effect(() => {
@@ -30,9 +27,7 @@
   const k = $derived(uebersicht.koffer);
   const u = $derived(uebersicht.stand);
   const geo = $derived(geometrie(k, uebersicht.info));
-  const z = $derived(
-    zoom ?? Math.max(ZOOM_MIN, Math.min((breite - RAND_PX) / (geo.breite * MM), (hoehe - RAND_PX) / (geo.hoehe * MM))),
-  );
+  const z = $derived(zoom.massstab);
 
   interface Feld {
     zeile: number;
@@ -49,122 +44,126 @@
     return liste;
   });
 
-  const darstellungVon = (zelle: Zelle): Darstellung => zelle.darstellung ?? k.darstellung;
+  // Im vergroesserten Blatt der Auswahl folgen, z. B. zur naechsten freien Zelle
+  $effect(() => {
+    if (uebersicht.auswahl.size > 0 && raster)
+      raster.querySelector(".gewaehlt")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+
   const kopf = $derived(geo.masse.rand_mm * 0.7);
   const f = $derived(geo.masse.schrift_faktor);
 </script>
 
-<div class="fenster" bind:this={fenster} bind:clientWidth={breite} bind:clientHeight={hoehe}>
-  <div class="platz" style:width="{geo.breite * MM * z}px" style:height="{geo.hoehe * MM * z}px">
+<ZoomFenster {zoom} breite={geo.breite * MM} hoehe={geo.hoehe * MM} bind:fenster zweiFinger={() => ziehen.abbrechen()}>
+  <div
+    class="blatt"
+    style:--z={z}
+    style:width="{geo.breite * MM}px"
+    style:height="{geo.hoehe * MM}px"
+    style:font-family="'{u.schrift}', Arial, sans-serif"
+  >
     <div
-      class="blatt"
-      style:--z={z}
-      style:width="{geo.breite * MM}px"
-      style:height="{geo.hoehe * MM}px"
-      style:font-family="'{u.schrift}', Arial, sans-serif"
+      class="kopf"
+      style:left="{geo.rasterX * MM}px"
+      style:top="{kopf * MM}px"
+      style:width="{(geo.breite - 2 * geo.rasterX) * MM}px"
+      style:height="{(geo.rasterY - uebersicht.info.zelle_innen_mm - kopf) * MM}px"
     >
       <div
-        class="kopf"
-        style:left="{geo.rasterX * MM}px"
-        style:top="{kopf * MM}px"
-        style:width="{(geo.breite - 2 * geo.rasterX) * MM}px"
-        style:height="{(geo.rasterY - uebersicht.info.zelle_innen_mm - kopf) * MM}px"
+        class="titel"
+        style:color={k.ueberschrift_farbe}
+        use:einpassen={{ pt: k.ueberschrift_pt, text: k.ueberschrift, stand: geo }}
       >
-        <div
-          class="titel"
-          style:color={k.ueberschrift_farbe}
-          use:einpassen={{ pt: k.ueberschrift_pt, text: k.ueberschrift, stand: geo }}
-        >
-          <span>{k.ueberschrift}</span>
-        </div>
-        <div class="nummer">
-          <b style:font-size="{12.5 * f}pt">{uebersicht.nummer(uebersicht.index)}</b>
-          {#if k.eigentuemer_zeigen && u.eigentuemer.trim()}
-            <span style:font-size="{10 * f}pt">{u.eigentuemer}</span>
-          {/if}
-        </div>
-        {#if k.logo_zeigen && u.logo}
-          <img
-            src={u.logo}
-            alt="Logo"
-            style:max-width="{geo.masse.logo_mm[0] * MM}px"
-            style:max-height="{geo.masse.logo_mm[1] * MM}px"
-          />
+        <span>{k.ueberschrift}</span>
+      </div>
+      <div class="nummer">
+        <b style:font-size="{12.5 * f}pt">{uebersicht.nummer(uebersicht.index)}</b>
+        {#if k.eigentuemer_zeigen && u.eigentuemer.trim()}
+          <span style:font-size="{10 * f}pt">{u.eigentuemer}</span>
         {/if}
       </div>
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div
-        class="raster"
-        role="application"
-        aria-label="Raster. Pfeiltasten bewegen die Auswahl, Entf leert die Zelle."
-        tabindex="0"
-        bind:this={raster}
-        data-tour="uebersicht-blatt"
-        style:left="{geo.rasterX * MM}px"
-        style:top="{geo.rasterY * MM}px"
-        style:width="{geo.zelleB * k.spalten * MM}px"
-        style:height="{geo.zelleH * k.zeilen * MM}px"
-        onpointerdown={(e) => ziehen.vonBlatt(e)}
-      >
-        {#each felder as x (`${uebersicht.index}:${x.zeile},${x.spalte}`)}
-          {@const eintrag = x.zelle?.zeichen ? uebersicht.eintraege.get(x.zelle.zeichen) : undefined}
-          {@const fehlt = uebersicht.fehlt(x.zelle?.zeichen ?? null)}
-          {@const spalten = x.zelle?.spalten ?? 1}
-          {@const zeilen = x.zelle?.zeilen ?? 1}
-          <div
-            class="zelle"
-            class:belegt={!!x.zelle}
-            class:fehlt
-            class:gewaehlt={uebersicht.auswahl.has(schluessel(x.zeile, x.spalte))}
-            class:gerueckt={uebersicht.markiert.has(schluessel(x.zeile, x.spalte))}
-            title={eintrag?.zeichen.name}
-            style:left="{x.spalte * geo.zelleB * MM}px"
-            style:top="{x.zeile * geo.zelleH * MM}px"
-            style:width="{spalten * geo.zelleB * MM + 1}px"
-            style:height="{zeilen * geo.zelleH * MM + 1}px"
-            style:padding="{uebersicht.info.zelle_innen_mm * MM}px"
-          >
-            {#if eintrag && fehlt}
-              <div class="fehlt-text"><b>{uebersicht.info.grafik_fehlt}</b><span>{eintrag.zeichen.name}</span></div>
-            {:else if eintrag && x.zelle}
-              <div class="bild">
-                <UebersichtBild
-                  {eintrag}
-                  darstellung={darstellungVon(x.zelle)}
-                  px={spalten * geo.zelleB * MM * Math.max(z, 1) * BILD_FAKTOR}
-                  sofort
-                />
-              </div>
-            {/if}
-            {#if x.zelle?.text}
-              <div
-                class="text"
-                class:allein={!eintrag}
-                style:font-family="'{x.zelle.schrift ?? u.schrift}', Arial, sans-serif"
-                style:font-weight={x.zelle.fett ? 700 : 400}
-                style:color={x.zelle.farbe}
-                use:einpassen={{ pt: x.zelle.schrift_pt, text: x.zelle.text, stand: [geo, zeilen, spalten, !!eintrag, x.zelle.fett, x.zelle.schrift] }}
-              >
-                <span>{x.zelle.text}</span>
-              </div>
-            {/if}
-            {#if eintrag && uebersicht.breite(eintrag.zeichen.id) > 1}<i class="s1">S1</i>{/if}
-          </div>
-        {/each}
-        {#each ziehen.ziele as b, i (i)}
-          <div
-            class="ziel"
-            class:konflikt={ziehen.konflikt}
-            style:left="{b.spalte * geo.zelleB * MM}px"
-            style:top="{b.zeile * geo.zelleH * MM}px"
-            style:width="{b.spalten * geo.zelleB * MM}px"
-            style:height="{b.zeilen * geo.zelleH * MM}px"
-          ></div>
-        {/each}
-      </div>
+      {#if k.logo_zeigen && u.logo}
+        <img
+          src={u.logo}
+          alt="Logo"
+          style:max-width="{geo.masse.logo_mm[0] * MM}px"
+          style:max-height="{geo.masse.logo_mm[1] * MM}px"
+        />
+      {/if}
+    </div>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    <div
+      class="raster"
+      role="application"
+      aria-label="Raster. Pfeiltasten bewegen die Auswahl, Entf leert die Zelle."
+      tabindex="0"
+      bind:this={raster}
+      data-tour="uebersicht-blatt"
+      data-eigenes-ziehen
+      style:left="{geo.rasterX * MM}px"
+      style:top="{geo.rasterY * MM}px"
+      style:width="{geo.zelleB * k.spalten * MM}px"
+      style:height="{geo.zelleH * k.zeilen * MM}px"
+      onpointerdown={(e) => ziehen.vonBlatt(e)}
+    >
+      {#each felder as x (`${uebersicht.index}:${x.zeile},${x.spalte}`)}
+        {@const eintrag = x.zelle?.zeichen ? uebersicht.eintraege.get(x.zelle.zeichen) : undefined}
+        {@const fehlt = uebersicht.fehlt(x.zelle?.zeichen ?? null)}
+        {@const spalten = x.zelle?.spalten ?? 1}
+        {@const zeilen = x.zelle?.zeilen ?? 1}
+        <div
+          class="zelle"
+          class:belegt={!!x.zelle}
+          class:fehlt
+          class:gewaehlt={uebersicht.auswahl.has(schluessel(x.zeile, x.spalte))}
+          class:gerueckt={uebersicht.markiert.has(schluessel(x.zeile, x.spalte))}
+          title={eintrag?.zeichen.name}
+          style:left="{x.spalte * geo.zelleB * MM}px"
+          style:top="{x.zeile * geo.zelleH * MM}px"
+          style:width="{spalten * geo.zelleB * MM + 1}px"
+          style:height="{zeilen * geo.zelleH * MM + 1}px"
+          style:padding="{uebersicht.info.zelle_innen_mm * MM}px"
+        >
+          {#if eintrag && fehlt}
+            <div class="fehlt-text"><b>{uebersicht.info.grafik_fehlt}</b><span>{eintrag.zeichen.name}</span></div>
+          {:else if eintrag && x.zelle}
+            <div class="bild">
+              <UebersichtBild
+                {eintrag}
+                darstellung={darstellungVon(k, x.zelle, eintrag.projekt.config.layout)}
+                px={spalten * geo.zelleB * MM * Math.max(z, 1) * BILD_FAKTOR}
+                sofort
+              />
+            </div>
+          {/if}
+          {#if x.zelle?.text}
+            <div
+              class="text"
+              class:allein={!eintrag}
+              style:font-family="'{x.zelle.schrift ?? u.schrift}', Arial, sans-serif"
+              style:font-weight={x.zelle.fett ? 700 : 400}
+              style:color={x.zelle.farbe}
+              use:einpassen={{ pt: x.zelle.schrift_pt, text: x.zelle.text, stand: [geo, zeilen, spalten, !!eintrag, x.zelle.fett, x.zelle.schrift] }}
+            >
+              <span>{x.zelle.text}</span>
+            </div>
+          {/if}
+          {#if eintrag && uebersicht.breite(eintrag.zeichen.id) > 1}<i class="s1">S1</i>{/if}
+        </div>
+      {/each}
+      {#each ziehen.ziele as b, i (i)}
+        <div
+          class="ziel"
+          class:konflikt={ziehen.konflikt}
+          style:left="{b.spalte * geo.zelleB * MM}px"
+          style:top="{b.zeile * geo.zelleH * MM}px"
+          style:width="{b.spalten * geo.zelleB * MM}px"
+          style:height="{b.zeilen * geo.zelleH * MM}px"
+        ></div>
+      {/each}
     </div>
   </div>
-</div>
+</ZoomFenster>
 
 {#if ziehen.geist}
   {@const g = ziehen.geist}
@@ -175,19 +174,6 @@
 {/if}
 
 <style>
-  .fenster {
-    flex: 1;
-    min-height: 0;
-    min-width: 0;
-    overflow: auto;
-    display: flex;
-    background: light-dark(#dfe3e8, #0f1216);
-  }
-  .platz {
-    margin: auto;
-    flex: none;
-    position: relative;
-  }
   .blatt {
     position: absolute;
     left: 0;

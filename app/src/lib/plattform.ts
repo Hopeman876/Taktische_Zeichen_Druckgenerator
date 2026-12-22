@@ -13,6 +13,9 @@ export interface DateiFilter {
 
 /** Projektdateien (`*.tzdg.json`). */
 export const PROJEKT_FILTER: DateiFilter[] = [{ name: "Druckgenerator-Projekt", extensions: ["tzdg.json", "json"] }];
+export const UEBERSICHT_FILTER: DateiFilter[] = [
+  { name: "Übersicht für Sortierkoffer", extensions: ["tzdg-uebersicht.json", "json"] },
+];
 
 /** Startet im Browser einen Download von `href`. */
 function herunterladen(href: string, dateiname?: string): void {
@@ -108,6 +111,13 @@ export async function jsonDateienOeffnen(filter: DateiFilter[]): Promise<JsonDat
   if (istWeb) return browserDateienLesen(await dateienWaehlen(".json,application/json", true));
   const pfade = await open({ filters: filter, multiple: true });
   return pfade ? pfadeLesen(pfade) : [];
+}
+
+/** Laesst eine einzelne JSON-Datei waehlen; `null` bei Abbruch. */
+export async function jsonDateiOeffnen(filter: DateiFilter[]): Promise<JsonDatei | null> {
+  if (istWeb) return (await browserDateienLesen(await dateienWaehlen(".json,application/json", false)))[0] ?? null;
+  const pfad = await open({ filters: filter, multiple: false });
+  return typeof pfad === "string" ? (await pfadeLesen([pfad]))[0] : null;
 }
 
 /** Meldet in der PC-App Dateien, die ins Fenster gezogen werden. Liefert die Abmeldung. */

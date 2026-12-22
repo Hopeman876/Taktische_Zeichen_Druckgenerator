@@ -133,6 +133,11 @@ impl Konfig {
         self.daten.join("projekte")
     }
 
+    /// Ordner der dauerhaft gespeicherten Uebersichten (`*.tzdg-uebersicht.json`).
+    pub fn uebersichten(&self) -> PathBuf {
+        self.daten.join("uebersichten")
+    }
+
     /// Datenbankdatei im Datenordner (jeder Server hat seine eigene).
     pub fn datenbank(&self, datei: &str) -> PathBuf {
         self.daten.join(datei)

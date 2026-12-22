@@ -319,7 +319,8 @@ const UEBERSICHT_SCHRITTE: TourSchritt[] = [
     nur: "pc",
     titel: "Zeichen einsetzen",
     text:
-      "Zieh ein Zeichen aus der Liste auf das Blatt. Oder klicke zuerst auf eine Zelle und dann auf „Einsetzen“. " +
+      "Zieh ein Zeichen aus der Liste auf das Blatt. Oder klicke zuerst auf eine Zelle und dann auf „Einsetzen“, " +
+      "danach geht es mit der nächsten freien Zelle weiter. Schneller geht es im Suchfeld: Name tippen, Enter. " +
       "Der grüne Haken zeigt, in welchem Koffer ein Zeichen schon liegt.",
   },
   {
@@ -371,8 +372,8 @@ const UEBERSICHT_SCHRITTE: TourSchritt[] = [
     nur: "pc",
     titel: "Exportieren",
     text:
-      "Erstellt Blätter und Beschriftungen als getrennte PDF-Dateien in einem neuen Ordner. Die Übersichtsdatei " +
-      "liegt dabei, damit du später weiterarbeiten kannst.",
+      "Erstellt Blätter und Beschriftungen als getrennte PDF-Dateien in einem neuen Ordner. Mit „Übersicht " +
+      "speichern…“ sicherst du deine Arbeit, damit du später weitermachen kannst.",
   },
   {
     ziel: "uebersicht-dateien",

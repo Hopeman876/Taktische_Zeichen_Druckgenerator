@@ -139,6 +139,9 @@ Zeichen als angegeben) sind reine Bedienlogik; Karten, Seiten und Raster kommen 
   zeichnet HTML mit denselben Maßen (`geometrie`); ändern sich Maße im Kern, muss es dort mitziehen.
 - **Projekte der Web-App** liegen als normale Projektdateien in `DATA_DIR/projekte` (`tz-server/projekte.rs`),
   bewusst ohne Datenbank. Jeder Export und „Projekt speichern…“ schreibt dorthin.
+- **Übersichten der Web-App** liegen ebenso in `DATA_DIR/uebersichten` (`tz-server/uebersichten.rs`), aber nur durch
+  „Übersicht speichern…“ oder Hochladen. Das Lesen und Schreiben beider Ordner steht in `tz-server/ablage.rs`.
+  Der ungespeicherte Stand liegt mit Name im `localStorage`.
 
 ## Konventionen
 

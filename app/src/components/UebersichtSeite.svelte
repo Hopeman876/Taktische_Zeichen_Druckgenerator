@@ -2,11 +2,14 @@
   // Bereich „Sortierkoffer beschriften“: Uebersichtsblaetter und seitliche Beschriftungen.
   import { onDestroy, untrack, type Snippet } from "svelte";
   import logo from "../../src-tauri/icons/Logo.png";
-  import { api, fehlerText } from "../lib/api";
-  import { jsonOeffnen, jsonSpeichernUnter, type DateiFilter } from "../lib/plattform";
+  import { api, fehlerText, istWeb } from "../lib/api";
+  import { jsonSpeichernUnter, UEBERSICHT_FILTER } from "../lib/plattform";
   import { store } from "../lib/store.svelte";
+  import type { Gespeichert } from "../lib/types";
   import { uebersicht } from "../lib/uebersicht.svelte";
   import { ziehen } from "../lib/uebersichtZiehen.svelte";
+  import { ZOOM_SCHRITT, Zoom } from "../lib/zoom.svelte";
+  import SpeichernDialog from "./SpeichernDialog.svelte";
   import UebersichtBeschriftungen from "./UebersichtBeschriftungen.svelte";
   import UebersichtBlatt from "./UebersichtBlatt.svelte";
   import UebersichtDialog from "./UebersichtDialog.svelte";
@@ -17,7 +20,9 @@
   import UebersichtProjekte from "./UebersichtProjekte.svelte";
   import UebersichtTelefon from "./UebersichtTelefon.svelte";
   import UebersichtVorlagen from "./UebersichtVorlagen.svelte";
+  import UebersichtWahl from "./UebersichtWahl.svelte";
   import UebersichtZeichenWahl from "./UebersichtZeichenWahl.svelte";
+  import ZoomKnoepfe from "./ZoomKnoepfe.svelte";
 
   let { schmal, gesperrt, hilfe }: {
     /** Telefon-Layout. */
@@ -27,7 +32,17 @@
     hilfe: Snippet;
   } = $props();
 
-  type Dialog = "projekte" | "vorlagen" | "fuellen" | "export" | "menue" | "zeichen" | "zelle" | "blatt";
+  type Dialog = 
+    | "projekte"
+    | "vorlagen"
+    | "fuellen"
+    | "export"
+    | "menue"
+    | "zeichen"
+    | "zelle"
+    | "blatt"
+    | "oeffnen"
+    | "speichern";
   let dialog = $state<Dialog | null>(null);
   const zu = () => (dialog = null);
 
@@ -36,15 +51,9 @@
     if (dialog) untrack(() => (uebersicht.meldung = null));
   });
 
-  const ZOOM = [
-    { wert: 0, label: "Einpassen" },
-    { wert: 1, label: "100 %" },
-    { wert: 1.5, label: "150 %" },
-    { wert: 2, label: "200 %" },
-  ];
   /** Vergroesserung am Telefon: Zellen sind dann gut lesbar, das Blatt laesst sich schieben. */
   const ZOOM_TELEFON = 0.75;
-  let zoom = $state(0);
+  const zoom = new Zoom();
 
   let schriften = $state.raw<string[]>([]);
   api
@@ -54,43 +63,57 @@
 
   const u = $derived(uebersicht.stand);
   const wort = $derived(u.bezeichnung);
-
-  const DATEI_FILTER: DateiFilter[] = [
-    { name: "Übersicht für Sortierkoffer", extensions: ["tzdg-uebersicht.json", "json"] },
-  ];
-
-  /** Fragt nach, wenn ungespeicherte Aenderungen verloren gingen. */
-  async function darfErsetzen(titel: string): Promise<boolean> {
-    if (!uebersicht.geaendert || uebersicht.leer) return true;
-    return store.bestaetigen(titel, "Die aktuelle Übersicht wird ersetzt. Nicht gespeicherte Änderungen gehen verloren.", "Weiter");
-  }
+  const belegt = $derived(uebersicht.koffer.zellen.length);
 
   async function neu(): Promise<void> {
     zu();
-    if (await darfErsetzen("Neue Übersicht")) uebersicht.neu();
+    if (await uebersicht.darfErsetzen("Neue Übersicht")) uebersicht.neu();
   }
 
-  async function oeffnen(): Promise<void> {
-    zu();
-    if (!(await darfErsetzen("Übersicht öffnen"))) return;
-    try {
-      const daten = await jsonOeffnen<unknown>(DATEI_FILTER);
-      if (daten === null) return;
-      uebersicht.laden(daten);
-      uebersicht.melden("Übersicht geöffnet.");
-    } catch (e) {
-      uebersicht.melden(`Übersicht nicht geöffnet: ${fehlerText(e)}`);
-    }
-  }
+  const alsDatei = (name: string): Promise<string | null> =>
+    jsonSpeichernUnter(uebersicht.session(), `${name}${uebersicht.info.session_endung}`, UEBERSICHT_FILTER);
 
+  /** Web-App: Dialog mit Name; PC-App: Datei speichern. */
   async function speichern(): Promise<void> {
+    if (istWeb) {
+      dialog = "speichern";
+      return;
+    }
     zu();
     const stand = u;
     try {
-      const pfad = await jsonSpeichernUnter(uebersicht.session(), `Uebersicht${uebersicht.info.session_endung}`, DATEI_FILTER);
+      const pfad = await alsDatei(uebersicht.name || "Uebersicht");
       if (!pfad) return;
-      if (uebersicht.stand === stand) uebersicht.geaendert = false;
+      const datei = pfad.split(/[\\/]/).pop() ?? pfad;
+      uebersicht.gesichert(stand, uebersicht.nameAusDatei(datei));
       uebersicht.melden(`Übersicht gespeichert: ${pfad}`);
+    } catch (e) {
+      uebersicht.melden(`Übersicht nicht gespeichert: ${fehlerText(e)}`);
+    }
+  }
+
+  /** Legt die Uebersicht auf dem Server ab. */
+  async function ablegen(name: string, ueberschreiben: boolean): Promise<Gespeichert> {
+    const stand = u;
+    const g = await api.uebersichtSpeichern(name, uebersicht.session(), ueberschreiben);
+    uebersicht.gesichert(stand, g.name, await serverStand(g.name));
+    return g;
+  }
+
+  /** Zeitpunkt, zu dem die Uebersicht auf dem Server zuletzt gespeichert wurde (0 = gibt es nicht). */
+  const serverStand = async (name: string): Promise<number> =>
+    (await api.uebersichtenListe()).find((e) => e.name === name)?.geaendert ?? 0;
+
+  /**
+   * Strg + S: In der Web-App ohne Dialog, wenn die Uebersicht schon einen Namen hat und niemand sonst sie
+   * inzwischen gespeichert hat.
+   */
+  async function schnellSpeichern(): Promise<void> {
+    if (!istWeb || !uebersicht.name || !uebersicht.serverStand) return speichern();
+    try {
+      if ((await serverStand(uebersicht.name)) !== uebersicht.serverStand) return speichern();
+      const g = await ablegen(uebersicht.name, true);
+      uebersicht.melden(`Übersicht gespeichert: ${g.name}`);
     } catch (e) {
       uebersicht.melden(`Übersicht nicht gespeichert: ${fehlerText(e)}`);
     }
@@ -101,11 +124,18 @@
     uebersicht.kofferLoeschen();
   }
 
+  /** Name und Speicherstand der geoeffneten Uebersicht. */
+  const geoeffnet = $derived.by((): string => {
+    if (uebersicht.leer && !uebersicht.name) return "Neue Übersicht";
+    const name = uebersicht.name || "Ohne Namen";
+    return uebersicht.geaendert ? `${name} (nicht gespeichert)` : name;
+  });
+
   const hinweis = $derived.by((): string => {
     const g = uebersicht.gewaehlt;
     if (uebersicht.verschieben) return "Klicke auf die Zelle, in die das Ausgewählte soll.";
     if (uebersicht.eintraege.size === 0) return "Füge links ein Projekt hinzu. Seine Zeichen ordnest du dann auf dem Blatt an.";
-    if (uebersicht.auswahl.size === 0) return "Zieh ein Zeichen von links auf das Blatt, oder klicke zuerst auf eine Zelle.";
+    if (uebersicht.auswahl.size === 0) return "Zieh ein Zeichen von links auf das Blatt, oder klicke auf „Einsetzen“. Ein Klick auf Zeichen wählt mehrere aus.";
     if (g.length > 1) return `${g.length} belegte Zellen ausgewählt. Zieh sie gemeinsam an eine andere Stelle, oder drücke Entf zum Entfernen.`;
     if (g.length === 1) return `„${uebersicht.nameVon(g[0])}“ ausgewählt. Zieh es an eine andere Stelle, oder drücke Entf zum Entfernen.`;
     if (uebersicht.auswahl.size > 1) return "Leere Zellen ausgewählt. „Verbinden“ macht daraus eine große Zelle.";
@@ -121,6 +151,12 @@
   };
 
   function taste(e: KeyboardEvent): void {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      // Sonst bietet der Browser an, die Seite zu speichern
+      e.preventDefault();
+      if (!dialog && !gesperrt && !store.rueckfrage && !e.repeat) void schnellSpeichern();
+      return;
+    }
     if (dialog || gesperrt || store.rueckfrage) return;
     // Im Textfeld gelten die Kuerzel des Browsers
     if ((e.target as HTMLElement).closest("input:not([type=checkbox]), textarea, select")) return;
@@ -134,7 +170,14 @@
       e.preventDefault();
       uebersicht.wiederholen();
     } else if (uebersicht.ansicht !== "blaetter") return;
-    else if (e.key === "Delete" || e.key === "Backspace") {
+    else if (strg && buchstabe === "a") {
+      e.preventDefault();
+      uebersicht.alleAuswaehlen();
+    } else if (!strg && (e.key === "+" || e.key === "-")) {
+      void zoom.um(e.key === "+" ? ZOOM_SCHRITT : 1 / ZOOM_SCHRITT);
+    } else if (!strg && e.key === "0") {
+      zoom.einpassen();
+    } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
       uebersicht.leeren();
     } else if (e.key === "Escape") {
@@ -179,7 +222,12 @@
       <img src={logo} alt="" />{schmal ? "" : "Startseite"}
       {#if schmal}<span class="nur-vorlesen">Startseite</span>{/if}
     </button>
-    {#if !schmal}<strong class="titel">Sortierkoffer beschriften</strong>{/if}
+    {#if !schmal}
+      <div class="titel">
+        <strong>Sortierkoffer beschriften</strong>
+        <span class="muted" title={uebersicht.name}>{geoeffnet}</span>
+      </div>
+    {/if}
     <div class="segment" role="group" aria-label="Ansicht" data-tour="uebersicht-ansicht">
       {#each [["blaetter", "Blätter"], ["beschriftungen", "Beschriftungen"]] as const as [id, label] (id)}
         <button class:aktiv={uebersicht.ansicht === id} aria-pressed={uebersicht.ansicht === id} onclick={() => (uebersicht.ansicht = id)}>
@@ -193,8 +241,8 @@
     {:else}
       <div class="gruppe" data-tour="uebersicht-dateien">
         <button onclick={neu}>Neu</button>
-        <button onclick={oeffnen}>Übersicht öffnen…</button>
-        <button onclick={speichern}>Übersicht speichern…</button>
+        <button onclick={() => (dialog = "oeffnen")}>Übersicht öffnen…</button>
+        <button onclick={speichern} title="Strg+S">Übersicht speichern…</button>
       </div>
       <button class="primary" onclick={() => (dialog = "export")} data-tour="uebersicht-export">Exportieren…</button>
     {/if}
@@ -235,7 +283,17 @@
             >
           {/each}
           <button onclick={() => uebersicht.kofferHinzufuegen()}>+ {wort}</button>
-          {#if u.koffer.length > 1}<button onclick={loeschen}>{wort} löschen</button>{/if}
+          <button onclick={() => uebersicht.kofferDuplizieren()}>Duplizieren</button>
+          {#if u.koffer.length > 1}
+            <button onclick={() => uebersicht.kofferVerschieben(-1)} disabled={uebersicht.index === 0} title="{wort} nach vorn" aria-label="{wort} nach vorn schieben">◀</button>
+            <button
+              onclick={() => uebersicht.kofferVerschieben(1)}
+              disabled={uebersicht.index === u.koffer.length - 1}
+              title="{wort} nach hinten"
+              aria-label="{wort} nach hinten schieben">▶</button
+            >
+            <button onclick={loeschen}>{wort} löschen</button>
+          {/if}
         {/if}
       </div>
       <span class="spacer"></span>
@@ -247,10 +305,10 @@
     <UebersichtBeschriftungen />
   {:else if schmal}
     <div class="telefon">
-      <UebersichtBlatt zoom={zoom ? ZOOM_TELEFON : null} />
+      <UebersichtBlatt {zoom} />
       <UebersichtTelefon
-        vergroessert={zoom > 0}
-        vergroessern={() => (zoom = zoom ? 0 : 1)}
+        vergroessert={zoom.wert !== null}
+        vergroessern={() => (zoom.wert = zoom.wert === null ? ZOOM_TELEFON : null)}
         zeichenWaehlen={() => (dialog = "zeichen")}
         zelleBearbeiten={() => (dialog = "zelle")}
         blattEinstellen={() => (dialog = "blatt")}
@@ -276,14 +334,16 @@
           <button class:aktiv={uebersicht.mehrfach} aria-pressed={uebersicht.mehrfach} onclick={() => (uebersicht.mehrfach = !uebersicht.mehrfach)}>
             Mehrere wählen
           </button>
+          {#if uebersicht.mehrfach}
+            <button onclick={() => uebersicht.alleAuswaehlen()} disabled={belegt === 0} title="Strg+A">Alle auswählen</button>
+            <button onclick={() => uebersicht.auswaehlen([])} disabled={uebersicht.auswahl.size === 0} title="Esc">Alle abwählen</button>
+          {/if}
           <button onclick={() => (dialog = "fuellen")}>Automatisch füllen…</button>
           <span class="spacer"></span>
-          <select bind:value={zoom} aria-label="Zoom">
-            {#each ZOOM as x (x.wert)}<option value={x.wert}>{x.label}</option>{/each}
-          </select>
+          <ZoomKnoepfe {zoom} />
         </div>
         <div class="hinweiszeile" role="status">{hinweis}</div>
-        <UebersichtBlatt zoom={zoom || null} />
+        <UebersichtBlatt {zoom} />
       </section>
       <aside><UebersichtEigenschaften {schriften} /></aside>
     </main>
@@ -319,18 +379,46 @@
     <div class="formular"><UebersichtEigenschaften teil={dialog} {schriften} /></div>
     {#snippet knoepfe()}<button class="primary fertig" onclick={zu}>Fertig</button>{/snippet}
   </UebersichtDialog>
+{:else if dialog === "oeffnen"}
+  <UebersichtWahl fertig={zu} schliessen={zu} />
+{:else if dialog === "speichern"}
+  <SpeichernDialog
+    art="Übersicht"
+    vorgabe={uebersicht.name}
+    beispiel="z. B. Koffer Zugtrupp"
+    vorhandene={() => api.uebersichtenListe()}
+    {ablegen}
+    {alsDatei}
+    fertig={(g) => uebersicht.melden(`Übersicht gespeichert: ${g.name}`)}
+    schliessen={zu}
+  >
+    Die Übersicht liegt danach auf dem Server und steht unter „Übersicht öffnen…“, für alle mit dem Zugangscode.
+  </SpeichernDialog>
 {:else if dialog === "menue"}
   <UebersichtDialog titel="Sortierkoffer beschriften" schliessen={zu}>
+    <p class="geoeffnet muted">{geoeffnet}</p>
     <div class="menue">
       <button class="primary" onclick={() => (dialog = "export")}>Exportieren…</button>
       <button onclick={() => (dialog = "projekte")}>Projekte…</button>
       <button onclick={() => (dialog = "vorlagen")}>Zeichen aus den Vorlagen…</button>
       <button onclick={() => (dialog = "blatt")}>Blatt einstellen</button>
       <button onclick={() => (dialog = "fuellen")}>Automatisch füllen…</button>
-      <button onclick={oeffnen}>Übersicht öffnen…</button>
+      <button onclick={() => (dialog = "oeffnen")}>Übersicht öffnen…</button>
       <button onclick={speichern}>Übersicht speichern…</button>
       <button onclick={neu}>Neue Übersicht</button>
+      <button
+        onclick={() => {
+          zu();
+          uebersicht.kofferDuplizieren();
+        }}>{uebersicht.nummer(uebersicht.index)} duplizieren</button
+      >
       {#if u.koffer.length > 1}
+        <div class="paar">
+          <button onclick={() => uebersicht.kofferVerschieben(-1)} disabled={uebersicht.index === 0}>◀ Nach vorn</button>
+          <button onclick={() => uebersicht.kofferVerschieben(1)} disabled={uebersicht.index === u.koffer.length - 1}>
+            Nach hinten ▶
+          </button>
+        </div>
         <button class="weg" onclick={loeschen}>{uebersicht.nummer(uebersicht.index)} löschen</button>
       {/if}
     </div>
@@ -376,7 +464,22 @@
     width: auto;
   }
   .titel {
+    display: grid;
+    line-height: 1.25;
+    max-width: 260px;
+  }
+  .titel strong {
     font-size: 15px;
+  }
+  .titel span {
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .geoeffnet {
+    margin: 0;
+    overflow-wrap: anywhere;
   }
   .segment {
     display: flex;
@@ -467,6 +570,14 @@
     min-height: 46px;
     text-align: left;
     font-size: 15px;
+  }
+  .paar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .paar button {
+    text-align: center;
   }
   .weg {
     color: var(--danger);

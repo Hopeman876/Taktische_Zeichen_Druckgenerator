@@ -4,6 +4,7 @@
 import { fuelleLuecken } from "./api";
 import type {
   BlattMasse,
+  Darstellung,
   DruckConfig,
   Koffer,
   Layout,
@@ -39,6 +40,13 @@ export const ortVon = (s: string): Ort => {
 
 /** Spaltenbreite eines Zeichens: S1-Doppelschilder brauchen zwei Zellen. */
 export const breiteVon = (layout: Layout): number => (layout === "s1" ? 2 : 1);
+
+/** Darstellung eines Zeichens in seiner Zelle (wie `darstellung` in tz_core). */
+export const darstellungVon = (k: Koffer, zelle: Zelle, layout: Layout): Darstellung =>
+  zelle.darstellung ?? (layout === "s1" ? k.darstellung_s1 : k.darstellung);
+
+/** Dateiname einer Grafik als Text unter dem Zeichen (wie der Modus „Dateiname“ in tz_core). */
+export const dateinameText = (z: UebersichtZeichen): string => z.name.replaceAll("_", " ");
 
 export function zellenVon(b: Bereich): string[] {
   const liste: string[] = [];
@@ -165,6 +173,12 @@ export function verschiebe(k: Koffer, gruppe: Zelle[], dz: number, ds: number): 
 
 export type Richtung = "oben" | "unten" | "rechts";
 
+export const RICHTUNGEN: { id: Richtung; label: string }[] = [
+  { id: "unten", label: "nach unten" },
+  { id: "oben", label: "nach oben" },
+  { id: "rechts", label: "nach rechts" },
+];
+
 /** Naechste freie Stelle in einer Richtung, am Rand geht es in der naechsten Spalte bzw. Zeile weiter. */
 export function weiter(k: Koffer, von: Bereich, richtung: Richtung, breite: number): Ort | null {
   let zeile = von.zeile;
@@ -184,6 +198,19 @@ export function weiter(k: Koffer, von: Bereich, richtung: Richtung, breite: numb
   }
   return null;
 }
+
+/** Naechste Zelle ohne Inhalt, auch eine leere verbundene; `null` = Blatt ist voll. */
+export const naechsteLeere = (k: Koffer, von: Bereich, richtung: Richtung): Ort | null =>
+  weiter({ ...k, zellen: k.zellen.filter((z) => z.zeichen || z.text) }, von, richtung, 1);
+
+/** Erste Zelle ohne Inhalt, von der Ecke aus, in der die Richtung beginnt. */
+export const ersteLeere = (k: Koffer, richtung: Richtung): Ort | null => {
+  const vor = richtung === "oben" ? { zeile: k.zeilen, spalte: 0 } : { zeile: 0, spalte: 0 };
+  const start = { ...vor, zeilen: 1, spalten: 1 };
+  if (richtung === "unten") start.zeile = -1;
+  if (richtung === "rechts") start.spalte = -1;
+  return naechsteLeere(k, start, richtung);
+};
 
 export interface FuellOptionen {
   richtung: "spalten" | "zeilen";

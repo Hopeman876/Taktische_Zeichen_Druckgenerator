@@ -38,6 +38,8 @@
       <b>{uebersicht.auswahl.size} {uebersicht.auswahl.size === 1 ? "Zelle" : "Zellen"} ausgewählt.</b><br />
       Tippe weitere Zellen an. Nochmal tippen wählt sie ab.
     </p>
+    <button onclick={() => uebersicht.alleAuswaehlen()} disabled={uebersicht.koffer.zellen.length === 0}>Alle auswählen</button>
+    <button onclick={() => uebersicht.auswaehlen([])} disabled={uebersicht.auswahl.size === 0}>Alle abwählen</button>
     <button onclick={() => (uebersicht.verschieben = true)} disabled={gewaehlt.length === 0}>Verschieben</button>
     <button onclick={() => uebersicht.verbinden()} disabled={!uebersicht.verbindbar}>Verbinden</button>
     <button class="weg" onclick={() => uebersicht.leeren()} disabled={gewaehlt.length === 0}>Zeichen entfernen</button>

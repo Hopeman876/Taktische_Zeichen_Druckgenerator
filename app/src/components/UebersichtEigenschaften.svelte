@@ -4,7 +4,7 @@
   import { dateienWaehlen } from "../lib/plattform";
   import { logoLesen, LOGO_ACCEPT } from "../lib/uebersichtLogo";
   import { uebersicht } from "../lib/uebersicht.svelte";
-  import { geometrie } from "../lib/uebersicht";
+  import { darstellungVon, geometrie } from "../lib/uebersicht";
   import { gruppenTitel } from "../lib/uebersichtListe";
   import type { BlattFormat, Darstellung } from "../lib/types";
   import LayoutMarke from "./LayoutMarke.svelte";
@@ -40,7 +40,7 @@
     let kleinste = Infinity;
     for (const z of k.zellen) {
       const e = z.zeichen ? uebersicht.eintraege.get(z.zeichen) : undefined;
-      if (!e || (z.darstellung ?? k.darstellung) !== "exportiert") continue;
+      if (!e || darstellungVon(k, z, e.projekt.config.layout) !== "exportiert") continue;
       const c = e.projekt.config;
       const g = c.layout === "s1" ? c.s1.groesse : c.s2;
       const s = Math.min((z.spalten * geo.zelleB) / g.breite_mm, (z.zeilen * geo.zelleH) / g.hoehe_mm);
@@ -60,6 +60,12 @@
     }
   }
 </script>
+
+{#snippet darstellungen()}
+  <option value="grafik">nur Grafik</option>
+  <option value="exportiert">wie exportiert</option>
+  <option value="dateiname">Dateiname</option>
+{/snippet}
 
 {#if teil !== "blatt" && uebersicht.auswahl.size > 0}
   {#if eintrag}
@@ -102,8 +108,7 @@
           onchange={(e) => uebersicht.zelleAendern("darstellung", (e.currentTarget.value || null) as Darstellung | null)}
         >
           <option value="">wie Blatt</option>
-          <option value="grafik">nur Grafik</option>
-          <option value="exportiert">wie exportiert</option>
+          {@render darstellungen()}
         </select>
       </label>
     {/if}
@@ -198,13 +203,14 @@
       <span>Zeilen</span>
       <ZahlFeld wert={k.zeilen} min={1} max={info.max_zeilen} ganz nurFertig setze={(x) => uebersicht.blattAendern({ zeilen: x }, "zeilen")} />
     </label>
-    <label class="feld">
-      <span>Zeichen</span>
-      <select value={k.darstellung} onchange={(e) => uebersicht.blattAendern({ darstellung: e.currentTarget.value as Darstellung })}>
-        <option value="grafik">nur Grafik</option>
-        <option value="exportiert">wie exportiert</option>
-      </select>
-    </label>
+    {#each [["darstellung", "S2-Zeichen"], ["darstellung_s1", "S1-Doppelzeichen"]] as const as [feld, label] (feld)}
+      <label class="feld">
+        <span>{label}</span>
+        <select value={k[feld]} onchange={(e) => uebersicht.blattAendern({ [feld]: e.currentTarget.value as Darstellung })}>
+          {@render darstellungen()}
+        </select>
+      </label>
+    {/each}
     <div class="muted klein">Eine Zelle ist {komma(geo.zelleB)} × {komma(geo.zelleH)} mm groß.</div>
     {#if exportiertPt < LESBAR_PT}
       <div class="hinweis info">
