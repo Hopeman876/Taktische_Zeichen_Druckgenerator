@@ -9,7 +9,7 @@ import { passtInsRaster, schluessel, umfassend, zelleBei, zellenVon, type Bereic
 const ZIEHEN_AB_PX = 6;
 
 type Vorgang = { x: number; y: number; laeuft: boolean } & (
-  | { art: "liste"; id: string }
+  | { art: "liste"; ids: string[]; klick: (e: PointerEvent) => void }
   | { art: "auswahl"; start: Ort; zelle: Zelle | undefined; warGewaehlt: boolean }
   | { art: "rahmen"; start: Ort; dazu: boolean }
 );
@@ -30,12 +30,14 @@ class Ziehen {
   ueberListe = $state(false);
 
   #v: Vorgang | null = null;
+  #ende: (() => void) | null = null;
   /** Zuletzt angeklickte Zelle fuer „Umschalt + Klick“. */
   #anker: Ort | null = null;
 
-  vonListe(e: PointerEvent, id: string): void {
+  /** Zieht Zeichen aus der Liste; ohne Bewegung ist es ein Klick. */
+  vonListe(e: PointerEvent, ids: string[], klick: (e: PointerEvent) => void): void {
     if (e.button !== 0) return;
-    this.#beginne({ art: "liste", id, x: e.clientX, y: e.clientY, laeuft: false });
+    this.#beginne({ art: "liste", ids, klick, x: e.clientX, y: e.clientY, laeuft: false });
   }
 
   vonBlatt(e: PointerEvent): void {
@@ -57,6 +59,11 @@ class Ziehen {
     }
   }
 
+  /** Bricht ein laufendes Ziehen oder Tippen ohne Wirkung ab. */
+  abbrechen(): void {
+    this.#ende?.();
+  }
+
   #beginne(v: Vorgang, nurTippen = false): void {
     this.#v = v;
     const bewegen = (e: PointerEvent) => {
@@ -68,6 +75,7 @@ class Ziehen {
       window.removeEventListener("pointercancel", abbruch);
       window.removeEventListener("keydown", taste, true);
       this.#v = null;
+      this.#ende = null;
       this.geist = null;
       this.ziele = [];
       this.konflikt = false;
@@ -83,6 +91,7 @@ class Ziehen {
       e.stopPropagation();
       fertig();
     };
+    this.#ende = fertig;
     window.addEventListener("pointermove", bewegen);
     window.addEventListener("pointerup", los);
     window.addEventListener("pointercancel", abbruch);
@@ -113,8 +122,10 @@ class Ziehen {
     }
     const ort = this.#ort(e);
     if (v.art === "liste") {
-      this.#zeigeGeist(e, v.id, uebersicht.eintraege.get(v.id)?.zeichen.name ?? "");
-      const z = ort && uebersicht.einsatz(v.id, ...ort);
+      const [id] = v.ids;
+      if (v.ids.length > 1) this.#zeigeGeist(e, null, `${v.ids.length} Zeichen`);
+      else this.#zeigeGeist(e, id, uebersicht.eintraege.get(id)?.zeichen.name ?? "");
+      const z = ort && uebersicht.einsatz(id, ...ort);
       this.ziele = z ? [z.bereich] : [];
       this.konflikt = !!z && z.nachbarn.length > 0;
     } else if (v.art === "auswahl") {
@@ -141,7 +152,7 @@ class Ziehen {
       return;
     }
     if (v.art === "liste") {
-      if (ort) void uebersicht.einsetzen([v.id], ...ort);
+      if (ort) void uebersicht.einsetzen(v.ids, ...ort);
     } else if (v.art === "auswahl") {
       if (ort) uebersicht.verschiebeAuswahl(ort[0] - v.start[0], ort[1] - v.start[1]);
       else if (this.#aufListe(e)) uebersicht.leeren();
@@ -152,10 +163,7 @@ class Ziehen {
   }
 
   #klick(v: Vorgang, e: PointerEvent): void {
-    if (v.art === "liste") {
-      if (!uebersicht.ziel) uebersicht.melden("Zieh das Zeichen auf das Blatt, oder wähle zuerst eine Zelle.");
-      return;
-    }
+    if (v.art === "liste") return v.klick(e);
     if (uebersicht.verschieben) return uebersicht.verschiebeNach(...v.start);
     const zellen = uebersicht.zellenAn(...v.start);
     if (e.shiftKey && this.#anker) return uebersicht.auswaehlen(uebersicht.zellenIn(rahmen(this.#anker, v.start)));

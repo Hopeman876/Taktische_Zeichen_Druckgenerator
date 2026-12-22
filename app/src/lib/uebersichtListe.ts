@@ -3,7 +3,7 @@
 import type { Layout, UebersichtProjekt } from "./types";
 import { uebersicht, type ZeichenEintrag } from "./uebersicht.svelte";
 
-export type StandFilter = "alle" | "offen" | "platziert" | "fehlt";
+export type StandFilter = "alle" | "offen" | "platziert" | "fehlt" | "ausgeblendet";
 export type LayoutFilter = "alle" | Layout;
 export type Sortierung = "kategorie" | "name" | "offen" | "platziert";
 
@@ -27,6 +27,8 @@ export interface ZeichenGruppe {
 }
 
 const passtZumStand = (e: ZeichenEintrag, f: StandFilter): boolean => {
+  if (uebersicht.ausgeblendet(e.zeichen) !== (f === "ausgeblendet")) return false;
+  if (f === "ausgeblendet") return true;
   if (f === "fehlt") return uebersicht.fehlt(e.zeichen.id);
   if (f === "alle") return true;
   return uebersicht.platziert(e.zeichen.id) === (f === "platziert");
@@ -44,6 +46,10 @@ export function standFilter(layout: LayoutFilter): { id: StandFilter; label: str
   });
   return [zaehle("alle", "Alle"), zaehle("offen", "Offen"), zaehle("platziert", "Platziert"), zaehle("fehlt", "Fehlt")];
 }
+
+/** Ids aller Zeichen in den Gruppen. */
+export const zeichenIds = (liste: ZeichenGruppe[]): string[] =>
+  liste.flatMap((g) => g.teile.flatMap((t) => t.eintraege.map((e) => e.zeichen.id)));
 
 export function gruppen(
   stand: StandFilter,

@@ -325,7 +325,8 @@ export interface SchriftExport {
 // Uebersichtsblaetter fuer Sortierkoffer (tz_core::uebersicht) ---------------------------------
 
 export type BlattFormat = "a4" | "a5" | "a6";
-export type Darstellung = "grafik" | "exportiert";
+/** „dateiname“: nur Grafik, dazu der Dateiname als aenderbarer Text der Zelle. */
+export type Darstellung = "grafik" | "exportiert" | "dateiname";
 /** Projekt, entferntes Projekt mit behaltenen Zeichen oder aus den Vorlagen ergaenzt. */
 export type Herkunft = "projekt" | "entfernt" | "vorlagen";
 
@@ -333,6 +334,8 @@ export interface UebersichtZeichen extends ZeichenSpec {
   id: string;
   name: string;
   kategorie: string;
+  /** In der Liste ausgeblendet, solange es nicht platziert ist. */
+  ausgeblendet?: boolean;
 }
 
 export interface UebersichtProjekt {
@@ -368,7 +371,10 @@ export interface Koffer {
   querformat: boolean;
   spalten: number;
   zeilen: number;
+  /** S2-Schilder und Zeichen aus den Vorlagen. */
   darstellung: Darstellung;
+  /** S1-Doppelschilder. */
+  darstellung_s1: Darstellung;
   logo_zeigen: boolean;
   eigentuemer_zeigen: boolean;
   zellen: Zelle[];
@@ -453,6 +459,23 @@ export interface UebersichtAuftrag {
   text_als_pfade: boolean;
   vorlagen_ordner: string;
   ziel_ordner: string;
+}
+
+/** Unter diesem Namen steht eine auf dem Server gespeicherte Datei in ihrer Liste. */
+export interface Gespeichert {
+  datei: string;
+  name: string;
+}
+
+/** Dauerhaft gespeicherte Uebersicht der Web-App. */
+export interface UebersichtEintrag extends Gespeichert {
+  /** Anzahl Koffer. */
+  koffer: number;
+  /** Anzahl Zeichen auf den Blaettern. */
+  zeichen: number;
+  ueberschriften: string[];
+  /** Millisekunden seit 1970. */
+  geaendert: number;
 }
 
 /** Dauerhaft gespeichertes Projekt der Web-App. */

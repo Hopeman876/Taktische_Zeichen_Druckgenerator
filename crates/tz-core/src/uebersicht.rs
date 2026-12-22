@@ -147,6 +147,8 @@ pub enum Darstellung {
     Grafik,
     /// Verkleinertes Abbild des gedruckten Schilds mit Text und Linien.
     Exportiert,
+    /// Wie [`Darstellung::Grafik`]; den Dateinamen setzt die Oberflaeche als aenderbaren Text der Zelle.
+    Dateiname,
 }
 
 /// Woher die Zeichen einer Gruppe stammen.
@@ -169,6 +171,8 @@ pub struct UebersichtZeichen {
     pub name: String,
     /// Kategorie-Pfad relativ zum Vorlagenordner ("/"-getrennt).
     pub kategorie: String,
+    /// In der Auswahlliste ausgeblendet, solange es nicht platziert ist (nur fuer die Oberflaeche).
+    pub ausgeblendet: bool,
     #[serde(flatten)]
     pub spec: ZeichenSpec,
 }
@@ -236,7 +240,10 @@ pub struct Koffer {
     pub querformat: bool,
     pub spalten: usize,
     pub zeilen: usize,
+    /// S2-Schilder und Zeichen aus den Vorlagen.
     pub darstellung: Darstellung,
+    /// S1-Doppelschilder.
+    pub darstellung_s1: Darstellung,
     pub logo_zeigen: bool,
     pub eigentuemer_zeigen: bool,
     pub zellen: Vec<Zelle>,
@@ -254,6 +261,7 @@ impl Default for Koffer {
             spalten: 7,
             zeilen: 6,
             darstellung: Darstellung::Grafik,
+            darstellung_s1: Darstellung::Exportiert,
             logo_zeigen: true,
             eigentuemer_zeigen: true,
             zellen: Vec::new(),
@@ -886,11 +894,18 @@ struct Bauer<'a> {
 }
 
 /// Darstellung eines Zeichens in einer Zelle. Blanko-Schilder haben keine Grafik und erscheinen
-/// deshalb immer wie exportiert.
-fn darstellung(k: &Koffer, zelle: &Zelle, spec: &ZeichenSpec) -> Darstellung {
-    match spec.vorlage {
-        VorlageRef::Blanko { .. } => Darstellung::Exportiert,
-        VorlageRef::Datei { .. } => zelle.darstellung.unwrap_or(k.darstellung),
+/// deshalb immer wie exportiert. Liefert nie [`Darstellung::Dateiname`]: Der Name steht im Text der Zelle.
+fn darstellung(k: &Koffer, zelle: &Zelle, spec: &ZeichenSpec, layout: Layout) -> Darstellung {
+    if matches!(spec.vorlage, VorlageRef::Blanko { .. }) {
+        return Darstellung::Exportiert;
+    }
+    let blatt = match layout {
+        Layout::S1 => k.darstellung_s1,
+        Layout::S2 => k.darstellung,
+    };
+    match zelle.darstellung.unwrap_or(blatt) {
+        Darstellung::Exportiert => Darstellung::Exportiert,
+        Darstellung::Grafik | Darstellung::Dateiname => Darstellung::Grafik,
     }
 }
 
@@ -943,7 +958,7 @@ impl Aufbau {
                 let Some((z, cfg)) = zelle.zeichen.as_deref().and_then(|id| zeichen.get(id)) else {
                     continue;
                 };
-                let d = darstellung(k, zelle, &z.spec);
+                let d = darstellung(k, zelle, &z.spec, cfg.layout);
                 if gesehen.insert((z.id.as_str(), d)) {
                     aufgaben.push((*z, *cfg, d));
                 }
@@ -1055,7 +1070,7 @@ impl Bauer<'_> {
             }
             let r = feld(zelle.zeile, zelle.spalte, zelle.zeilen, zelle.spalten);
             svg.rect_stroke(r.x, r.y, r.w, r.h, LINIE, RASTER_LINIE_MM);
-            let z = zelle.zeichen.as_deref().and_then(|id| zeichen.get(id)).map(|(z, _)| *z);
+            let z = zelle.zeichen.as_deref().and_then(|id| zeichen.get(id)).copied();
             if self.zelle(index, k, zelle, z, r.inset(ZELLE_INNEN_MM), &mut svg, &mut bilder)? {
                 fehlend.push(r);
             }
@@ -1147,14 +1162,14 @@ impl Bauer<'_> {
         index: usize,
         k: &Koffer,
         zelle: &Zelle,
-        z: Option<&UebersichtZeichen>,
+        z: Option<(&UebersichtZeichen, &DruckConfig)>,
         innen: Rect,
         svg: &mut SvgBuilder,
         bilder: &mut Vec<Bild>,
     ) -> Result<bool> {
         let blatt = index + 1;
         let ort = format!("Spalte {}, Zeile {}", zelle.spalte + 1, zelle.zeile + 1);
-        let wo = z.map_or_else(|| ort.clone(), |z| format!("{} ({ort})", z.name));
+        let wo = z.map_or_else(|| ort.clone(), |(z, _)| format!("{} ({ort})", z.name));
         let mitte_x = innen.x + innen.w / 2.0;
         let mut platz = innen;
         if !zelle.text.trim().is_empty() {
@@ -1172,8 +1187,8 @@ impl Bauer<'_> {
             schreibe(svg, &b, &f, zelle.fett, farbe, mitte_x, y, Anker::Mitte);
             platz.h = (y - ZELLE_INNEN_MM - innen.y).max(0.0);
         }
-        let Some(z) = z else { return Ok(false) };
-        let d = darstellung(k, zelle, &z.spec);
+        let Some((z, cfg)) = z else { return Ok(false) };
+        let d = darstellung(k, zelle, &z.spec, cfg.layout);
         match self.bilder.get(&(z.id.clone(), d)).cloned().flatten() {
             Some(Inhalt::Grafik(g)) => bilder.push(self.grafik(&g, &platz, blatt, &wo)),
             Some(Inhalt::Zeichen(komp)) => {

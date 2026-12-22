@@ -38,6 +38,7 @@ fn zeichen(id: &str, name: &str, pfad: PathBuf) -> UebersichtZeichen {
         id: id.into(),
         name: name.into(),
         kategorie: "Feuerwehr/Einheiten".into(),
+        ausgeblendet: false,
         spec: ZeichenSpec {
             vorlage: VorlageRef::Datei { pfad },
             modus: Modus::OvStaerke,
@@ -196,7 +197,9 @@ fn zeichen_liegen_in_ihrer_zelle() {
     };
     let punkt =
         |zeile: f64, spalte: f64| (geo.raster.x + spalte * geo.zelle_w, geo.raster.y + zeile * geo.zelle_h);
-    let bild = png(&u);
+    let mut nur_grafik = u.clone();
+    nur_grafik.koffer[0].darstellung_s1 = Darstellung::Grafik;
+    let bild = png(&nur_grafik);
     let rot = [227, 6, 19];
     let (x, y) = punkt(0.5, 0.5);
     assert_eq!(pixel(&bild, DPI, x, y), rot, "S2 in der Mitte seiner Zelle");
@@ -205,10 +208,16 @@ fn zeichen_liegen_in_ihrer_zelle() {
     let (x, y) = punkt(2.5, 2.5);
     assert_eq!(pixel(&bild, DPI, x, y), [255, 255, 255], "Leere Zelle");
 
-    // Wie exportiert: beim S1-Schild sitzt die Grafik links, rechts stehen Schreiblinien
-    let mut exportiert = uebersicht(dir.path());
-    exportiert.koffer[0].darstellung = Darstellung::Exportiert;
-    let bild = png(&exportiert);
+    // „Dateiname“ zeigt die Grafik, der Name steht im Text der Zelle
+    let mut dateiname = nur_grafik.clone();
+    dateiname.koffer[0].darstellung = Darstellung::Dateiname;
+    dateiname.koffer[0].darstellung_s1 = Darstellung::Dateiname;
+    assert_eq!(png(&dateiname), png(&nur_grafik));
+
+    // Vorgabe fuer S1 ist wie exportiert: Die Grafik sitzt links, rechts stehen Schreiblinien
+    let bild = png(&u);
+    let (x, y) = punkt(0.5, 0.5);
+    assert_eq!(pixel(&bild, DPI, x, y), rot, "S2 bleibt nur Grafik");
     let (x, y) = punkt(1.35, 0.55);
     assert_eq!(pixel(&bild, DPI, x, y), rot, "Grafik in der linken Haelfte");
     let (x, y) = punkt(1.35, 1.45);

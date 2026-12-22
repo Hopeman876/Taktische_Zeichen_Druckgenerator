@@ -144,12 +144,23 @@ unabhängig von den PDF-Dateien der Zeichen selbst.
    Reihe nach ein.
 5. Weitere Koffer mit **„+ Koffer“** anlegen. Die Nummer „Koffer 1 von 3“ zählt automatisch, du kannst
    sie je Koffer überschreiben. Unter „Bezeichnung“ lässt sich „Koffer“ auf „Box“ umstellen.
+   „Duplizieren“ kopiert ein Blatt samt Zeichen, ◀ und ▶ ändern die Reihenfolge.
 
 ### Zeichen anordnen
 
+- **Nacheinander einsetzen:** Nach jedem Einsetzen ist die nächste freie Zelle darunter ausgewählt, am
+  Spaltenende geht es oben in der nächsten Spalte weiter. Unter „Nach dem Einsetzen weiter“ stellst du
+  auf „nach oben“ oder „nach rechts“ um.
+- **Mit der Tastatur:** Namen ins Suchfeld tippen, **Enter** setzt den grün umrandeten Treffer ein. Das
+  Suchfeld ist danach wieder leer und bereit.
+- **Mehrere auf einmal:** Zeichen in der Liste anklicken (Umschalt + Klick wählt einen Bereich), dann
+  „… Zeichen einsetzen“ oder alle zusammen auf das Blatt ziehen. Sie kommen in der Reihenfolge des
+  Anklickens in die nächsten freien Zellen.
+- **Zeichen finden:** Ein Klick auf „✓ 1× in Koffer 1“ in der Liste zeigt das Zeichen auf dem Blatt.
 - **Verschieben:** Zeichen an die neue Stelle ziehen. Ist sie belegt, tauschen beide den Platz.
 - **Mehrere Zeichen:** mit Strg anklicken, mit der Maus einen Rahmen aufziehen oder „Mehrere wählen“
-  einschalten. Danach eines davon ziehen, alle bewegen sich mit.
+  einschalten. Dort gibt es auch **„Alle auswählen“** (Strg + A) und **„Alle abwählen“** (Esc).
+  Danach eines davon ziehen, alle bewegen sich mit.
 - **Entfernen:** Entf drücken oder das Zeichen zurück in die Liste ziehen.
 - **S1-Doppelschilder** brauchen zwei Zellen nebeneinander. Ist der Nachbar belegt, fragt die App, ob
   er in die nächste freie Zelle rücken oder vom Blatt soll. Ein gerücktes Zeichen ist kurz orange
@@ -159,11 +170,24 @@ unabhängig von den PDF-Dateien der Zeichen selbst.
 - **Verbinden** macht aus mehreren Zellen eine große, **Trennen** macht das rückgängig.
 - **Text:** In eine leere Zelle kannst du freien Text schreiben, unter ein Zeichen eine Beschriftung.
   Schrift, Größe und Farbe sind einstellbar.
-- **Darstellung:** „nur Grafik“ (Standard) oder „wie exportiert“ mit Text und Schreiblinien, für das
-  ganze Blatt oder einzelne Zellen.
+- **Darstellung:** „nur Grafik“ oder „wie exportiert“ mit Text und Schreiblinien. Standard ist „nur
+  Grafik“ für S2-Zeichen und „wie exportiert“ für S1-Doppelzeichen. Beides lässt sich für das ganze
+  Blatt oder einzelne Zellen ändern.
+- **Dateiname:** Mit der Darstellung „Dateiname“ steht der Name der Grafikdatei als Text unter dem
+  Zeichen. Du kannst ihn je Zelle ändern. Eigener Text bleibt erhalten, wenn du die Darstellung für
+  das ganze Blatt umstellst.
+- **Zoomen und verschieben:** Strg + Mausrad, die Knöpfe „−“ und „+“ oder die Tasten + und − zoomen,
+  „Einpassen“ (Taste 0) zeigt wieder das ganze Blatt. Verschieben kannst du es mit gedrückter mittlerer
+  Maustaste, mit Leertaste + Ziehen oder durch Ziehen am Blattrand. Am Telefon zoomst du mit zwei
+  Fingern und schiebst mit einem. Die Vorschau beim Export lässt sich genauso bedienen.
 - **„Rückgängig“** nimmt bis zu 80 Schritte zurück.
 
-Zeichen, die in keinem Projekt sind, ergänzt du mit **„+ Vorlagen“**. Entfernst du ein Projekt,
+**Liste aufräumen:** Mit „✕“ blendest du ein nicht platziertes Zeichen aus, mit „Nicht platzierte
+ausblenden“ alle, die gerade in der Liste stehen. „… ausgeblendet“ zeigt sie wieder an, dort holst du sie
+zurück. Das gespeicherte Projekt ändert sich dadurch nicht, und „Automatisch füllen…“ lässt ausgeblendete
+Zeichen weg.
+
+Zeichen, die in keinem Projekt sind, ergänzt du mit **„+ Vorlagen“** und entfernst sie mit „✕“ wieder. Entfernst du ein Projekt,
 bleiben seine platzierten Zeichen auf dem Blatt.
 
 ### Seitliche Beschriftungen
@@ -177,7 +201,12 @@ ausblenden. Als Logo eignet sich am besten eine SVG-Datei, bei Bildern gelten mi
 
 **„Exportieren…“** legt bei jedem Export einen neuen Ordner an, mit getrennten PDF-Dateien für
 Blätter und Beschriftungen und der Übersichtsdatei `*.tzdg-uebersicht.json`. Über **„Übersicht
-öffnen…“** lädst du sie später wieder und arbeitest weiter.
+öffnen…“** lädst du sie später wieder und arbeitest weiter. **„Übersicht speichern…“** (Strg + S) sichert den Stand ohne
+Export. Oben neben dem Titel stehen der Name und ob es ungespeicherte Änderungen gibt. In der Web-App liegen
+Übersichten auf dem Server, siehe [Übersichten auf dem Server](web-app.md#übersichten-auf-dem-server).
+
+Hast du schon eine Übersicht bearbeitet, fragt die App beim Öffnen von der Startseite aus, ob du sie
+fortsetzen, eine andere öffnen oder eine neue beginnen möchtest.
 
 Die Übersichtsdatei enthält alle Einstellungen, aber **nicht die Grafiken** der Zeichen. Die App sucht
 sie zuerst am bisherigen Ort, dann über Kategorie und Name im Vorlagenordner. Findet sie eine Grafik

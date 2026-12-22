@@ -79,7 +79,7 @@
         bild = null;
         return;
       }
-      if (darstellung === "grafik") laeuft = hole(`${stufe}|${pfad}`, () => api.miniatur(pfad, stufe));
+      if (darstellung !== "exportiert") laeuft = hole(`${stufe}|${pfad}`, () => api.miniatur(pfad, stufe));
       else laeuft = schild(zeichen, { art: "datei", pfad }, projekt.config);
     } else laeuft = schild(zeichen, zeichen.vorlage, projekt.config);
     let aktuell = true;

@@ -5,7 +5,7 @@
   import AuftragListe from "./components/AuftragListe.svelte";
   import EinstellungenDialog from "./components/EinstellungenDialog.svelte";
   import ExportDialog from "./components/ExportDialog.svelte";
-  import ProjektSpeichernDialog from "./components/ProjektSpeichernDialog.svelte";
+  import SpeichernDialog from "./components/SpeichernDialog.svelte";
   import ProjektWahl from "./components/ProjektWahl.svelte";
   import MassblattAnsicht from "./components/MassblattAnsicht.svelte";
   import HilfeMenu from "./components/HilfeMenu.svelte";
@@ -18,6 +18,7 @@
   import Tour from "./components/Tour.svelte";
   import UeberDialog from "./components/UeberDialog.svelte";
   import UebersichtSeite from "./components/UebersichtSeite.svelte";
+  import UebersichtWahl from "./components/UebersichtWahl.svelte";
   import Trenner from "./components/Trenner.svelte";
   import VorlagenGrid from "./components/VorlagenGrid.svelte";
   import Vorschau from "./components/Vorschau.svelte";
@@ -38,7 +39,8 @@
     | "schriften"
     | "massblatt"
     | "projekt-oeffnen"
-    | "projekt-speichern";
+    | "projekt-speichern"
+    | "uebersicht-wahl";
   let dialog = $state<Dialog | null>(null);
 
   // ---------------------------------------------------------------------------------------------
@@ -297,6 +299,16 @@
     }
   }
 
+  /** Fragt, welche Uebersicht es sein soll, wenn es schon eine gibt. */
+  async function kofferBeschriften(): Promise<void> {
+    uebersicht.bereiten();
+    let auswahl = !uebersicht.leer;
+    // Ist die Liste nicht lesbar, zeigt der Dialog den Fehler
+    if (!auswahl && istWeb) auswahl = await api.uebersichtenListe().then((l) => l.length > 0, () => true);
+    if (auswahl) dialog = "uebersicht-wahl";
+    else uebersicht.oeffnen();
+  }
+
   function ausgabeOeffnen(): void {
     api.ordnerOeffnen(store.ausgabeOrdner).catch((e) => store.fehler(fehlerText(e)));
   }
@@ -358,7 +370,7 @@
     projektFortsetzen={() => (store.startseite = false)}
     neuesProjekt={startNeu}
     projektOeffnen={projektLaden}
-    kofferBeschriften={() => uebersicht.oeffnen()}
+    {kofferBeschriften}
     spielOeffnen={startSpiel}
     onlineSpielen={startOnline}
     {ordnerWaehlen}
@@ -518,7 +530,31 @@
     }}
   />
 {:else if dialog === "projekt-speichern"}
-  <ProjektSpeichernDialog schliessen={() => (dialog = null)} />
+  <SpeichernDialog
+    art="Projekt"
+    vorgabe={store.projektName}
+    beispiel="z. B. OV Musterstadt"
+    vorhandene={() => api.projekteListe()}
+    ablegen={(name, ueberschreiben) => api.projektSpeichern(name, store.session(), ueberschreiben)}
+    alsDatei={(name) => jsonSpeichernUnter(store.session(), `${name}.tzdg.json`, PROJEKT_FILTER)}
+    fertig={(g) => {
+      store.projektName = g.name;
+      store.hinweis(`Projekt gespeichert: ${g.name}`);
+    }}
+    schliessen={() => (dialog = null)}
+  >
+    Das Projekt steht danach unter „Projekt öffnen…“ und beim Beschriften der Sortierkoffer zur Auswahl, für alle mit
+    dem Zugangscode.
+  </SpeichernDialog>
+{:else if dialog === "uebersicht-wahl"}
+  <UebersichtWahl
+    start
+    fertig={() => {
+      dialog = null;
+      uebersicht.oeffnen();
+    }}
+    schliessen={() => (dialog = null)}
+  />
 {:else if dialog === "massblatt"}
   <MassblattAnsicht spec={store.beispielZeichen.spec} schliessen={() => (dialog = null)} />
 {/if}

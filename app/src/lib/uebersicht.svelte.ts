@@ -23,12 +23,17 @@ import {
   ausweichPlaetze,
   automatischeNummer,
   breiteVon,
+  darstellungVon,
+  dateinameText,
   einsatz,
+  ersteLeere,
   fuelle,
+  naechsteLeere,
   neueId,
   nummer,
   ortVon,
   passtInsRaster,
+  RICHTUNGEN,
   schluessel,
   uebersichtAusDatei,
   ueberlappt,
@@ -52,14 +57,33 @@ const MELDUNG_MS = 5000;
 const MARKIERUNG_MS = 5000;
 const SPEICHER_MS = 500;
 const SPEICHER_SCHLUESSEL = "tzdg-uebersicht";
+const RICHTUNG_SCHLUESSEL = "tzdg-uebersicht-richtung";
 /** Projekt mit Beispielzeichen in der Tour und Anzahl der davon platzierten. */
 const BEISPIEL_NAME = "Beispielprojekt";
 const BEISPIEL_PLATZIERT = 7;
 const VORLAGEN_GRUPPE = "Aus den Vorlagen ergänzt";
 
+/** Im Browser gemerkter Stand. */
+interface Zwischenstand extends UebersichtSession {
+  name: string;
+  /** Der Stand ist auch als Datei oder auf dem Server gespeichert. */
+  gesichert: boolean;
+  serverStand: number;
+}
+
+function gemerkteRichtung(): Richtung {
+  try {
+    const wert = localStorage.getItem(RICHTUNG_SCHLUESSEL);
+    return RICHTUNGEN.find((r) => r.id === wert)?.id ?? "unten";
+  } catch {
+    return "unten";
+  }
+}
+
 interface Verlauf {
   stand: Uebersicht;
   koffer: number;
+  auswahl: ReadonlySet<string>;
   text: string;
 }
 
@@ -93,6 +117,12 @@ class UebersichtStore {
   status = $state.raw<ReadonlyMap<string, GrafikStatus>>(new Map());
   /** Seit dem letzten Speichern oder Export veraendert? */
   geaendert = $state(false);
+  /** Name, unter dem die Uebersicht gespeichert ist; leer = noch nie gespeichert. */
+  name = $state("");
+  /** Zeitpunkt der Datei auf dem Server beim Oeffnen oder Speichern (0 = unbekannt). */
+  serverStand = 0;
+  /** Wohin es nach dem Einsetzen weitergeht. */
+  #richtung = $state<Richtung>(gemerkteRichtung());
 
   #zurueck = $state.raw<Verlauf[]>([]);
   #vor = $state.raw<Verlauf[]>([]);
@@ -103,6 +133,19 @@ class UebersichtStore {
   #pruefLauf = 0;
 
   // Abgeleitete Werte -------------------------------------------------------------------------
+
+  get richtung(): Richtung {
+    return this.#richtung;
+  }
+
+  set richtung(r: Richtung) {
+    this.#richtung = r;
+    try {
+      localStorage.setItem(RICHTUNG_SCHLUESSEL, r);
+    } catch {
+      // Speicher gesperrt: gilt dann nur bis zum Neuladen
+    }
+  }
 
   /** Vorgaben ohne Proxys, damit sie sich in den Stand kopieren lassen. */
   readonly #info = $derived($state.snapshot(store.info!.uebersicht) as UebersichtInfo);
@@ -172,7 +215,12 @@ class UebersichtStore {
   }
 
   get offeneZeichen(): UebersichtZeichen[] {
-    return [...this.#eintraege.values()].map((e) => e.zeichen).filter((z) => !this.platziert(z.id));
+    return [...this.#eintraege.values()].map((e) => e.zeichen).filter((z) => !this.platziert(z.id) && !z.ausgeblendet);
+  }
+
+  /** Platzierte Zeichen sind immer sichtbar. */
+  ausgeblendet(z: UebersichtZeichen): boolean {
+    return !!z.ausgeblendet && !this.platziert(z.id);
   }
 
   /** Belegte Zellen der Auswahl. */
@@ -243,13 +291,37 @@ class UebersichtStore {
 
   // Oeffnen, Speichern ------------------------------------------------------------------------
 
-  /** Oeffnet den Bereich mit dem letzten Stand dieses Geraets. */
+  /** Holt beim ersten Mal den letzten Stand dieses Geraets. */
+  bereiten(): void {
+    if (this.u) return;
+    const letzter = this.#ausBrowser();
+    this.#setze(letzter?.uebersicht ?? structuredClone(this.info.standard), letzter?.name, letzter?.serverStand);
+    this.geaendert = !this.leer && !letzter?.gesichert;
+  }
+
+  /** Oeffnet den Bereich mit dem aktuellen Stand. */
   oeffnen(): void {
-    if (!this.u) {
-      this.#setze(this.#ausBrowser() ?? structuredClone(this.info.standard));
-      this.geaendert = !this.leer;
-    } else void this.pruefen();
+    this.bereiten();
+    void this.pruefen();
     this.offen = true;
+  }
+
+  /** Fragt nach, wenn ungespeicherte Aenderungen verloren gingen. */
+  async darfErsetzen(titel: string): Promise<boolean> {
+    if (!this.geaendert || this.leer) return true;
+    return store.bestaetigen(
+      titel,
+      "Die aktuelle Übersicht wird ersetzt. Nicht gespeicherte Änderungen gehen verloren.",
+      "Weiter",
+    );
+  }
+
+  /** `stand` liegt jetzt unter `name`; wurde inzwischen weitergearbeitet, bleibt er ungespeichert. */
+  gesichert(stand: Uebersicht, name: string, serverStand = 0): void {
+    this.name = name;
+    this.serverStand = serverStand;
+    if (this.stand === stand) this.geaendert = false;
+    this.#merken();
   }
 
   /**
@@ -257,8 +329,9 @@ class UebersichtStore {
    * Funktion, die den eigenen Stand wiederherstellt.
    */
   beispielZeigen(katalog: Kategorie | null): () => void {
-    if (!this.u) this.#setze(this.#ausBrowser() ?? structuredClone(this.info.standard));
-    const [eigener, geaendert, ansicht] = [this.stand, this.geaendert, this.ansicht];
+    this.bereiten();
+    const [eigener, name, serverStand] = [this.stand, this.name, this.serverStand];
+    const [geaendert, ansicht] = [this.geaendert, this.ansicht];
     this.ansicht = "blaetter";
     if (!this.leer) return () => (this.ansicht = ansicht);
     const zeichen = beispieleAusKatalog(katalog).map((v) => zeichenAusVorlage(v, BEISPIEL_NAME));
@@ -274,7 +347,7 @@ class UebersichtStore {
       );
     this.#setze(u);
     return () => {
-      this.#setze(eigener);
+      this.#setze(eigener, name, serverStand);
       this.geaendert = geaendert;
       this.ansicht = ansicht;
     };
@@ -286,17 +359,25 @@ class UebersichtStore {
   }
 
   /** Laedt eine Uebersichtsdatei; wirft bei einer falschen Datei. */
-  laden(daten: unknown): void {
-    this.#setze(uebersichtAusDatei(daten, this.info, this.werk));
+  laden(daten: unknown, name: string, serverStand = 0): void {
+    this.#setze(uebersichtAusDatei(daten, this.info, this.werk), name, serverStand);
     this.#merken();
+  }
+
+  /** Dateiname ohne Endung. */
+  nameAusDatei(datei: string): string {
+    const endung = this.info.session_endung;
+    return datei.endsWith(endung) ? datei.slice(0, -endung.length) : datei.replace(/\.json$/i, "");
   }
 
   session(): UebersichtSession {
     return { format: this.info.session_format, version: this.info.session_version, uebersicht: this.stand };
   }
 
-  #setze(u: Uebersicht): void {
+  #setze(u: Uebersicht, name = "", serverStand = 0): void {
     this.u = u;
+    this.name = name;
+    this.serverStand = serverStand;
     this.index = 0;
     this.#zurueck = [];
     this.#vor = [];
@@ -311,7 +392,7 @@ class UebersichtStore {
     clearTimeout(this.#speicherTimer);
     this.#speicherTimer = setTimeout(() => {
       try {
-        localStorage.setItem(SPEICHER_SCHLUESSEL, JSON.stringify(this.session()));
+        localStorage.setItem(SPEICHER_SCHLUESSEL, JSON.stringify(this.#zwischenstand()));
       } catch {
         // voller oder gesperrter Speicher: lieber kein Zwischenstand als ein veralteter
         try {
@@ -323,10 +404,21 @@ class UebersichtStore {
     }, SPEICHER_MS);
   }
 
-  #ausBrowser(): Uebersicht | null {
+  #zwischenstand(): Zwischenstand {
+    return { ...this.session(), name: this.name, gesichert: !this.geaendert, serverStand: this.serverStand };
+  }
+
+  #ausBrowser(): { uebersicht: Uebersicht; name: string; gesichert: boolean; serverStand: number } | null {
     try {
       const text = localStorage.getItem(SPEICHER_SCHLUESSEL);
-      return text ? uebersichtAusDatei(JSON.parse(text), this.info, this.werk) : null;
+      if (!text) return null;
+      const daten = JSON.parse(text) as Partial<Zwischenstand>;
+      return {
+        uebersicht: uebersichtAusDatei(daten, this.info, this.werk),
+        name: typeof daten.name === "string" ? daten.name : "",
+        gesichert: daten.gesichert === true,
+        serverStand: typeof daten.serverStand === "number" ? daten.serverStand : 0,
+      };
     } catch {
       return null;
     }
@@ -362,7 +454,7 @@ class UebersichtStore {
     };
     if (fn(neu) === false) return false;
     if (!schluesselNeu || schluesselNeu !== this.#schluessel)
-      this.#zurueck = [...this.#zurueck.slice(1 - VERLAUF_MAX), { stand: alt, koffer: this.index, text }];
+      this.#zurueck = [...this.#zurueck.slice(1 - VERLAUF_MAX), { stand: alt, koffer: this.index, auswahl: this.auswahl, text }];
     this.#schluessel = schluesselNeu;
     this.#vor = [];
     // „Rückgängig“ in einer aelteren Meldung wuerde sonst den falschen Schritt zuruecknehmen
@@ -399,7 +491,7 @@ class UebersichtStore {
     const von = richtung === "zurueck" ? this.#zurueck : this.#vor;
     const schritt = letzter(von);
     if (!schritt) return;
-    const hier: Verlauf = { stand: this.stand, koffer: this.index, text: schritt.text };
+    const hier: Verlauf = { stand: this.stand, koffer: this.index, auswahl: this.auswahl, text: schritt.text };
     if (richtung === "zurueck") {
       this.#zurueck = von.slice(0, -1);
       this.#vor = [...this.#vor, hier];
@@ -410,6 +502,7 @@ class UebersichtStore {
     this.#schluessel = "";
     this.verschieben = false;
     this.index = schritt.koffer;
+    this.auswahl = schritt.auswahl;
     this.#uebernehmen(schritt.stand);
     this.melden(`${richtung === "zurueck" ? "Rückgängig gemacht" : "Wiederholt"}: ${schritt.text}`);
   }
@@ -430,6 +523,23 @@ class UebersichtStore {
 
   auswaehlen(zellen: Iterable<string>): void {
     this.auswahl = new Set(zellen);
+  }
+
+  /** Waehlt ein platziertes Zeichen auf seinem Blatt aus, bei erneutem Aufruf das naechste Vorkommen. */
+  zeige(id: string): void {
+    const orte = this.stand.koffer.flatMap((k, i) => k.zellen.filter((z) => z.zeichen === id).map((z) => ({ i, z })));
+    if (orte.length === 0) return;
+    const hier = orte.findIndex(({ i, z }) => i === this.index && zellenVon(z).some((s) => this.auswahl.has(s)));
+    const { i, z } = orte[(hier + 1) % orte.length];
+    this.ansicht = "blaetter";
+    if (i !== this.index) this.kofferWaehlen(i);
+    this.auswaehlen(zellenVon(z));
+    this.#markieren(zellenVon(z));
+  }
+
+  /** Waehlt alle belegten Zellen des Blatts aus. */
+  alleAuswaehlen(): void {
+    this.auswaehlen(this.koffer.zellen.filter((z) => z.zeichen || z.text).flatMap(zellenVon));
   }
 
   /** Auswahl auf ganze Zellen des Rasters bringen (nach Rueckgaengig, neuem Raster …). */
@@ -469,11 +579,48 @@ class UebersichtStore {
     return { ...this.info.standard_zelle, zeile, spalte, zeilen, spalten, zeichen };
   }
 
+  /** Zeigt die Zelle ihr Zeichen mit Dateiname? Liefert dann den Namen. */
+  #dateiname(k: Koffer, z: Zelle): string | null {
+    const e = z.zeichen ? this.#eintraege.get(z.zeichen) : undefined;
+    return e && darstellungVon(k, z, e.projekt.config.layout) === "dateiname" ? dateinameText(e.zeichen) : null;
+  }
+
+  /** Neue Zelle mit Zeichen, bei der Darstellung „Dateiname“ gleich mit dem Namen als Text. */
+  #zeichenZelle(k: Koffer, b: Bereich, id: string): Zelle {
+    const z = this.neueZelle(b, id);
+    return { ...z, text: this.#dateiname(k, z) ?? "" };
+  }
+
+  /**
+   * Fuehrt `fn` aus und gleicht die Texte an: Wechselt eine Zelle auf „Dateiname“, bekommt sie den Namen
+   * als Text; beim Wechsel zurueck verschwindet er, wenn er nicht geaendert wurde. Eigener Text bleibt,
+   * ausser `ersetzen` ist gesetzt.
+   */
+  #mitDateinamen(k: Koffer, fn: () => void, ersetzen = false): void {
+    const vorher = new Map(k.zellen.map((z) => [z, this.#dateiname(k, z)]));
+    fn();
+    for (const [z, alt] of vorher) {
+      const neu = this.#dateiname(k, z);
+      if (neu === alt) continue;
+      if (z.text === alt) z.text = neu ?? "";
+      else if (neu && (!z.text || (ersetzen && !alt))) z.text = neu;
+    }
+  }
+
+  /** Setzt Zeichen in die gewaehlte Zelle ein, ohne Auswahl in die erste freie. */
+  async einsetzenAmZiel(ids: string[]): Promise<void> {
+    const ort = this.ziel ?? ersteLeere(this.koffer, this.richtung);
+    if (ort) await this.einsetzen(ids, ...ort);
+    else this.melden("Auf diesem Blatt ist keine Zelle mehr frei.");
+  }
+
   /**
    * Setzt Zeichen ab einer Zelle ein, weitere der Reihe nach in die naechsten freien Zellen.
+   * Danach ist die naechste freie Zelle ausgewaehlt, so geht es ohne Klick auf das Blatt weiter.
    * Fragt nach, wenn ein S1-Schild einen Nachbarn verdraengen wuerde.
    */
-  async einsetzen(ids: string[], zeile: number, spalte: number, richtung: Richtung = "unten"): Promise<void> {
+  async einsetzen(ids: string[], zeile: number, spalte: number): Promise<void> {
+    const richtung = this.richtung;
     const e = this.einsatz(ids[0], zeile, spalte);
     if (!e) return this.melden("Ein S1-Schild braucht zwei Zellen nebeneinander.");
     if (e.ersetzt && !e.ersetzt.zeichen && e.ersetzt.text)
@@ -490,7 +637,7 @@ class UebersichtStore {
     const vorher = this.vorkommen(ids[0]).anzahl;
     this.aendernKoffer(ids.length === 1 ? "Zeichen eingesetzt" : `${ids.length} Zeichen eingesetzt`, (k) => {
       const finde = (z: Zelle) => zelleBei(k, z.zeile, z.spalte)!;
-      if (e.inVerbund) finde(e.ersetzt!).zeichen = ids[0];
+      if (e.inVerbund) this.#mitDateinamen(k, () => (finde(e.ersetzt!).zeichen = ids[0]));
       else {
         // Zuerst nachschlagen, dann verschieben: Danach stimmen die alten Stellen nicht mehr
         const nachbarn = e.nachbarn.map(finde);
@@ -499,18 +646,22 @@ class UebersichtStore {
           const ort = ausweichen[i];
           if (ort) [n.zeile, n.spalte] = ort;
         });
-        k.zellen = [...k.zellen.filter((z) => !weg.includes(z)), this.neueZelle(e.bereich, ids[0])];
+        k.zellen = [...k.zellen.filter((z) => !weg.includes(z)), this.#zeichenZelle(k, e.bereich, ids[0])];
       }
       anzahl = 1;
       for (const id of ids.slice(1)) {
         const ort = weiter(k, letzte, richtung, this.breite(id));
         if (!ort) break;
         letzte = { zeile: ort[0], spalte: ort[1], zeilen: 1, spalten: this.breite(id) };
-        k.zellen.push(this.neueZelle(letzte, id));
+        k.zellen.push(this.#zeichenZelle(k, letzte, id));
         anzahl++;
       }
     });
-    this.auswaehlen(zellenVon(letzte));
+    // Gleich zur naechsten freien Zelle. Ein ersetztes Zeichen bleibt ausgewaehlt, auf einem vollen Blatt
+    // nichts: Sonst wuerde das naechste Einsetzen das letzte Zeichen ersetzen
+    const naechste = naechsteLeere(this.koffer, letzte, richtung);
+    if (e.ersetzt?.zeichen && ids.length === 1) this.auswaehlen(zellenVon(letzte));
+    else this.auswaehlen(naechste ? this.zellenAn(...naechste) : []);
 
     const name = (z: Zelle) => `„${this.nameVon(z)}“`;
     if (ids.length > 1) {
@@ -633,7 +784,7 @@ class UebersichtStore {
           k.zellen.push(z);
           gewaehlt.push(z);
         }
-        for (const z of gewaehlt) z[feld] = wert;
+        this.#mitDateinamen(k, () => gewaehlt.forEach((z) => (z[feld] = wert)), feld === "darstellung");
         k.zellen = k.zellen.filter((z) => z.zeichen || z.text || z.zeilen * z.spalten > 1);
       },
       `${feld}:${b.zeile},${b.spalte}`,
@@ -645,7 +796,7 @@ class UebersichtStore {
     let anzahl = 0;
     this.aendernKoffer("Automatisch gefüllt", (k) => {
       const liste = offen.map((z) => ({ id: z.id, kategorie: z.kategorie, breite: this.breite(z.id) }));
-      anzahl = fuelle(k, liste, o, (b, id) => this.neueZelle(b, id));
+      anzahl = fuelle(k, liste, o, (b, id) => this.#zeichenZelle(k, b, id));
       return anzahl > 0;
     });
     const rest = offen.length - anzahl;
@@ -663,6 +814,28 @@ class UebersichtStore {
     this.kofferWaehlen(this.stand.koffer.length - 1);
   }
 
+  /** Kopie des aktuellen Blatts mit allen Zeichen gleich dahinter. */
+  kofferDuplizieren(): void {
+    if (this.stand.koffer.length >= this.info.max_koffer)
+      return this.melden(`Mehr als ${this.info.max_koffer} Blätter sind nicht möglich.`);
+    const i = this.index;
+    this.aendern(`${this.stand.bezeichnung} dupliziert`, (u) => {
+      u.koffer.splice(i + 1, 0, { ...structuredClone(u.koffer[i]), nummer: "" });
+    });
+    this.kofferWaehlen(i + 1);
+    this.melden(`${this.stand.bezeichnung} dupliziert.`, true);
+  }
+
+  /** Tauscht das aktuelle Blatt mit dem davor (-1) oder dahinter (1). */
+  kofferVerschieben(um: -1 | 1): void {
+    const [i, ziel] = [this.index, this.index + um];
+    if (ziel < 0 || ziel >= this.stand.koffer.length) return;
+    this.aendern(`${this.stand.bezeichnung} verschoben`, (u) => {
+      [u.koffer[i], u.koffer[ziel]] = [u.koffer[ziel], u.koffer[i]];
+    });
+    this.kofferWaehlen(ziel);
+  }
+
   kofferLoeschen(): void {
     if (this.stand.koffer.length < 2) return;
     this.aendern(`${this.stand.bezeichnung} gelöscht`, (u) => void u.koffer.splice(this.index, 1));
@@ -676,7 +849,7 @@ class UebersichtStore {
     this.aendern(
       "Blatt eingestellt",
       (u) => {
-        Object.assign(u.koffer[index], aenderung);
+        this.#mitDateinamen(u.koffer[index], () => Object.assign(u.koffer[index], aenderung));
         weg = zuschneiden(u.koffer[index]);
       },
       schluesselNeu && `${index}:${schluesselNeu}`,
@@ -685,11 +858,13 @@ class UebersichtStore {
   }
 
   fuerAlle(): void {
-    const { format, querformat, spalten, zeilen, darstellung } = this.koffer;
+    const { format, querformat, spalten, zeilen, darstellung, darstellung_s1 } = this.koffer;
     let weg = 0;
     this.aendern("Format und Raster für alle übernommen", (u) => {
       for (const k of u.koffer) {
-        Object.assign(k, { format, querformat, spalten, zeilen, darstellung });
+        this.#mitDateinamen(k, () =>
+          Object.assign(k, { format, querformat, spalten, zeilen, darstellung, darstellung_s1 }),
+        );
         weg += zuschneiden(k);
       }
     });
@@ -725,6 +900,40 @@ class UebersichtStore {
       `„${projekt.name}“ entfernt. ${behalten.length} platzierte Zeichen bleiben, ${weg} nicht platzierte sind aus der Liste.`,
       true,
     );
+  }
+
+  /** Blendet Zeichen in der Liste aus oder wieder ein. Das gespeicherte Projekt bleibt, wie es ist. */
+  ausblenden(ids: string[], ausgeblendet: boolean): void {
+    const menge = new Set(ids);
+    if (menge.size === 0) return;
+    const text = `${menge.size} Zeichen ${ausgeblendet ? "ausgeblendet" : "eingeblendet"}`;
+    this.aendern(text, (u) => {
+      u.projekte = u.projekte.map((p) =>
+        p.zeichen.some((z) => menge.has(z.id))
+          ? { ...p, zeichen: p.zeichen.map((z) => (menge.has(z.id) ? { ...z, ausgeblendet } : z)) }
+          : p,
+      );
+    });
+    this.melden(`${text}.`, true);
+  }
+
+  /** Entfernt ein Zeichen aus der Liste und nach Rueckfrage von allen Blaettern. */
+  async zeichenEntfernen(id: string): Promise<void> {
+    const name = this.#eintraege.get(id)?.zeichen.name ?? "";
+    const { anzahl, koffer } = this.vorkommen(id);
+    const wo = `${this.stand.bezeichnung} ${koffer.join(", ")}`;
+    if (
+      anzahl > 0 &&
+      !(await store.bestaetigen("Zeichen entfernen", `„${name}“ liegt ${anzahl}× in ${wo} und wird auch dort entfernt.`, "Entfernen"))
+    )
+      return;
+    this.aendern("Zeichen aus der Liste entfernt", (u) => {
+      for (const k of u.koffer) k.zellen = k.zellen.filter((z) => z.zeichen !== id);
+      u.projekte = u.projekte
+        .map((p) => (p.zeichen.some((z) => z.id === id) ? { ...p, zeichen: p.zeichen.filter((z) => z.id !== id) } : p))
+        .filter((p) => p.herkunft !== "vorlagen" || p.zeichen.length > 0);
+    });
+    this.melden(`„${name}“ aus der Liste entfernt.`, true);
   }
 
   /** Ergaenzt ein Zeichen direkt aus den Vorlagen; liefert seine Id. */

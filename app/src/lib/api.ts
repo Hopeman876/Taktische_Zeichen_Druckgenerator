@@ -22,11 +22,14 @@ import type {
   SpielVorschauAntwort,
   SpielZeichen,
   Spielart,
+  Gespeichert,
   GrafikStatus,
   ProjektEintrag,
   Session,
   Uebersicht,
   UebersichtAuftrag,
+  UebersichtEintrag,
+  UebersichtSession,
   UebersichtTeil,
   UebersichtVorschau,
   VorlageInfo,
@@ -172,7 +175,11 @@ export const api = {
   projekteListe: () => aufruf<ProjektEintrag[]>("projekte_liste"),
   projektLaden: (datei: string) => aufruf<Session>("projekt_laden", { datei }),
   projektSpeichern: (name: string, session: Session, ueberschreiben: boolean) =>
-    aufruf<{ datei: string }>("projekt_speichern", { name, session, ueberschreiben }),
+    aufruf<Gespeichert>("projekt_speichern", { name, session, ueberschreiben }),
+  uebersichtenListe: () => aufruf<UebersichtEintrag[]>("uebersichten_liste"),
+  uebersichtLaden: (datei: string) => aufruf<unknown>("uebersicht_laden", { datei }),
+  uebersichtSpeichern: (name: string, session: UebersichtSession, ueberschreiben: boolean) =>
+    aufruf<Gespeichert>("uebersicht_speichern", { name, session, ueberschreiben }),
   /** Generische Beispielzeichen fuer die Tour (wenn der Vorlagenordner leer ist). */
   beispielZeichen: () => aufruf<VorlageInfo[]>("beispiel_zeichen"),
   katalogLaden: (ordner: string) => aufruf<Kategorie>("katalog_laden", { ordner }),

@@ -30,6 +30,7 @@ seit dem ersten Fehlversuch vergangen sind.
 | Export | wird nach dem Export **heruntergeladen** (PDF bzw. ZIP) und bleibt 24 Stunden auf dem Server |
 | Startseite | zusätzlich **„Online spielen“**, falls ein Online-Spiel eingeschaltet ist |
 | Projekte | liegen dauerhaft auf dem Server, siehe [Projekte auf dem Server](#projekte-auf-dem-server) |
+| Übersichten | ebenso, siehe [Übersichten auf dem Server](#übersichten-auf-dem-server) |
 | Einstellungen | gelten für **alle**, die mit dem Zugangscode arbeiten |
 | Schriften | nur die Schriften im `SCHRIFTEN_DIR` des Servers |
 | Online-Bingo | im Dialog „Spiele…“, falls der Administrator es eingeschaltet hat |
@@ -47,8 +48,21 @@ Vorschaubildern und Datum. Die Liste ist für **alle** mit dem Zugangscode diese
 - Löschen kann Projekte nur der Administrator, direkt im Ordner `projekte` auf dem Server
   ([Betrieb](betrieb.md#datensicherung)).
 
-Übersichten für Sortierkoffer speicherst du dagegen als Datei auf deinem Gerät. Den letzten Stand
-merkt sich zusätzlich der Browser.
+## Übersichten auf dem Server
+
+Übersichten für **[Sortierkoffer](pc-app.md#sortierkoffer-beschriften)** liegen genauso auf dem Server:
+
+- **„Übersicht speichern…“** legt sie unter einem Namen ab. „Als Datei herunterladen“ gibt sie dir als Datei.
+  **Strg + S** speichert eine schon benannte Übersicht ohne Rückfrage, außer jemand anderes hat sie
+  inzwischen geändert.
+- **„Übersicht öffnen…“** zeigt alle gespeicherten Übersichten mit Suche. Mit **„Datei hochladen…“**
+  kommen Übersichtsdateien von deinem Gerät dazu.
+- Auf der Startseite wählst du unter „Sortierkoffer beschriften“, ob du die zuletzt bearbeitete
+  Übersicht fortsetzt, eine gespeicherte öffnest oder neu beginnst.
+
+Ungespeicherte Änderungen merkt sich nur der Browser auf deinem Gerät. Ein Export legt die Übersicht
+**nicht** in die Liste, dafür gibt es „Übersicht speichern…“. Löschen kann sie nur der Administrator im
+Ordner `uebersichten`.
 
 ## Am Telefon
 

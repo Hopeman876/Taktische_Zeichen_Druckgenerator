@@ -51,7 +51,8 @@
         vorlagen_ordner: store.vorlagenOrdner,
         ziel_ordner: ziel,
       });
-      if (uebersicht.stand === stand) uebersicht.geaendert = false;
+      // Der Exportordner der Web-App wird nach einem Tag geloescht, dort zaehlt nur „Übersicht speichern…“
+      if (!istWeb && uebersicht.stand === stand) uebersicht.geaendert = false;
     } catch (e) {
       fehler = fehlerText(e);
     } finally {
@@ -80,8 +81,9 @@
     Seitliche Beschriftungen ({u.koffer.length * u.beschriftung.anzahl} Stück auf DIN A4)
   </label>
   <div class="muted">
-    Jeder Export bekommt einen neuen Ordner mit getrennten PDF-Dateien und der Übersichtsdatei. Damit kannst du
-    später weiterarbeiten.
+    Jeder Export bekommt einen neuen Ordner mit getrennten PDF-Dateien und der Übersichtsdatei.
+    {#if istWeb}Zum späteren Weiterarbeiten sichere sie zusätzlich mit „Übersicht speichern…“.{:else}Damit kannst du
+      später weiterarbeiten.{/if}
   </div>
   {#if !istWeb}
     <div class="ziel">

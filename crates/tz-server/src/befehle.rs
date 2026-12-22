@@ -36,8 +36,8 @@ use tz_core::spiel::{self, SpielAuftrag, SpielZeichen, Spielart};
 use tz_core::uebersicht::{self, Uebersicht, UebersichtAuftrag, Vorlagensuche};
 
 use crate::basis::Geteilt;
-use crate::projekte;
 use crate::zugang::neues_token;
+use crate::{projekte, uebersichten};
 
 /// Laenge des Zufallsnamens eines Export-Ordners (Hex-Zeichen).
 const EXPORT_ID_LAENGE: usize = 16;
@@ -231,12 +231,12 @@ struct UebersichtVorschauArgs {
 }
 
 #[derive(Deserialize)]
-struct ProjektArgs {
+struct DateiArgs {
     datei: String,
 }
 
 #[derive(Deserialize)]
-struct ProjektSpeichernArgs {
+struct AblegenArgs {
     name: String,
     session: Value,
     #[serde(default)]
@@ -344,13 +344,26 @@ pub async fn ausfuehren(z: Geteilt, name: &str, a: Value) -> BefehlErgebnis<Valu
             blocking(move || json(projekte::liste(&z.konfig.projekte(), &vorlagensuche(&z))?)).await
         }
         "projekt_laden" => {
-            let a: ProjektArgs = args(a)?;
+            let a: DateiArgs = args(a)?;
             blocking(move || projekte::laden(&z.konfig.projekte(), &a.datei)).await
         }
         "projekt_speichern" => {
-            let a: ProjektSpeichernArgs = args(a)?;
+            let a: AblegenArgs = args(a)?;
             blocking(move || {
                 json(projekte::speichern(&z.konfig.projekte(), &a.name, &a.session, a.ueberschreiben)?)
+            })
+            .await
+        }
+        "uebersichten_liste" => blocking(move || json(uebersichten::liste(&z.konfig.uebersichten())?)).await,
+        "uebersicht_laden" => {
+            let a: DateiArgs = args(a)?;
+            blocking(move || uebersichten::laden(&z.konfig.uebersichten(), &a.datei)).await
+        }
+        "uebersicht_speichern" => {
+            let a: AblegenArgs = args(a)?;
+            blocking(move || {
+                let ordner = z.konfig.uebersichten();
+                json(uebersichten::speichern(&ordner, &a.name, &a.session, a.ueberschreiben)?)
             })
             .await
         }

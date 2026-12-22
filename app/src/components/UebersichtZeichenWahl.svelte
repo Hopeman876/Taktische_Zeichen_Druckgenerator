@@ -1,36 +1,46 @@
 <script lang="ts">
   // Zeichenauswahl am Telefon: grosse Kacheln, mehrere Zeichen in der Reihenfolge des Antippens.
-  import type { Richtung } from "../lib/uebersicht";
+  import { RICHTUNGEN } from "../lib/uebersicht";
   import { uebersicht } from "../lib/uebersicht.svelte";
   import {
     gruppen,
     gruppenTitel,
     LAYOUT_FILTER,
     standFilter,
+    zeichenIds,
     type LayoutFilter,
     type StandFilter,
   } from "../lib/uebersichtListe";
   import LayoutMarke from "./LayoutMarke.svelte";
+  import UebersichtAusblenden from "./UebersichtAusblenden.svelte";
   import UebersichtBild from "./UebersichtBild.svelte";
   import UebersichtDialog from "./UebersichtDialog.svelte";
   import UebersichtVorlagen from "./UebersichtVorlagen.svelte";
 
   let { schliessen, projekte }: { schliessen: () => void; projekte: () => void } = $props();
 
-  const RICHTUNGEN: { id: Richtung; label: string }[] = [
-    { id: "oben", label: "nach oben" },
-    { id: "unten", label: "nach unten" },
-    { id: "rechts", label: "nach rechts" },
-  ];
-
   const ziel = uebersicht.ziel!;
   let stand = $state<StandFilter>("alle");
   let layout = $state<LayoutFilter>("alle");
   let suche = $state("");
   let gewaehlt = $state<string[]>([]);
-  let richtung = $state<Richtung>("oben");
   let vorlagen = $state(false);
   const liste = $derived(gruppen(stand, layout, suche, "kategorie"));
+
+  // Ausgeblendete Zeichen lassen sich nicht einsetzen: beim Wechsel nichts ausgewaehlt lassen
+  function standWaehlen(neu: StandFilter): void {
+    if ((neu === "ausgeblendet") !== (stand === "ausgeblendet")) gewaehlt = [];
+    stand = neu;
+  }
+
+  // Gerade ausgeblendete oder eingeblendete Zeichen aus der Auswahl nehmen
+  $effect(() => {
+    const da = gewaehlt.filter((id) => {
+      const e = uebersicht.eintraege.get(id);
+      return !!e && uebersicht.ausgeblendet(e.zeichen) === (stand === "ausgeblendet");
+    });
+    if (da.length < gewaehlt.length) gewaehlt = da;
+  });
 
   function tippen(id: string): void {
     gewaehlt = gewaehlt.includes(id) ? gewaehlt.filter((x) => x !== id) : [...gewaehlt, id];
@@ -39,7 +49,7 @@
   function einsetzen(): void {
     const ids = $state.snapshot(gewaehlt);
     schliessen();
-    void uebersicht.einsetzen(ids, ...ziel, richtung);
+    void uebersicht.einsetzen(ids, ...ziel);
   }
 </script>
 
@@ -56,9 +66,10 @@
   </div>
   <div class="segment" role="group" aria-label="Stand">
     {#each standFilter(layout) as x (x.id)}
-      <button class:aktiv={stand === x.id} aria-pressed={stand === x.id} onclick={() => (stand = x.id)}>{x.label} {x.anzahl}</button>
+      <button class:aktiv={stand === x.id} aria-pressed={stand === x.id} onclick={() => standWaehlen(x.id)}>{x.label} {x.anzahl}</button>
     {/each}
   </div>
+  <UebersichtAusblenden bind:stand={() => stand, standWaehlen} ids={zeichenIds(liste)} auswahl={gewaehlt} />
 {/snippet}
 
 <UebersichtDialog titel="Zeichen für Spalte {ziel[1] + 1}, Zeile {ziel[0] + 1}" {schliessen} {kopf} voll>
@@ -103,16 +114,16 @@
     {/each}
   </div>
   {#snippet knoepfe()}
-    {#if gewaehlt.length > 1}
+    {#if gewaehlt.length > 0}
       <label class="richtung">
-        <span>Weitere Zeichen</span>
-        <select bind:value={richtung}>
+        <span>Danach weiter</span>
+        <select bind:value={uebersicht.richtung}>
           {#each RICHTUNGEN as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
         </select>
       </label>
     {/if}
     <button class="unten" onclick={schliessen}>Abbrechen</button>
-    <button class="primary unten los" onclick={einsetzen} disabled={gewaehlt.length === 0}>
+    <button class="primary unten los" onclick={einsetzen} disabled={gewaehlt.length === 0 || stand === "ausgeblendet"}>
       {gewaehlt.length > 1 ? `${gewaehlt.length} Zeichen einsetzen` : "Zeichen einsetzen"}
     </button>
   {/snippet}
