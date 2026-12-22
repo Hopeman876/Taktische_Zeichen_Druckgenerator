@@ -33,6 +33,15 @@
     /** Allgemeine Knoepfe oben rechts (Einstellungen, Abmelden, ?-Menue …). */
     knoepfe: Snippet;
   } = $props();
+
+  /** Mehr Kacheln passen nicht sinnvoll in eine Reihe; darueber geht es mit `SPALTEN_MEHRREIHIG` weiter. */
+  const SPALTEN_MAX = 4;
+  const SPALTEN_MEHRREIHIG = 3;
+
+  /** Spalten eines Abschnitts: moeglichst alle Kacheln in einer Reihe, keine wird allein breitgezogen. */
+  function spalten(anzahl: number): number {
+    return anzahl <= SPALTEN_MAX ? anzahl : SPALTEN_MEHRREIHIG;
+  }
 </script>
 
 <div class="start">
@@ -56,7 +65,7 @@
       {#each abschnitte as a, i (a.titel)}
         <section aria-labelledby="start-abschnitt-{i}">
           <h2 id="start-abschnitt-{i}">{a.titel}</h2>
-          <div class="karten">
+          <div class="karten" class:vier={a.karten.length === 4} style:--spalten={spalten(a.karten.length)}>
             {#each a.karten as k (k.titel)}
               <button class="karte" class:klein={a.klein} onclick={k.aktion}>
                 <picture class="bild">
@@ -84,7 +93,8 @@
     overflow: auto;
   }
   .inhalt {
-    max-width: 1280px;
+    /* Begrenzt, damit die Mauswege auf grossen Monitoren kurz bleiben */
+    max-width: 1600px;
     margin: 0 auto;
     padding: 24px 32px;
     display: flex;
@@ -140,12 +150,17 @@
     color: var(--text);
   }
   .karten {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(var(--spalten), minmax(0, 1fr));
     gap: 16px;
   }
+  /* Vier Kacheln brauchen Platz, sonst zwei Reihen zu je zwei */
+  @media (max-width: 1040px) {
+    .karten.vier {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
   .karte {
-    flex: 1 1 300px;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -155,18 +170,16 @@
     text-align: left;
     white-space: normal;
   }
-  .karte.klein {
-    flex-basis: 220px;
-  }
+  /* Bildhoehe folgt in Grenzen der Fensterhoehe, damit moeglichst alles auf eine Seite passt */
   .bild {
-    height: 210px;
+    height: clamp(170px, 23vh, 230px);
     padding: 12px;
     display: flex;
     justify-content: center;
     background: var(--bild-flaeche);
   }
   .klein .bild {
-    height: 160px;
+    height: clamp(140px, 18vh, 180px);
   }
   .bild img {
     max-width: 100%;
@@ -226,13 +239,12 @@
     nav :global(button) {
       min-height: 40px;
     }
-    .karten {
-      flex-direction: column;
+    .karten,
+    .karten.vier {
+      grid-template-columns: minmax(0, 1fr);
       gap: 8px;
     }
-    .karte,
-    .karte.klein {
-      flex: none;
+    .karte {
       flex-direction: row;
       align-items: center;
       gap: 12px;
