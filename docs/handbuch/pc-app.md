@@ -200,8 +200,9 @@ bleiben seine platzierten Zeichen auf dem Blatt.
 
 Unter **„Beschriftungen“** legst du Breite, Höhe, Stückzahl je Koffer, Abstand und Schriftgröße fest.
 Gedruckt werden sie mit Schnittrand auf DIN A4. Überschrift und Nummer kommen vom Übersichtsblatt.
-Eigentümer und Logo sind freiwillig und lassen sich für Blätter und Beschriftungen getrennt
-ausblenden. Als Logo eignet sich am besten eine SVG-Datei, bei Bildern gelten mindestens **300 DPI**.
+Nummer, Eigentümer und Logo sind freiwillig und lassen sich für Blätter und Beschriftungen getrennt
+ausblenden. Mit **„Aufteilung“** wählst du für alle Beschriftungen, ob das Logo links oder rechts und der
+Text links oder zentriert steht. Das geht mit und ohne Nummer. Als Logo eignet sich am besten eine SVG-Datei, bei Bildern gelten mindestens **300 DPI**.
 
 ### Exportieren und später weiterarbeiten
 

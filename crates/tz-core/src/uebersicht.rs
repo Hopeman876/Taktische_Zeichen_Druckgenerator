@@ -151,6 +151,20 @@ pub enum Darstellung {
     Dateiname,
 }
 
+/// Anordnung von Logo und Text auf einer seitlichen Beschriftung. Eine Nummer steht immer rechts,
+/// bei [`LabelLayout::LogoRechts`] links vom Logo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LabelLayout {
+    /// Logo links, Text linksbuendig daneben.
+    #[default]
+    LogoLinks,
+    /// Logo links, Text mittig auf der Beschriftung.
+    Zentriert,
+    /// Text linksbuendig, Logo rechts.
+    LogoRechts,
+}
+
 /// Woher die Zeichen einer Gruppe stammen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -236,6 +250,8 @@ pub struct Koffer {
     pub ueberschrift_farbe: String,
     /// Eigene Nummer; leer = "Koffer X von Y".
     pub nummer: String,
+    /// Nummer in der Kopfzeile des Uebersichtsblatts zeigen.
+    pub nummer_zeigen: bool,
     pub format: BlattFormat,
     pub querformat: bool,
     pub spalten: usize,
@@ -256,6 +272,7 @@ impl Default for Koffer {
             ueberschrift_pt: 22.0,
             ueberschrift_farbe: "#14337a".into(),
             nummer: String::new(),
+            nummer_zeigen: true,
             format: BlattFormat::A4,
             querformat: true,
             spalten: 7,
@@ -280,6 +297,8 @@ pub struct Beschriftung {
     /// Abstand zwischen zwei Beschriftungen auf dem Bogen.
     pub abstand_mm: f64,
     pub schrift_pt: f64,
+    pub layout: LabelLayout,
+    pub nummer_zeigen: bool,
     pub logo_zeigen: bool,
     pub eigentuemer_zeigen: bool,
 }
@@ -292,6 +311,8 @@ impl Default for Beschriftung {
             anzahl: 2,
             abstand_mm: 5.0,
             schrift_pt: 18.0,
+            layout: LabelLayout::default(),
+            nummer_zeigen: true,
             logo_zeigen: true,
             eigentuemer_zeigen: true,
         }
@@ -776,6 +797,11 @@ fn einpassen(face: &FontFace, text: &str, pt: f64, breite: f64, hoehe: f64) -> T
     TextBlock { gekuerzt: true, ..block(kleinste, zeilen) }
 }
 
+/// Breite der laengsten Zeile in mm.
+fn textbreite(b: &TextBlock, f: &FontFace) -> f64 {
+    b.zeilen.iter().map(|z| f.breite(z, b.groesse_mm)).fold(0.0, f64::max)
+}
+
 /// Schreibt einen Textblock ab Oberkante `y`; `x` je nach Anker links, mittig oder rechts.
 #[allow(clippy::too_many_arguments)]
 fn schreibe(
@@ -1114,32 +1140,26 @@ impl Bauer<'_> {
                 bilder.push(Bild::Grafik(p));
             }
         }
-        let platz = (geo.kopf.w * NUMMER_ANTEIL, geo.kopf.h);
+        let platz = (geo.kopf.w * NUMMER_ANTEIL, geo.kopf.h / 2.0);
+        // Nummer (fett) und Eigentuemer untereinander, was fehlt, belegt keinen Platz
         let nummer = u.nummer(index);
-        let (nr, nr_face) = self.text(
-            (&nummer, &u.schrift, true, NUMMER_PT * masse.schrift_faktor),
-            (platz.0, platz.1 / 2.0),
-            blatt,
-            wo,
-        )?;
-        let eigentuemer = Some(u.eigentuemer.trim()).filter(|e| !e.is_empty() && k.eigentuemer_zeigen);
-        let eig = match eigentuemer {
-            Some(e) => Some(self.text(
-                (e, &u.schrift, false, EIGENTUEMER_PT * masse.schrift_faktor),
-                (platz.0, platz.1 / 2.0),
-                blatt,
-                wo,
-            )?),
-            None => None,
-        };
-        let breite = |b: &TextBlock, f: &FontFace| {
-            b.zeilen.iter().map(|z| f.breite(z, b.groesse_mm)).fold(0.0, f64::max)
-        };
-        let block_w = breite(&nr, &nr_face).max(eig.as_ref().map_or(0.0, |(b, f)| breite(b, f)));
-        let y = mitte(nr.hoehe() + eig.as_ref().map_or(0.0, |(b, _)| b.hoehe()));
-        schreibe(svg, &nr, &nr_face, true, Rgb::SCHWARZ, rechts, y, Anker::Ende);
-        if let Some((b, f)) = &eig {
-            schreibe(svg, b, f, false, Rgb::SCHWARZ, rechts, y + nr.hoehe(), Anker::Ende);
+        let angaben = [
+            (nummer.as_str(), true, NUMMER_PT, k.nummer_zeigen),
+            (u.eigentuemer.trim(), false, EIGENTUEMER_PT, k.eigentuemer_zeigen),
+        ];
+        let mut block = Vec::new();
+        for (text, fett, pt, zeigen) in angaben {
+            if zeigen && !text.is_empty() {
+                let (b, f) =
+                    self.text((text, &u.schrift, fett, pt * masse.schrift_faktor), platz, blatt, wo)?;
+                block.push((b, f, fett));
+            }
+        }
+        let block_w = block.iter().map(|(b, f, _)| textbreite(b, f)).fold(0.0, f64::max);
+        let mut y = mitte(block.iter().map(|(b, _, _)| b.hoehe()).sum());
+        for (b, f, fett) in &block {
+            schreibe(svg, b, f, *fett, Rgb::SCHWARZ, rechts, y, Anker::Ende);
+            y += b.hoehe();
         }
         if !k.ueberschrift.trim().is_empty() {
             let w = rechts - block_w - TEILE_ABSTAND_MM - geo.kopf.x;
@@ -1242,7 +1262,7 @@ impl Bauer<'_> {
         Ok(seiten)
     }
 
-    /// Eine Beschriftung: Logo links, Ueberschrift mit Eigentuemer, Nummer rechts.
+    /// Eine Beschriftung: Logo, Ueberschrift mit Eigentuemer und Nummer nach [`LabelLayout`].
     fn beschriftung(
         &mut self,
         index: usize,
@@ -1257,27 +1277,33 @@ impl Bauer<'_> {
         let hoehe = r.h - 2.0 * LABEL_INNEN_MM;
         let mitte = |h: f64| r.y + (r.h - h) / 2.0;
         let mut links = r.x + TEILE_ABSTAND_MM;
-        let rechts = r.right() - TEILE_ABSTAND_MM;
+        let mut rechts = r.right() - TEILE_ABSTAND_MM;
         if let Some(g) = self.logo.clone().filter(|_| l.logo_zeigen) {
             let h = (r.h * LABEL_LOGO_HOEHE.0).min(LABEL_LOGO_HOEHE.1);
             let bild =
                 self.grafik(&g, &Rect::new(links, mitte(h), r.w * LABEL_LOGO_BREITE, h), blatt, "Logo");
             if let Bild::Grafik(mut p) = bild {
-                p.ziel.x = links;
-                links = p.ziel.right() + TEILE_ABSTAND_MM;
+                if l.layout == LabelLayout::LogoRechts {
+                    p.ziel.x = rechts - p.ziel.w;
+                    rechts = p.ziel.x - TEILE_ABSTAND_MM;
+                } else {
+                    p.ziel.x = links;
+                    links = p.ziel.right() + TEILE_ABSTAND_MM;
+                }
                 bilder.push(Bild::Grafik(p));
             }
         }
-        let nummer = u.nummer(index);
-        let (nr, nr_face) = self.text(
-            (&nummer, &u.schrift, true, (l.schrift_pt * LABEL_NUMMER).max(SCHRIFT_PT.0)),
-            (r.w * LABEL_NUMMER_ANTEIL, hoehe),
-            blatt,
-            wo,
-        )?;
-        schreibe(svg, &nr, &nr_face, true, Rgb::SCHWARZ, rechts, mitte(nr.hoehe()), Anker::Ende);
-        let nr_w = nr.zeilen.iter().map(|z| nr_face.breite(z, nr.groesse_mm)).fold(0.0, f64::max);
-        let w = rechts - nr_w - TEILE_ABSTAND_MM - links;
+        if l.nummer_zeigen {
+            let (b, f) = self.text(
+                (&u.nummer(index), &u.schrift, true, (l.schrift_pt * LABEL_NUMMER).max(SCHRIFT_PT.0)),
+                (r.w * LABEL_NUMMER_ANTEIL, hoehe),
+                blatt,
+                wo,
+            )?;
+            schreibe(svg, &b, &f, true, Rgb::SCHWARZ, rechts, mitte(b.hoehe()), Anker::Ende);
+            rechts -= textbreite(&b, &f) + TEILE_ABSTAND_MM;
+        }
+        let w = rechts - links;
 
         let eigentuemer = Some(u.eigentuemer.trim()).filter(|e| !e.is_empty() && l.eigentuemer_zeigen);
         let eig = match eigentuemer {
@@ -1294,14 +1320,22 @@ impl Bauer<'_> {
             "" => None,
             t => Some(self.text((t, &u.schrift, true, l.schrift_pt), (w, hoehe - eig_h), blatt, wo)?),
         };
+        let (x, anker) = if l.layout == LabelLayout::Zentriert {
+            // Mitte der Beschriftung; breiter Text rueckt so weit, dass er Logo und Nummer nicht beruehrt
+            let halb =
+                [&titel, &eig].into_iter().flatten().map(|(b, f)| textbreite(b, f)).fold(0.0, f64::max) / 2.0;
+            ((r.x + r.w / 2.0).min(rechts - halb).max(links + halb), Anker::Mitte)
+        } else {
+            (links, Anker::Start)
+        };
         let mut y = mitte(titel.as_ref().map_or(0.0, |(b, _)| b.hoehe()) + eig_h);
         if let Some((b, f)) = &titel {
             let farbe = Rgb::aus_hex(&k.ueberschrift_farbe).unwrap_or(Rgb::SCHWARZ);
-            schreibe(svg, b, f, true, farbe, links, y, Anker::Start);
+            schreibe(svg, b, f, true, farbe, x, y, anker);
             y += b.hoehe();
         }
         if let Some((b, f)) = &eig {
-            schreibe(svg, b, f, false, Rgb::SCHWARZ, links, y, Anker::Start);
+            schreibe(svg, b, f, false, Rgb::SCHWARZ, x, y, anker);
         }
         Ok(())
     }

@@ -77,7 +77,9 @@
         <span>{k.ueberschrift}</span>
       </div>
       <div class="nummer">
-        <b style:font-size="{12.5 * f}pt">{uebersicht.nummer(uebersicht.index)}</b>
+        {#if k.nummer_zeigen}
+          <b style:font-size="{12.5 * f}pt">{uebersicht.nummer(uebersicht.index)}</b>
+        {/if}
         {#if k.eigentuemer_zeigen && u.eigentuemer.trim()}
           <span style:font-size="{10 * f}pt">{u.eigentuemer}</span>
         {/if}

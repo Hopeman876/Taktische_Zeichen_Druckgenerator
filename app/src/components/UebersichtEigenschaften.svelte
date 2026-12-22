@@ -179,6 +179,14 @@
         oninput={(e) => uebersicht.blattAendern({ nummer: e.currentTarget.value }, "nummer")}
       />
     </label>
+    <label class="haken">
+      <input
+        type="checkbox"
+        checked={k.nummer_zeigen}
+        onchange={(e) => uebersicht.blattAendern({ nummer_zeigen: e.currentTarget.checked })}
+      />
+      Nummer auf diesem Blatt zeigen
+    </label>
     <label class="feld">
       <span>Format</span>
       <select value={k.format} onchange={(e) => uebersicht.blattAendern({ format: e.currentTarget.value as BlattFormat })}>
