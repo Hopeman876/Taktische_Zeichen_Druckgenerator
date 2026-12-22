@@ -86,6 +86,8 @@ jobs:
       contents: write
     env:
       VERSION: ${{ inputs.version }}
+      # Angezeigte Version (crates/tz-core/build.rs): beim Testbau leer -> mit Commit-Kennung
+      APP_VERSION: ${{ inputs.version }}
       GH_TOKEN: ${{ github.token }}
     defaults:
       run:

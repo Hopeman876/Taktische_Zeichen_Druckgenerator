@@ -262,7 +262,7 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
     dialog: "export",
     titel: "7. Exportieren",
     text:
-      "Erzeugt PDF-Einzelzeichen (für Druckereien), einen PDF-Schnittbogen auf A4 oder PNG-Dateien. " +
+      "Erzeugt PDF-Einzelzeichen (für Druckereien), einen PDF-Schnittbogen auf A4 oder PNG-Dateien (mit transparentem oder weißem Hintergrund). " +
       "Hinweise zum Export werden zusätzlich in „Hinweise.txt“ im Ausgabeordner gespeichert.",
   },
   {

@@ -117,6 +117,24 @@ fn png_export_has_correct_size_and_dpi() {
 }
 
 #[test]
+fn png_hintergrund_ist_transparent_oder_weiss() {
+    let fonts = Fonts::system();
+    for (weiss, erwartet) in [(false, [0, 0, 0, 0]), (true, [255, 255, 255, 255])] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut a = auftrag(dir.path(), ExportFormat::Png, Layout::S2);
+        a.config.export.png_hintergrund_weiss = weiss;
+        // Sonst liegt die Schnittlinie auf dem geprueften Eckpixel
+        a.schnittlinien = Some(false);
+        let bericht = exportiere(&a, &fonts, &GrafikCache::new(), &KeinFortschritt).unwrap();
+        // Erste Datei ist das Massblatt (immer weiss), danach die Zeichen
+        for datei in &bericht.dateien[1..] {
+            let img = image::open(datei).unwrap().to_rgba8();
+            assert_eq!(img.get_pixel(0, 0).0, erwartet, "{}", datei.display());
+        }
+    }
+}
+
+#[test]
 fn unreadable_templates_block_export_and_are_all_listed() {
     let dir = tempfile::tempdir().unwrap();
     let fonts = Fonts::system();
