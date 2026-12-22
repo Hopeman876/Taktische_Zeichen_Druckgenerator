@@ -126,6 +126,15 @@ PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe unte
   <img src="docs/bilder/schnittbogen.png" alt="Schnittbogen auf DIN A4" width="640">
 </p>
 
+**Sortierkoffer beschriften**
+- **Übersichtsblatt** je Koffer (DIN A4 bis A6): zeigt, welches Zeichen in welchem Fach liegt, aus einem oder
+  mehreren Projekten, S1 und S2 gemischt, per Drag & Drop angeordnet
+- Passende **seitliche Beschriftungen** mit Nummer („Koffer 1 von 3“), Eigentümer und Logo
+
+<p align="center">
+  <img src="docs/bilder/sortierkoffer.png" alt="Übersichtsblatt für einen Sortierkoffer" width="900">
+</p>
+
 **Spiele für die Ausbildung**
 - **Memory:** je Zeichen zwei Karten zum Ausschneiden – eine mit der Grafik, eine mit dem Namen
   (Bögen mit Grafik- und Textkarten wechseln sich ab)

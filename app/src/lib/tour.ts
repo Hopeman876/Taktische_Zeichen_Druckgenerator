@@ -28,6 +28,8 @@ export interface TourSchritt {
   appBereich?: AppBereich;
   /** Spielart, die der Schritt braucht (z. B. Bingo fuer die Online-Knoepfe). */
   spielart?: Spielart;
+  /** Schritt nur am PC oder nur im Telefon-Layout zeigen (ohne Angabe: beide). */
+  nur?: "pc" | "telefon";
   /** Schritt nur zeigen, wenn Online-Bingo verfuegbar ist (Web-Version mit ONLINE_BINGO). */
   nurOnlineBingo?: boolean;
   /** Schritt nur zeigen, wenn Online-Schiffe-versenken verfuegbar ist (Web-Version mit ONLINE_SCHIFFE). */
@@ -200,6 +202,7 @@ const SPIEL_SITZUNGEN: Omit<TourSchritt, "titel"> = {
 export type TourBereich =
   | "startseite"
   | "projekt"
+  | "uebersicht"
   | "einstellungen"
   | "export"
   | "spiele"
@@ -227,7 +230,8 @@ const STARTSEITE_SCHRITTE: TourSchritt[] = [
     startseite: true,
     titel: "Was möchtest du machen?",
     text:
-      "Oben beginnst du ein neues Projekt oder öffnest ein gespeichertes. Darunter erstellst du Spiele. " +
+      "Oben beginnst du ein neues Projekt, öffnest ein gespeichertes oder beschriftest deine Sortierkoffer. " +
+      "Darunter erstellst du Spiele. " +
       "Ist schon ein Projekt offen, bringt dich „Projekt fortsetzen“ dorthin zurück.",
   },
   HILFE_SCHRITT,
@@ -277,7 +281,9 @@ const PROJEKT_SCHRITTE: TourSchritt[] = ([
   {
     ziel: "projekt-dateien",
     titel: "6. Projekt speichern und öffnen",
-    text: "Speichere das Projekt als Datei, um später daran weiterzuarbeiten. „Projekt öffnen…“ lädt sie wieder.",
+    text:
+      "Speichere das Projekt, um später daran weiterzuarbeiten. „Projekt öffnen…“ lädt es wieder. Gespeicherte " +
+      "Projekte brauchst du auch, um deine Sortierkoffer zu beschriften.",
   },
   {
     ziel: "export",
@@ -290,6 +296,92 @@ const PROJEKT_SCHRITTE: TourSchritt[] = ([
     text: "Mit diesem Knopf kommst du jederzeit zurück. Dein Projekt bleibt dabei geöffnet.",
   },
 ] satisfies TourSchritt[]).map((s) => ({ ...s, startseite: false }));
+
+const UEBERSICHT_SCHRITTE: TourSchritt[] = [
+  {
+    ziel: null,
+    titel: "Sortierkoffer beschriften",
+    text:
+      "Hier erstellst du für jeden Koffer ein Übersichtsblatt, das zeigt, welches Zeichen in welchem Fach liegt. " +
+      "Dazu gibt es passende Beschriftungen für die Seiten der Koffer.",
+  },
+  {
+    ziel: "uebersicht-projekte",
+    nur: "pc",
+    titel: "Projekte hinzufügen",
+    text:
+      "Unter „Projekte…“ fügst du ein oder mehrere gespeicherte Projekte hinzu, auch S1 und S2 gemischt. " +
+      "Ihre Zeichen erscheinen dann in der Liste.",
+  },
+  {
+    ziel: "uebersicht-liste",
+    nur: "pc",
+    titel: "Zeichen einsetzen",
+    text:
+      "Zieh ein Zeichen aus der Liste auf das Blatt. Oder klicke zuerst auf eine Zelle und dann auf „Einsetzen“. " +
+      "Der grüne Haken zeigt, in welchem Koffer ein Zeichen schon liegt.",
+  },
+  {
+    ziel: "uebersicht-blatt",
+    nur: "pc",
+    titel: "Zeichen verschieben",
+    text:
+      "Zieh ein Zeichen an eine andere Stelle, belegte Zellen tauschen den Platz. Mit Strg oder einem " +
+      "aufgezogenen Rahmen wählst du mehrere aus und verschiebst sie gemeinsam. Entf entfernt sie vom Blatt.",
+  },
+  {
+    ziel: "uebersicht-blatt",
+    nur: "telefon",
+    titel: "Zelle antippen",
+    text: "Tippe auf eine Zelle. Eine leere füllst du mit einem Zeichen oder Text, eine belegte kannst du ändern.",
+  },
+  {
+    ziel: "uebersicht-telefon",
+    nur: "telefon",
+    titel: "Was möchtest du tun?",
+    text: "Hier unten steht, was ausgewählt ist, und die passenden Knöpfe dazu.",
+  },
+  {
+    ziel: "uebersicht-verlauf",
+    nur: "pc",
+    titel: "Rückgängig",
+    text: "Jeder Schritt lässt sich zurücknehmen, auch mit Strg + Z.",
+  },
+  {
+    ziel: "uebersicht-einstellungen",
+    nur: "pc",
+    titel: "Blatt einstellen",
+    text:
+      "Hier stellst du Überschrift, Format, Zeilen und Spalten ein, passend zu den Fächern in deinem Koffer. " +
+      "Darunter folgen Eigentümer und Logo. Ist eine Zelle ausgewählt, stehen ihre Einstellungen ganz oben.",
+  },
+  {
+    ziel: "uebersicht-koffer",
+    titel: "Mehrere Koffer",
+    text: "Jeder Koffer bekommt ein eigenes Blatt. Die Nummern „Koffer 1 von 3“ zählt das Programm selbst.",
+  },
+  {
+    ziel: "uebersicht-ansicht",
+    titel: "Seitliche Beschriftungen",
+    text: "Unter „Beschriftungen“ legst du Größe und Anzahl der Schilder für die Kofferseiten fest.",
+  },
+  {
+    ziel: "uebersicht-export",
+    nur: "pc",
+    titel: "Exportieren",
+    text:
+      "Erstellt Blätter und Beschriftungen als getrennte PDF-Dateien in einem neuen Ordner. Die Übersichtsdatei " +
+      "liegt dabei, damit du später weiterarbeiten kannst.",
+  },
+  {
+    ziel: "uebersicht-dateien",
+    nur: "telefon",
+    titel: "Menü",
+    text:
+      "Im Menü fügst du Projekte hinzu, stellst das Blatt ein, speicherst die Übersicht und exportierst Blätter " +
+      "und Beschriftungen als PDF.",
+  },
+];
 
 const EINSTELLUNGEN_SCHRITTE: TourSchritt[] = [
   {
@@ -370,6 +462,7 @@ export type Touren = Partial<Record<TourBereich, { name: string; schritte: TourS
 export const TOUREN: Touren = {
   startseite: { name: "Startseite", schritte: STARTSEITE_SCHRITTE },
   projekt: { name: "Projekt und Zeichen", schritte: PROJEKT_SCHRITTE },
+  uebersicht: { name: "Sortierkoffer beschriften", schritte: UEBERSICHT_SCHRITTE },
   einstellungen: { name: "Einstellungen", schritte: EINSTELLUNGEN_SCHRITTE },
   export: { name: "Export", schritte: EXPORT_SCHRITTE },
   spiele: { name: "Spiele drucken", schritte: SPIELE_SCHRITTE },

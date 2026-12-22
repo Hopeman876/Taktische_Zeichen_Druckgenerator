@@ -20,6 +20,7 @@ use tz_core::job::{self, ExportFormat, GrafikCache};
 use tz_core::katalog::{self, Kategorie, VorlageInfo};
 use tz_core::modus::{Modus, ModusInfo};
 use tz_core::spiel::{self, Spiel, SpielInfo, SpielZeichen, Spielart};
+use tz_core::uebersicht::{self, Aufbau, GrafikStatus, Uebersicht, UebersichtInfo, Vorlagensuche};
 
 /// Dateiname der Einstellungen im Datenordner.
 pub const EINSTELLUNGEN_DATEI: &str = "settings.json";
@@ -27,6 +28,8 @@ pub const EINSTELLUNGEN_DATEI: &str = "settings.json";
 const SPIEL_VORSCHAU_DPI: (f64, f64) = (30.0, 300.0);
 /// Aufloesung (min, max) der Massblatt-Vorschau in dpi.
 const MASSBLATT_DPI: (f64, f64) = (50.0, 300.0);
+/// Aufloesung (min, max) der Vorschau eines Uebersichtsblatts in dpi.
+const UEBERSICHT_DPI: (f64, f64) = (30.0, 300.0);
 /// Groesse (min, max) der Zeichen-Vorschau in px.
 const VORSCHAU_PX: (u32, u32) = (64, 2400);
 /// Groesse (min, max) der Miniaturen in px.
@@ -111,6 +114,8 @@ pub struct AppInfo {
     pub online_bingo: bool,
     /// Bietet der Server Online-Schiffe-versenken an? (Desktop-App: nie)
     pub online_schiffe: bool,
+    /// Vorgaben und Grenzen der Uebersichtsblaetter fuer Sortierkoffer.
+    pub uebersicht: UebersichtInfo,
 }
 
 /// Ordner, die eine Oberflaeche fuer `app_info` kennt.
@@ -137,6 +142,7 @@ pub fn app_info(plattform: Plattform, ordner: Ordner) -> AppInfo {
         standard_oberflaeche: Oberflaeche::default(),
         online_bingo: false,
         online_schiffe: false,
+        uebersicht: UebersichtInfo::neu(),
     }
 }
 
@@ -288,6 +294,56 @@ pub fn massblatt_vorschau(
     let (k, m) = job::massblatt_fuer(zeichen, config, fonts, cache).map_err(fehler)?;
     let png = massblatt::png(&m, &k, fonts, dpi.clamp(MASSBLATT_DPI.0, MASSBLATT_DPI.1)).map_err(fehler)?;
     Ok(MassblattAntwort { bild: data_url(&png), breite_mm: m.seite_w_mm, hoehe_mm: m.seite_h_mm })
+}
+
+/// Welche Seiten einer Uebersicht die Vorschau zeigt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UebersichtTeil {
+    Blaetter,
+    Beschriftungen,
+}
+
+/// Vorschau einer Seite der Uebersicht samt Hinweisen zu allen Seiten.
+#[derive(Serialize)]
+pub struct UebersichtVorschau {
+    /// PNG als Data-URL.
+    pub bild: String,
+    /// Anzahl Seiten des gewaehlten Teils.
+    pub seiten: usize,
+    pub breite_mm: f64,
+    pub hoehe_mm: f64,
+    pub hinweise: Vec<job::ZeichenHinweis>,
+}
+
+pub fn uebersicht_vorschau(
+    u: &Uebersicht,
+    suche: &Vorlagensuche,
+    teil: UebersichtTeil,
+    seite: usize,
+    dpi: f64,
+    fonts: &Fonts,
+    cache: &GrafikCache,
+) -> BefehlErgebnis<UebersichtVorschau> {
+    let aufbau = Aufbau::neu(u, suche, fonts, cache).map_err(fehler)?;
+    let seiten = match teil {
+        UebersichtTeil::Blaetter => &aufbau.blaetter,
+        UebersichtTeil::Beschriftungen => &aufbau.beschriftungen,
+    };
+    let s = seiten.get(seite).or(seiten.last()).ok_or("Die Übersicht hat keine Seiten")?;
+    let png = s.png(fonts, dpi.clamp(UEBERSICHT_DPI.0, UEBERSICHT_DPI.1)).map_err(fehler)?;
+    Ok(UebersichtVorschau {
+        bild: data_url(&png),
+        seiten: seiten.len(),
+        breite_mm: s.breite_mm,
+        hoehe_mm: s.hoehe_mm,
+        hinweise: aufbau.hinweise,
+    })
+}
+
+/// Sucht die Grafiken aller Zeichen einer Uebersicht (gefunden oder fehlend).
+pub fn uebersicht_pruefen(u: &Uebersicht, suche: &Vorlagensuche) -> Vec<GrafikStatus> {
+    uebersicht::pruefe_grafiken(u, suche)
 }
 
 /// Schriften-Check eines Vorlagenordners samt Text zum Speichern.

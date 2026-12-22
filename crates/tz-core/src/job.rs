@@ -186,11 +186,12 @@ pub(crate) fn schreibe_bericht(
     ordner: &Path,
     hinweise: &[ZeichenHinweis],
     zeitpunkt: &str,
+    position: &str,
 ) -> Result<PathBuf> {
     use std::fmt::Write;
     let mut text = String::new();
     let _ = writeln!(text, "{PROGRAMM} {VERSION} - Hinweise zum Export vom {zeitpunkt}");
-    let _ = writeln!(text, "Position = Zeile im Projekt\n");
+    let _ = writeln!(text, "Position = {position}\n");
     for h in hinweise {
         let _ = writeln!(text, "#{:<4} {:<40} {}", h.position, h.zeichen, h.hinweis.text);
     }
@@ -198,6 +199,9 @@ pub(crate) fn schreibe_bericht(
     std::fs::write(&pfad, text).map_err(|e| Error::io(&pfad, e))?;
     Ok(pfad)
 }
+
+/// Bedeutung der Positionsnummer in den Hinweisen eines Projekts bzw. Spiels.
+pub(crate) const POSITION_PROJEKT: &str = "Zeile im Projekt";
 
 /// Fortschrittsmeldung und Abbruch.
 pub trait Fortschritt: Sync {
@@ -532,7 +536,12 @@ pub fn exportiere(
     let bericht_datei = if hinweise.is_empty() {
         None
     } else {
-        Some(schreibe_bericht(&ordner, &hinweise, &jetzt.format("%d.%m.%Y %H:%M").to_string())?)
+        Some(schreibe_bericht(
+            &ordner,
+            &hinweise,
+            &jetzt.format("%d.%m.%Y %H:%M").to_string(),
+            POSITION_PROJEKT,
+        )?)
     };
     let dauer_ms = start.elapsed().as_millis();
     log::info!(

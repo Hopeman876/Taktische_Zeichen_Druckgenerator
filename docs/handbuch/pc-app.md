@@ -19,8 +19,8 @@ Zurück zur [Übersicht](README.md).
 Systemvoraussetzung: Windows 10 oder 11 (64 Bit).
 
 Jeder Bereich hat eine eigene kurze **Tour**. Sie startet, wenn du den Bereich zum ersten Mal
-öffnest: Startseite, Projekt und Zeichen, Einstellungen, Export und Spiele drucken. Mit „Tour
-beenden“ oder Escape brichst du sie ab; sie startet dann nicht noch einmal von selbst. Über das
+öffnest: Startseite, Projekt und Zeichen, Sortierkoffer beschriften, Einstellungen, Export und
+Spiele drucken. Mit „Tour beenden“ oder Escape brichst du sie ab; sie startet dann nicht noch einmal von selbst. Über das
 **?-Menü** rufst du jede Tour einzeln wieder auf, in den Dialogen über das **?** oben rechts.
 
 Die Touren zeigen jede Stelle mit Inhalt: Ist das Projekt leer, legen sie vorübergehend
@@ -39,6 +39,8 @@ Nach dem Start fragt die App: **„Was möchtest du machen?“**
   Zeichen im Projekt, fragt die App vorher nach.
 - **Projekt fortsetzen** erscheint, wenn schon Zeichen im Projekt sind, und führt dorthin zurück.
 - **Projekt öffnen** lädt eine gespeicherte Projektdatei.
+- **Sortierkoffer beschriften** erstellt Übersichtsblätter und seitliche Beschriftungen für deine
+  Koffer, siehe [Sortierkoffer beschriften](#sortierkoffer-beschriften).
 - **Memory**, **Schiffe versenken** und **Bingo** öffnen direkt das gewählte Spiel.
 
 Das Bild zeigt die Web-App. Dort gibt es zusätzlich **Online spielen**, in der PC-App dafür
@@ -118,6 +120,70 @@ Jeder Export landet in einem eigenen Unterordner mit Datum und Uhrzeit im Ausgab
 Zum Drucken bitte [Richtig drucken](vorlagen-und-druck.md#richtig-drucken) beachten
 (tatsächliche Größe, Maßblatt).
 
+## Sortierkoffer beschriften
+
+Für jeden Koffer mit fertigen Zeichen entsteht ein **Übersichtsblatt**, das zeigt, welches Zeichen in
+welchem Fach liegt. Dazu gibt es passende **Beschriftungen** für die Seiten der Koffer. Beides ist
+unabhängig von den PDF-Dateien der Zeichen selbst.
+
+<p align="center">
+  <img src="../bilder/sortierkoffer.png" alt="Bereich Sortierkoffer beschriften mit Zeichenliste, Übersichtsblatt und Einstellungen" width="900">
+</p>
+
+### Übersichtsblatt anlegen
+
+1. Auf der Startseite **„Sortierkoffer beschriften“** wählen.
+2. **„Projekte…“**: ein oder mehrere gespeicherte Projekte hinzufügen. In der PC-App wählst du die
+   Projektdateien (`*.tzdg.json`) aus deinen Exportordnern oder ziehst sie ins Fenster. Jedes Projekt
+   behält seine eigenen Druckeinstellungen, S1 und S2 dürfen gemischt sein.
+3. Rechts unter **„Blatt“** Überschrift, Format (DIN A4, A5 oder A6, hoch oder quer), Spalten und
+   Zeilen so einstellen, dass sie zu den Fächern passen. „Format und Raster für alle übernehmen“
+   überträgt das auf alle Koffer.
+4. Zeichen aus der Liste auf das Blatt ziehen. Oder eine Zelle anklicken und beim Zeichen
+   **„Einsetzen“** wählen. **„Automatisch füllen…“** setzt alle noch nicht platzierten Zeichen der
+   Reihe nach ein.
+5. Weitere Koffer mit **„+ Koffer“** anlegen. Die Nummer „Koffer 1 von 3“ zählt automatisch, du kannst
+   sie je Koffer überschreiben. Unter „Bezeichnung“ lässt sich „Koffer“ auf „Box“ umstellen.
+
+### Zeichen anordnen
+
+- **Verschieben:** Zeichen an die neue Stelle ziehen. Ist sie belegt, tauschen beide den Platz.
+- **Mehrere Zeichen:** mit Strg anklicken, mit der Maus einen Rahmen aufziehen oder „Mehrere wählen“
+  einschalten. Danach eines davon ziehen, alle bewegen sich mit.
+- **Entfernen:** Entf drücken oder das Zeichen zurück in die Liste ziehen.
+- **S1-Doppelschilder** brauchen zwei Zellen nebeneinander. Ist der Nachbar belegt, fragt die App, ob
+  er in die nächste freie Zelle rücken oder vom Blatt soll. Ein gerücktes Zeichen ist kurz orange
+  umrandet.
+- **Mehrfach einsetzen** ist erlaubt. In der Liste steht, wie oft und in welchem Koffer ein Zeichen
+  schon liegt.
+- **Verbinden** macht aus mehreren Zellen eine große, **Trennen** macht das rückgängig.
+- **Text:** In eine leere Zelle kannst du freien Text schreiben, unter ein Zeichen eine Beschriftung.
+  Schrift, Größe und Farbe sind einstellbar.
+- **Darstellung:** „nur Grafik“ (Standard) oder „wie exportiert“ mit Text und Schreiblinien, für das
+  ganze Blatt oder einzelne Zellen.
+- **„Rückgängig“** nimmt bis zu 80 Schritte zurück.
+
+Zeichen, die in keinem Projekt sind, ergänzt du mit **„+ Vorlagen“**. Entfernst du ein Projekt,
+bleiben seine platzierten Zeichen auf dem Blatt.
+
+### Seitliche Beschriftungen
+
+Unter **„Beschriftungen“** legst du Breite, Höhe, Stückzahl je Koffer, Abstand und Schriftgröße fest.
+Gedruckt werden sie mit Schnittrand auf DIN A4. Überschrift und Nummer kommen vom Übersichtsblatt.
+Eigentümer und Logo sind freiwillig und lassen sich für Blätter und Beschriftungen getrennt
+ausblenden. Als Logo eignet sich am besten eine SVG-Datei, bei Bildern gelten mindestens **300 DPI**.
+
+### Exportieren und später weiterarbeiten
+
+**„Exportieren…“** legt bei jedem Export einen neuen Ordner an, mit getrennten PDF-Dateien für
+Blätter und Beschriftungen und der Übersichtsdatei `*.tzdg-uebersicht.json`. Über **„Übersicht
+öffnen…“** lädst du sie später wieder und arbeitest weiter.
+
+Die Übersichtsdatei enthält alle Einstellungen, aber **nicht die Grafiken** der Zeichen. Die App sucht
+sie zuerst am bisherigen Ort, dann über Kategorie und Name im Vorlagenordner. Findet sie eine Grafik
+nicht, ist die Zelle rot umrandet und zeigt **„Grafik fehlt. Bitte prüfen!“** mit dem Dateinamen.
+Exportieren geht trotzdem, nach einem Hinweis.
+
 ## Einstellungen
 
 Knopf **„Einstellungen“**, mit Live-Vorschau. Drei Reiter:
@@ -149,6 +215,9 @@ Vorschau prüfen, als PDF ausgeben. Die Bedienung ist dieselbe wie in der
 | F5 | Vorlagen neu einlesen |
 | Esc | Dialog schließen |
 | Alt + ↑/↓ | Karte in der Spiele-Auswahl verschieben |
+| Strg + Z / Strg + Y | Sortierkoffer: Schritt zurücknehmen / wiederholen |
+| Entf | Sortierkoffer: ausgewählte Zellen leeren |
+| Pfeiltasten | Sortierkoffer: Auswahl auf dem Blatt bewegen |
 
 ## Dateien neben der EXE
 

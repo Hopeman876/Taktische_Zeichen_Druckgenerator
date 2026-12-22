@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import logo from "../src-tauri/icons/Logo.png";
   import Anmeldung from "./components/Anmeldung.svelte";
   import AuftragListe from "./components/AuftragListe.svelte";
   import EinstellungenDialog from "./components/EinstellungenDialog.svelte";
   import ExportDialog from "./components/ExportDialog.svelte";
+  import ProjektSpeichernDialog from "./components/ProjektSpeichernDialog.svelte";
+  import ProjektWahl from "./components/ProjektWahl.svelte";
   import MassblattAnsicht from "./components/MassblattAnsicht.svelte";
   import HilfeMenu from "./components/HilfeMenu.svelte";
   import KategorieBaum from "./components/KategorieBaum.svelte";
@@ -14,20 +17,29 @@
   import Startseite from "./components/Startseite.svelte";
   import Tour from "./components/Tour.svelte";
   import UeberDialog from "./components/UeberDialog.svelte";
+  import UebersichtSeite from "./components/UebersichtSeite.svelte";
   import Trenner from "./components/Trenner.svelte";
   import VorlagenGrid from "./components/VorlagenGrid.svelte";
   import Vorschau from "./components/Vorschau.svelte";
   import { api, aufAbmeldung, fehlerText, istWeb, zugang } from "./lib/api";
-  import { jsonOeffnen, jsonSpeichernUnter, ordnerWaehlen as ordnerDialog } from "./lib/plattform";
+  import { jsonOeffnen, jsonSpeichernUnter, ordnerWaehlen as ordnerDialog, PROJEKT_FILTER } from "./lib/plattform";
   import { spiel } from "./lib/spiel.svelte";
   import { store } from "./lib/store.svelte";
   import type { AppBereich, TourBereich, TourDialog } from "./lib/tour";
   import { touren } from "./lib/touren.svelte";
   import type { Layout, Session, Spielart } from "./lib/types";
+  import { uebersicht } from "./lib/uebersicht.svelte";
 
-  const PROJEKT_FILTER = [{ name: "Druckgenerator-Projekt", extensions: ["tzdg.json", "json"] }];
-
-  let dialog = $state<"einstellungen" | "export" | "spiel" | "ueber" | "schriften" | "massblatt" | null>(null);
+  type Dialog =
+    | "einstellungen"
+    | "export"
+    | "spiel"
+    | "ueber"
+    | "schriften"
+    | "massblatt"
+    | "projekt-oeffnen"
+    | "projekt-speichern";
+  let dialog = $state<Dialog | null>(null);
 
   // ---------------------------------------------------------------------------------------------
   // Schmale Bildschirme (Telefon): statt der Spalten ein Bereich mit Reitern.
@@ -123,10 +135,17 @@
       return "spiele";
     }
     if (dialog) return null;
+    if (uebersicht.offen) return "uebersicht";
     return store.startseite ? "startseite" : "projekt";
   });
   $effect(() => {
     if (bereich && !touren.aktiv && !touren.gesehen(bereich)) touren.starten(bereich);
+  });
+
+  /** Eine laufende Tour bestimmt, ob der Bereich „Sortierkoffer beschriften“ zu sehen ist. */
+  const uebersichtZeigen = $derived(touren.aktiv ? touren.aktiv === "uebersicht" : uebersicht.offen);
+  $effect(() => {
+    if (touren.aktiv === "uebersicht") return untrack(() => uebersicht.beispielZeigen(store.katalog));
   });
 
   /** Dialog, der vor der Tour offen war; `undefined` = keine Tour laeuft. */
@@ -211,6 +230,12 @@
     }
   }
 
+  /** F5: Vorlagen neu einlesen, beim Beschriften der Sortierkoffer auch fehlende Grafiken neu suchen. */
+  function neuEinlesen(): void {
+    void store.katalogNeuLaden();
+    if (uebersicht.offen) void uebersicht.pruefen();
+  }
+
   function layoutSetzen(l: Layout): void {
     if (!store.einstellungen) return;
     store.einstellungen.config.layout = l;
@@ -224,6 +249,10 @@
 
   async function projektSpeichern(): Promise<void> {
     if (!(await store.darfWechseln())) return;
+    if (istWeb) {
+      dialog = "projekt-speichern";
+      return;
+    }
     try {
       const pfad = await jsonSpeichernUnter(store.session(), "Projekt.tzdg.json", PROJEKT_FILTER);
       if (pfad) store.hinweis(`Projekt gespeichert: ${pfad}`);
@@ -232,28 +261,39 @@
     }
   }
 
-  /** Oeffnet eine Projektdatei; `true`, wenn sie geladen wurde. */
-  async function projektLaden(): Promise<boolean> {
-    if (!(await store.darfWechseln())) return false;
+  /** Oeffnet ein Projekt: aus einer Datei, in der Web-App aus der Liste des Servers. */
+  async function projektLaden(): Promise<void> {
+    if (!(await store.darfWechseln())) return;
     if (
       store.posten.length > 0 &&
       !(await store.bestaetigen("Projekt öffnen", "Das aktuelle Projekt wird ersetzt.", "Weiter"))
     )
-      return false;
+      return;
+    if (istWeb) {
+      dialog = "projekt-oeffnen";
+      return;
+    }
     try {
       const s = await jsonOeffnen<Session>(PROJEKT_FILTER);
-      if (!s) return false;
+      if (s) await projektUebernehmen(s, "");
+    } catch (e) {
+      store.fehler(`Projekt nicht lesbar: ${fehlerText(e)}`);
+    }
+  }
+
+  async function projektUebernehmen(s: Session, name: string): Promise<void> {
+    try {
       const mitConfig = await store.bestaetigen(
         "Druckeinstellungen",
         "Auch die Druckeinstellungen (Größen, Schrift, …) aus dem Projekt übernehmen?",
         "Übernehmen",
       );
       store.sessionUebernehmen(s, mitConfig);
+      store.projektName = name;
+      store.startseite = false;
       store.hinweis(`Projekt geladen: ${s.posten.length} Positionen`);
-      return true;
     } catch (e) {
       store.fehler(`Projekt nicht lesbar: ${fehlerText(e)}`);
-      return false;
     }
   }
 
@@ -267,10 +307,6 @@
 
   async function startNeu(): Promise<void> {
     if (await store.neuesProjekt()) store.startseite = false;
-  }
-
-  async function startProjekt(): Promise<void> {
-    if (await projektLaden()) store.startseite = false;
   }
 
   /** Spiele-Dialog direkt ueber der Startseite; nach dem Schliessen ist sie wieder da. */
@@ -313,13 +349,16 @@
       <span class="muted">Lade …</span>
     {/if}
   </div>
+{:else if uebersichtZeigen && uebersicht.u}
+  <UebersichtSeite {schmal} gesperrt={dialog !== null || touren.aktiv !== null} {hilfe} />
 {:else if store.startseite}
   <Startseite
     {appName}
     projektOffen={store.posten.length > 0 && (!touren.aktiv || touren.aktiv === "startseite")}
     projektFortsetzen={() => (store.startseite = false)}
     neuesProjekt={startNeu}
-    projektOeffnen={startProjekt}
+    projektOeffnen={projektLaden}
+    kofferBeschriften={() => uebersicht.oeffnen()}
     spielOeffnen={startSpiel}
     onlineSpielen={startOnline}
     {ordnerWaehlen}
@@ -469,6 +508,17 @@
   <UeberDialog schliessen={() => (dialog = null)} />
 {:else if dialog === "schriften"}
   <SchriftenDialog schliessen={() => (dialog = null)} />
+{:else if dialog === "projekt-oeffnen"}
+  <ProjektWahl
+    titel="Projekt öffnen"
+    schliessen={() => (dialog = null)}
+    uebernehmen={([g]) => {
+      dialog = null;
+      void projektUebernehmen(g.session, g.projekt.name);
+    }}
+  />
+{:else if dialog === "projekt-speichern"}
+  <ProjektSpeichernDialog schliessen={() => (dialog = null)} />
 {:else if dialog === "massblatt"}
   <MassblattAnsicht spec={store.beispielZeichen.spec} schliessen={() => (dialog = null)} />
 {/if}
@@ -479,7 +529,7 @@
 
 <Rueckfrage />
 
-<svelte:window onkeydown={(e) => e.key === "F5" && (e.preventDefault(), store.katalogNeuLaden())} />
+<svelte:window onkeydown={(e) => e.key === "F5" && (e.preventDefault(), neuEinlesen())} />
 
 <style>
   .laden {

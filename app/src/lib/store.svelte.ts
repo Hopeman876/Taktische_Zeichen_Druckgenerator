@@ -67,6 +67,8 @@ function normiereText(t: string | null): string | null {
 }
 
 class Store {
+  /** Name des geoeffneten oder gespeicherten Projekts (leer = noch keiner). */
+  projektName = $state("");
   info = $state<AppInfo | null>(null);
   einstellungen = $state<AppEinstellungen | null>(null);
   /** Nur lesend genutzt: $state.raw erspart Proxys fuer Tausende Vorlagen. */
@@ -585,6 +587,7 @@ class Store {
     this.posten = [];
     this.markiert = [];
     this.ansicht = null;
+    this.projektName = "";
     return true;
   }
 

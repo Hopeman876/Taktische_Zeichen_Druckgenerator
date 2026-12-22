@@ -52,6 +52,8 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
       Namen, Start nach Bestätigung der Leitung, mehrere Runden, Modus vor Ort/verteilt,
       Beamer-Ansicht, Geräte-Übernahme nur mit Zustimmung; Meldungs-Fenster mit Karte und
       Signalton, Markieren höchstens so oft wie gezogen
+- [x] Sortierkoffer beschriften: Übersichtsblätter und seitliche Beschriftungen aus mehreren Projekten,
+      Projekte der Web-App dauerhaft auf dem Server
 - [x] Katalog blendet Synology-Systemdateien aus (`@eaDir`, `SYNOFILE_THUMB_*`, `#recycle`)
 
 ## Als Nächstes (für Funktionsgleichheit mit v0.8.x)

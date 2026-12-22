@@ -23,12 +23,17 @@
     schritte: TourSchritt[];
   } = $props();
 
+  /** Unter dieser Fensterbreite liegt die Karte ueber die ganze Breite unten (wie das Telefon-Layout). */
+  const SCHMAL_PX = 760;
+
   // Schritte zu Funktionen, die es hier nicht gibt, fallen weg (einmal beim Start)
+  const startSchmal = window.innerWidth <= SCHMAL_PX;
   const onlineBingo = store.info?.online_bingo ?? false;
   const onlineSchiffe = store.info?.online_schiffe ?? false;
   const liste = $derived(
     alleSchritte.filter(
       (s) =>
+        (!s.nur || (s.nur === "telefon") === startSchmal) &&
         (!s.nurOnlineBingo || onlineBingo) &&
         (!s.nurOnlineSchiffe || onlineSchiffe) &&
         (!s.nurOnlineSpiel || onlineBingo || onlineSchiffe),
@@ -40,8 +45,6 @@
   /** Abstand der Karte zum Fensterrand. */
   const RAND_PX = 16;
   const KARTE_BREITE_PX = 380;
-  /** Unter dieser Fensterbreite liegt die Karte ueber die ganze Breite unten (wie das Telefon-Layout). */
-  const SCHMAL_PX = 760;
   const SCHMAL_RAND_PX = 8;
 
   /** Feldgroesse beim Bingo, fuer die die Beispielzeichen der Tour reichen. */

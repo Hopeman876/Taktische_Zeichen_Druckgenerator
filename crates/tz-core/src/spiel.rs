@@ -42,7 +42,7 @@ use crate::fonts::Fonts;
 use crate::geometry::Rect;
 use crate::job::{
     druckhinweis_svg, eindeutiger_ordner, schreibe_bericht, ExportBericht, Fortschritt, GrafikCache,
-    ZeichenHinweis, PROGRAMM, VERSION,
+    ZeichenHinweis, POSITION_PROJEKT, PROGRAMM, VERSION,
 };
 use crate::katalog::{BlankoArt, VorlageRef};
 use crate::modus::{GrafikPosition, Modus};
@@ -1100,7 +1100,12 @@ pub fn exportiere_spiel(
     let bericht_datei = if spiel.hinweise().is_empty() {
         None
     } else {
-        Some(schreibe_bericht(&ordner, spiel.hinweise(), &jetzt.format("%d.%m.%Y %H:%M").to_string())?)
+        Some(schreibe_bericht(
+            &ordner,
+            spiel.hinweise(),
+            &jetzt.format("%d.%m.%Y %H:%M").to_string(),
+            POSITION_PROJEKT,
+        )?)
     };
     let session = SpielSession { format: SESSION_FORMAT, version: SESSION_VERSION, auftrag };
     let session_datei = ordner.join(format!("{zeitstempel}_{kurz}_{anzahl}_Zeichen{SESSION_ENDUNG}"));

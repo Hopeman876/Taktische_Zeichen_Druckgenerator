@@ -14,7 +14,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use tz_befehle::{
     fehler, AppEinstellungen, AppInfo, BefehlErgebnis as CmdResult, MassblattAntwort, Ordner, Plattform,
-    SpielRasterAntwort, SpielVorschauAntwort, VorschauAntwort, EINSTELLUNGEN_DATEI,
+    SpielRasterAntwort, SpielVorschauAntwort, UebersichtTeil, UebersichtVorschau, VorschauAntwort,
+    EINSTELLUNGEN_DATEI,
 };
 use tz_core::beispiele::BEISPIEL_ORDNER;
 use tz_core::compose::ZeichenSpec;
@@ -26,6 +27,7 @@ use tz_core::job::{
 };
 use tz_core::katalog::{self, Kategorie, VorlageInfo, VorlageRef};
 use tz_core::spiel::{self, SpielAuftrag, SpielZeichen, Spielart};
+use tz_core::uebersicht::{self, GrafikStatus, Uebersicht, UebersichtAuftrag, Vorlagensuche};
 
 /// Standard-Ordnernamen (kompatibel zur portablen Python-Version).
 const VORLAGEN_ORDNER: &str = "Taktische_Zeichen_Grafikvorlagen";
@@ -143,6 +145,52 @@ async fn spiel_exportieren(
     blocking(move || {
         let fortschritt = EventFortschritt { app, abbruch };
         spiel::exportiere_spiel(&auftrag, &fonts, &cache, &fortschritt).map_err(fehler)
+    })
+    .await
+}
+
+/// Am PC gelten gespeicherte Pfade ueberall, sonst zaehlen Kategorie und Name in `ordner`.
+fn vorlagensuche(ordner: PathBuf) -> Vorlagensuche {
+    Vorlagensuche { ordner, weitere: Vec::new(), nur_in_ordnern: false }
+}
+
+#[tauri::command]
+async fn uebersicht_pruefen(uebersicht: Uebersicht, ordner: PathBuf) -> CmdResult<Vec<GrafikStatus>> {
+    blocking(move || Ok(tz_befehle::uebersicht_pruefen(&uebersicht, &vorlagensuche(ordner)))).await
+}
+
+#[tauri::command]
+async fn uebersicht_vorschau(
+    state: State<'_, AppState>,
+    uebersicht: Uebersicht,
+    ordner: PathBuf,
+    teil: UebersichtTeil,
+    seite: usize,
+    dpi: f64,
+) -> CmdResult<UebersichtVorschau> {
+    let fonts = state.fonts();
+    let cache = state.cache.clone();
+    blocking(move || {
+        let suche = vorlagensuche(ordner);
+        tz_befehle::uebersicht_vorschau(&uebersicht, &suche, teil, seite, dpi, &fonts, &cache)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn uebersicht_exportieren(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    auftrag: UebersichtAuftrag,
+) -> CmdResult<ExportBericht> {
+    let fonts = state.fonts();
+    let cache = state.cache.clone();
+    let abbruch = state.abbruch.clone();
+    abbruch.store(false, Ordering::Relaxed);
+    blocking(move || {
+        let fortschritt = EventFortschritt { app, abbruch };
+        let suche = vorlagensuche(auftrag.vorlagen_ordner.clone());
+        uebersicht::exportiere(&auftrag, &suche, &fonts, &cache, &fortschritt).map_err(fehler)
     })
     .await
 }
@@ -374,6 +422,9 @@ pub fn run() {
             spiel_vorschau,
             massblatt_vorschau,
             spiel_exportieren,
+            uebersicht_pruefen,
+            uebersicht_vorschau,
+            uebersicht_exportieren,
             katalog_laden,
             beispiel_zeichen,
             schriften,

@@ -3,6 +3,7 @@
   // Neue Funktion = neuer Eintrag in `zeichenKarten` bzw. `spielKarten` samt Bild in assets/start.
   import type { Snippet } from "svelte";
   import bildBingo from "../assets/start/bingo.webp";
+  import bildKoffer from "../assets/start/koffer.webp";
   import bildDrucken from "../assets/start/drucken.webp";
   import bildFortsetzen from "../assets/start/fortsetzen.webp";
   import bildMemory from "../assets/start/memory.webp";
@@ -23,6 +24,7 @@
     projektFortsetzen,
     neuesProjekt,
     projektOeffnen,
+    kofferBeschriften,
     spielOeffnen,
     onlineSpielen,
     ordnerWaehlen,
@@ -37,6 +39,7 @@
     projektFortsetzen: () => void;
     neuesProjekt: () => void;
     projektOeffnen: () => void;
+    kofferBeschriften: () => void;
     spielOeffnen: (art: Spielart) => void;
     onlineSpielen: () => void;
     ordnerWaehlen: () => void;
@@ -69,6 +72,12 @@
       text: "Ein gespeichertes Projekt laden und dort weitermachen.",
       bild: bildProjekt,
       aktion: projektOeffnen,
+    },
+    {
+      titel: "Sortierkoffer beschriften",
+      text: "Übersichtsblatt und seitliche Beschriftungen für deine Koffer erstellen.",
+      bild: bildKoffer,
+      aktion: kofferBeschriften,
     },
   ]);
 

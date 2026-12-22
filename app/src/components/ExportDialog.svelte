@@ -127,6 +127,11 @@
     try {
       await api.jsonSpeichern(pfad, store.session());
       sessionDatei = pfad;
+      // Web-App: Exporte werden nach einiger Zeit geloescht, das Projekt bleibt in der Liste
+      if (istWeb) {
+        store.projektName ||= ordnername;
+        await api.projektSpeichern(store.projektName, store.session(), false);
+      }
     } catch (e) {
       sessionFehler = fehlerText(e);
     }
@@ -265,7 +270,8 @@
             <button class="link" onclick={() => exportOeffnen(sessionDatei!)}>{sessionDatei.split(/[\\/]/).pop()}</button>
             (zum späteren Wiederöffnen mit „Projekt öffnen…“)
           </div>
-        {:else if sessionFehler}
+        {/if}
+        {#if sessionFehler}
           <div class="hinweis fehler">Projekt konnte nicht gespeichert werden: {sessionFehler}</div>
         {/if}
         {#if bericht.hinweise.length > 0}

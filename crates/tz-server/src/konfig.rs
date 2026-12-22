@@ -128,6 +128,11 @@ impl Konfig {
         self.daten.join("exporte")
     }
 
+    /// Ordner der dauerhaft gespeicherten Projektdateien (`*.tzdg.json`).
+    pub fn projekte(&self) -> PathBuf {
+        self.daten.join("projekte")
+    }
+
     /// Datenbankdatei im Datenordner (jeder Server hat seine eigene).
     pub fn datenbank(&self, datei: &str) -> PathBuf {
         self.daten.join(datei)
