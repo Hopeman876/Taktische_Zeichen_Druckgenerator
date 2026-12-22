@@ -326,6 +326,9 @@ export interface SchriftExport {
 
 export type BlattFormat = "a4" | "a5" | "a6";
 /** „dateiname“: nur Grafik, dazu der Dateiname als aenderbarer Text der Zelle. */
+/** Anordnung von Logo und Text auf einer seitlichen Beschriftung. */
+export type LabelLayout = "logo_links" | "zentriert" | "logo_rechts";
+
 export type Darstellung = "grafik" | "exportiert" | "dateiname";
 /** Projekt, entferntes Projekt mit behaltenen Zeichen oder aus den Vorlagen ergaenzt. */
 export type Herkunft = "projekt" | "entfernt" | "vorlagen";
@@ -367,6 +370,7 @@ export interface Koffer {
   ueberschrift_farbe: string;
   /** Leer = automatisch („Koffer 1 von 3“). */
   nummer: string;
+  nummer_zeigen: boolean;
   format: BlattFormat;
   querformat: boolean;
   spalten: number;
@@ -386,6 +390,8 @@ export interface Beschriftung {
   anzahl: number;
   abstand_mm: number;
   schrift_pt: number;
+  layout: LabelLayout;
+  nummer_zeigen: boolean;
   logo_zeigen: boolean;
   eigentuemer_zeigen: boolean;
 }

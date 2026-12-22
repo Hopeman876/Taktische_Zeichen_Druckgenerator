@@ -10,8 +10,8 @@ use tz_core::fonts::Fonts;
 use tz_core::job::{GrafikCache, KeinFortschritt};
 use tz_core::katalog::{BlankoArt, VorlageRef};
 use tz_core::uebersicht::{
-    exportiere, pdf, pruefe_grafiken, Aufbau, BlattFormat, Darstellung, Koffer, Uebersicht,
-    UebersichtAuftrag, UebersichtProjekt, UebersichtZeichen, Vorlagensuche, Zelle, GRAFIK_FEHLT,
+    exportiere, pdf, pruefe_grafiken, Aufbau, Beschriftung, BlattFormat, Darstellung, Koffer, LabelLayout,
+    Uebersicht, UebersichtAuftrag, UebersichtProjekt, UebersichtZeichen, Vorlagensuche, Zelle, GRAFIK_FEHLT,
 };
 use tz_core::Modus;
 
@@ -307,4 +307,54 @@ fn nummer_automatisch_oder_eigene() {
     u.bezeichnung = "Box".into();
     u.koffer[1].nummer = " B7 ".into();
     assert_eq!((u.nummer(0), u.nummer(1)), ("Box 1 von 3".to_string(), "B7".to_string()));
+}
+
+#[test]
+fn aufteilung_der_beschriftung_mit_und_ohne_nummer() {
+    const DPI: f64 = 100.0;
+    let dir = tempfile::tempdir().unwrap();
+    let fonts = fonts();
+    let mut u = Uebersicht::default();
+    let b64 = base64::engine::general_purpose::STANDARD.encode(SVG_VORLAGE);
+    u.logo = Some(format!("data:image/svg+xml;base64,{b64}"));
+    let bild = |u: &Uebersicht| {
+        let b = Aufbau::neu(u, &suche(dir.path()), &fonts, &GrafikCache::new()).unwrap();
+        b.beschriftungen[0].png(&fonts, DPI).unwrap()
+    };
+    // Bogenrand 10 mm; Logo 6 mm neben dem linken bzw. rechten Rand der ersten Beschriftung
+    let (rand, l) = (10.0, u.beschriftung);
+    let y = rand + l.hoehe_mm / 2.0;
+    let rot = [227, 6, 19];
+    for layout in [LabelLayout::LogoLinks, LabelLayout::Zentriert, LabelLayout::LogoRechts] {
+        u.beschriftung.layout = layout;
+        let bilder = [true, false].map(|nummer_zeigen| {
+            u.beschriftung.nummer_zeigen = nummer_zeigen;
+            bild(&u)
+        });
+        assert_ne!(bilder[0], bilder[1], "{layout:?}: Nummer");
+        for png in &bilder {
+            let links = pixel(png, DPI, rand + 6.0, y) == rot;
+            let rechts = pixel(png, DPI, rand + l.breite_mm - 6.0, y) == rot;
+            assert_eq!(
+                (links, rechts),
+                if layout == LabelLayout::LogoRechts { (false, true) } else { (true, false) }
+            );
+        }
+    }
+
+    // Zentriert: Farbiger Text liegt gleich weit links und rechts der Mitte
+    u.beschriftung = Beschriftung { layout: LabelLayout::Zentriert, nummer_zeigen: false, ..u.beschriftung };
+    u.koffer[0].ueberschrift = "HHHH".into();
+    let png = resvg::tiny_skia::Pixmap::decode_png(&bild(&u)).unwrap();
+    let px = |mm: f64| (mm / 25.4 * DPI) as u32;
+    let belegt: Vec<u32> = (px(rand + 50.0)..px(rand + 110.0))
+        .filter(|x| (px(rand + 5.0)..px(rand + 25.0)).any(|y| png.pixel(*x, y).unwrap().red() < 128))
+        .collect();
+    let mitte = f64::from(belegt[0] + belegt[belegt.len() - 1]) / 2.0 / DPI * 25.4;
+    assert!((mitte - (rand + l.breite_mm / 2.0)).abs() < 0.5, "Mitte bei {mitte}");
+
+    // Aeltere Dateien ohne die Felder sehen aus wie bisher
+    let alt: Uebersicht = serde_json::from_str(r#"{"koffer":[{}],"beschriftung":{}}"#).unwrap();
+    assert!(alt.beschriftung.nummer_zeigen && alt.koffer[0].nummer_zeigen);
+    assert_eq!(alt.beschriftung.layout, LabelLayout::LogoLinks);
 }

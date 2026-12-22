@@ -1,6 +1,6 @@
 <script lang="ts">
   // Seitliche Beschriftungen der Koffer: Masse, Texte und genaue Vorschau der DIN-A4-Seiten.
-  import type { Beschriftung } from "../lib/types";
+  import type { Beschriftung, LabelLayout } from "../lib/types";
   import { uebersicht } from "../lib/uebersicht.svelte";
   import UebersichtSeiten from "./UebersichtSeiten.svelte";
   import ZahlFeld from "./ZahlFeld.svelte";
@@ -42,6 +42,18 @@
       <label class="feld">
         <span>Schriftgröße (pt)</span>
         <ZahlFeld wert={b.schrift_pt} min={info.schrift_pt[0]} max={info.schrift_pt[1]} setze={(x) => setze({ schrift_pt: x }, "b.schrift")} />
+      </label>
+      <label class="spalte">
+        <span>Aufteilung</span>
+        <select value={b.layout} onchange={(e) => setze({ layout: e.currentTarget.value as LabelLayout })}>
+          <option value="logo_links">Logo links, Text links</option>
+          <option value="zentriert">Logo links, Text zentriert</option>
+          <option value="logo_rechts">Text links, Logo rechts</option>
+        </select>
+      </label>
+      <label class="haken">
+        <input type="checkbox" checked={b.nummer_zeigen} onchange={(e) => setze({ nummer_zeigen: e.currentTarget.checked })} />
+        Nummer zeigen („{uebersicht.nummer(0)}“)
       </label>
       <label class="haken">
         <input type="checkbox" checked={b.eigentuemer_zeigen} onchange={(e) => setze({ eigentuemer_zeigen: e.currentTarget.checked })} />
