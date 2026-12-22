@@ -252,7 +252,8 @@ const PROJEKT_SCHRITTE: TourSchritt[] = ([
     titel: "2. Vorlagen",
     text:
       "Die Zeichen der gewählten Kategorie. Ein Klick zeigt eine Vorlage groß in der Vorschau – sie landet " +
-      "dabei noch nicht im Projekt. Mit dem Regler (oder Strg + Mausrad) änderst du die Größe der Bilder.",
+      "dabei noch nicht im Projekt. Hakst du mehrere an, fügst du sie unten " +
+      "gemeinsam hinzu. Mit dem Regler (oder Strg + Mausrad) änderst du die Größe der Bilder.",
   },
   {
     ziel: "vorschau",

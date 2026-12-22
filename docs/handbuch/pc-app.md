@@ -62,6 +62,12 @@ links zurück; das Projekt bleibt dabei geöffnet.
    mehrfach mit unterschiedlichem Text im Projekt stehen.
 5. **Exportieren:** Format wählen und exportieren (siehe unten).
 
+**Mehrere Zeichen auf einmal hinzufügen:** Hake die gewünschten Vorlagen oben links auf der Kachel an
+und klicke unten auf **„… hinzufügen“**. Strg + Klick auf eine Kachel hakt sie ebenfalls an,
+Umschalt + Klick alle Vorlagen dazwischen. Die Auswahl bleibt erhalten, wenn du die Kategorie wechselst
+oder suchst. Die Zeichen kommen mit dem Standard-Modus und Anzahl 1 ins Projekt. **„Alle hinzufügen“**
+nimmt alle gerade angezeigten Vorlagen.
+
 **Viele Zeichen auf einmal ändern:** Im Projekt mit den Checkboxen einzelne Zeichen, ganze
 Kategorien oder alles auswählen und Modus, Text oder Anzahl gemeinsam ändern.
 

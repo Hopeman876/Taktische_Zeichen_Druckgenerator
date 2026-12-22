@@ -171,11 +171,15 @@ Dateiformat (`tzdg-session`) heißt sie weiter Auftrag bzw. Session, damit alte 
 Zustand in `app/src/lib/store.svelte.ts`. Die Vorschau zeigt genau eine `Ansicht`:
 
 - `vorlage`: Katalog-Vorlage mit Entwurfs-Parametern (Standard-Modus, Anzahl 1). „Hinzufügen“ legt
-  einen Posten an; die Ansicht bleibt, damit dieselbe Vorlage erneut mit anderem Text folgen kann.
+  einen Posten an; die Ansicht bleibt, damit dieselbe Vorlage erneut mit anderem Text folgen kann. Am
+  Telefon wechselt der Reiter danach zurück zu den Vorlagen.
 - `posten`: ein Auftragseintrag. Bearbeitet wird ein Entwurf; erst „Änderung speichern“ schreibt ihn
   zurück. „Als neu hinzufügen“ legt eine Kopie mit dem Entwurf an.
 - `mehrfach`: ab zwei angehakten Posten („Checkbox gewinnt“). Je Feld `gemischt` (unterschiedliche
   Werte, grau) und `geaendert`; gespeichert werden nur geänderte Felder.
+
+Im Katalog angehakte Vorlagen (`vorlagenMarkiert`) sind davon unabhängig: Sie ändern die Ansicht nicht
+und kommen gemeinsam mit Standard-Parametern ins Projekt.
 
 Jeder Wechsel läuft über `darfWechseln()` (Rückfrage Speichern/Verwerfen/Zurück). Der Auftrag wird über
 `gruppiere()` als Kategorienbaum angezeigt; `postenSortiert` (Anzeige-Reihenfolge) ist auch die

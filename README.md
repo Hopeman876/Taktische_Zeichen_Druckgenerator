@@ -100,6 +100,7 @@ PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe unte
 - Vorlagen-Ordner mit beliebig vielen Kategorien und Unterordnern, Suche und zoombare Vorschaubilder
 - Klick auf eine Vorlage zeigt das fertige Zeichen groß in der **Live-Vorschau** – erst „Hinzufügen“
   legt es ins Projekt
+- Mehrere Vorlagen anhaken und gemeinsam hinzufügen
 - Sieben Beschriftungs-Modi (siehe unten), Anzahl der Kopien pro Zeichen
 - Dasselbe Zeichen mehrfach mit unterschiedlichem Text, z.B. für mehrere Ortsverbände
 
