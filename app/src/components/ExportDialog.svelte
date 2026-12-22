@@ -26,8 +26,15 @@
     { id: "png", label: "PNG – Einzeldateien", info: "Rasterbild pro Zeichen in der eingestellten Auflösung." },
   ];
 
+  /** Auswahl nur beim PNG-Format; `weiss` entspricht `export.png_hintergrund_weiss`. */
+  const PNG_HINTERGRUENDE: { weiss: boolean; label: string; info: string }[] = [
+    { weiss: false, label: "Transparent", info: "Zum Weiterverwenden, z.B. in Dokumenten oder Karten." },
+    { weiss: true, label: "Weiß", info: "Wenn ein Programm oder Druckdienst transparente Bereiche falsch (z.B. schwarz) darstellt." },
+  ];
+
   let format = $state<ExportFormat>(store.einstellungen?.export_format ?? "pdf_einzel");
   let schnittlinien = $state(store.config.export.schnittlinien);
+  let pngWeiss = $state(store.config.export.png_hintergrund_weiss);
   let aufteilen = $state(false);
   let proDatei = $state(100);
   let laeuft = $state(false);
@@ -77,6 +84,7 @@
   async function starten(): Promise<void> {
     if (!store.einstellungen) return;
     store.einstellungen.export_format = format;
+    if (format === "png") store.config.export.png_hintergrund_weiss = pngWeiss;
     store.speichern();
     const auftrag: ExportAuftrag = {
       // Reihenfolge wie in der Auftragsliste angezeigt (nach Kategorien gruppiert)
@@ -162,6 +170,18 @@
           </label>
         {/each}
       </div>
+
+      {#if format === "png"}
+        <fieldset class="hintergrund" disabled={laeuft}>
+          <legend>Hintergrund der PNG-Dateien</legend>
+          {#each PNG_HINTERGRUENDE as h (h.weiss)}
+            <label class="format" class:aktiv={pngWeiss === h.weiss}>
+              <input type="radio" name="png-hintergrund" value={h.weiss} bind:group={pngWeiss} />
+              <span><strong>{h.label}</strong><br /><span class="muted">{h.info}</span></span>
+            </label>
+          {/each}
+        </fieldset>
+      {/if}
 
       {#if blockiert.length > 0}
         <div class="hinweis fehler">
@@ -341,6 +361,19 @@
     border-color: var(--accent);
     background: var(--accent-soft);
   }
+  .hintergrund {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-width: 0;
+  }
+  .hintergrund legend {
+    padding: 0 0 4px;
+    font-weight: 600;
+  }
   .ziel {
     display: flex;
     gap: 8px;
@@ -391,6 +424,9 @@
     }
     footer {
       flex-wrap: wrap;
+    }
+    .hintergrund {
+      grid-template-columns: 1fr;
     }
   }
 </style>

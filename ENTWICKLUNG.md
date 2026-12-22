@@ -222,6 +222,12 @@ z.B. `2.0.0-pre-release` oder `2.0.0`, und starten. Der Workflow
 Versionen mit Bindestrich (`2.0.0-pre-release`, `2.0.0-rc.1`) werden als **Vorabversion**
 veröffentlicht, Versionen ohne (`2.0.0`) als „Latest“-Release.
 
+**Angezeigte Version:** Releases zeigen die reine Nummer (`2.3.0`), alle anderen Builds die Version aus
+`Cargo.toml` mit Commit-Kennung (`2.3.0+a1b2c3d`), einheitlich in PC-App, Druckgenerator und
+Spiele-Server sowie auf Druckbögen und in PDF-Metadaten. Das ermittelt `crates/tz-core/build.rs`:
+`APP_VERSION` (setzen nur die Release-Workflows) ergibt die reine Nummer, sonst kommt der Commit aus
+`GIT_SHA` (Docker-Bau) oder aus Git. Ohne beides steht dort `+unbekannt`.
+
 **Change Notes:** Vor dem Release die Datei `docs/releases/v<version>.md` anlegen (z.B.
 `docs/releases/v2.3.0.md`) und mit dem Release-PR nach `main` bringen. Der Workflow nimmt sie als
 Beschreibung; eine erste Zeile `# Titel` wird zum Titel des Releases. Gegliedert für Nutzer, nicht

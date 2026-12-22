@@ -23,8 +23,8 @@ use crate::units::pt_to_mm;
 
 /// Programmname fuer PDF-Metadaten.
 pub const PROGRAMM: &str = "Taktische Zeichen Druckgenerator";
-/// Programmversion.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Programmversion; ausserhalb von Releases mit Commit-Kennung, z.B. `2.3.0+a1b2c3d` (siehe `build.rs`).
+pub const VERSION: &str = env!("TZDG_VERSION");
 
 /// Hinweistext auf Schnittboegen.
 const DRUCKHINWEIS: &str =

@@ -134,10 +134,8 @@ impl Konfig {
     }
 }
 
-/// Version, Commit und Bauzeit (im Image als Umgebungsvariablen gesetzt).
+/// Version (dieselbe wie in der Oberflaeche) und Bauzeit (im Image als Umgebungsvariable gesetzt).
 pub fn version_text() -> String {
-    let version = text("APP_VERSION").unwrap_or_else(|| tz_core::job::VERSION.to_string());
-    let sha = text("GIT_SHA").map(|s| format!(" ({s})")).unwrap_or_default();
     let bau = text("BUILD_DATE").unwrap_or_else(|| "unbekannt".into());
-    format!("{version}{sha} (Build: {bau})")
+    format!("{} (Build: {bau})", tz_core::job::VERSION)
 }

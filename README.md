@@ -114,7 +114,7 @@ PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe unte
 - **PDF – Einzelzeichen:** eine Seite pro Zeichen mit Beschnittzugabe – so, wie Druckereien es wollen
 - **PDF – Schnittbogen:** alle Zeichen in Endgröße auf DIN A4, Hoch- oder Querformat wird
   automatisch gewählt – zum Selbstdrucken und Ausschneiden
-- **PNG:** eine Bilddatei pro Zeichen (transparent oder mit weißem Hintergrund), z.B. für Dokumente
+- **PNG:** eine Bilddatei pro Zeichen (im Exportdialog wählbar: transparent oder weißer Hintergrund), z.B. für Dokumente
 - Text und Grafiken bleiben im PDF **gestochen scharf** (Vektorgrafik), auch bei großen Zeichen
 - Lange Texte werden automatisch umgebrochen und verkleinert (nie unter 8 pt); reicht der Platz,
   ist eine dritte Zeile möglich – ohne dass die Grafik kleiner wird

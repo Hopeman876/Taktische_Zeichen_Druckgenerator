@@ -77,6 +77,11 @@ Schreiblinien).
 | **PDF – Schnittbogen** | Zeichen in Endgröße auf DIN A4, zum Selbstdrucken und Ausschneiden |
 | **PNG – Einzeldateien** | ein Bild je Zeichen, z. B. für Dokumente (Standard 300 DPI) |
 
+Bei **PNG** wählst du direkt im Exportdialog den Hintergrund: **Transparent** (zum
+Weiterverwenden, z. B. in Dokumenten) oder **Weiß** (wenn ein Programm oder Druckdienst
+transparente Bereiche falsch darstellt). Die Auswahl wird für den nächsten Export gemerkt und steht
+auch in den Einstellungen. Das Maßblatt ist immer weiß.
+
 Optional: Schnittlinien einzeichnen, große Aufträge auf mehrere PDF-Dateien aufteilen.
 
 <p align="center">
