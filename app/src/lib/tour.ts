@@ -43,6 +43,7 @@ export interface TourSchritt {
 const SPIEL_ART: Omit<TourSchritt, "titel"> = {
   ziel: "spiel-art",
   text:
+    "Hier steht, welches Spiel du gerade erstellst. Ein anderes wählst du auf der Startseite. " +
     "Memory: je Zeichen zwei Karten zum Ausschneiden – eine mit der Grafik, eine mit dem Namen. " +
     "Schiffe versenken: A4 quer im Raster (A1, B2 …) mit einer gleich angeordneten Lösungsseite. " +
     "Bingo: Spielerkarten mit ausgelosten Grafiken, Ziehkarten mit den Namen und eine Kontrollliste.",
@@ -434,7 +435,7 @@ const EXPORT_SCHRITTE: TourSchritt[] = [
 ];
 
 const SPIELE_SCHRITTE: TourSchritt[] = ([
-  { ...SPIEL_ART, titel: "1. Memory, Schiffe versenken oder Bingo" },
+  { ...SPIEL_ART, titel: "1. Dein Spiel" },
   { ...SPIEL_ANZAHL, titel: "2. Anzahl Zeichen" },
   { ...SPIEL_WAEHLEN, titel: "3. Zeichen wählen" },
   { ...SPIEL_AUSWAHL, titel: "4. Auswahl und Reihenfolge" },
@@ -495,7 +496,7 @@ const SERVER_STARTSEITE_SCHRITTE: TourSchritt[] = [
 ];
 
 const SERVER_SPIELE_SCHRITTE: TourSchritt[] = ([
-  { ...SPIEL_ART, titel: "1. Memory, Schiffe versenken oder Bingo" },
+  { ...SPIEL_ART, titel: "1. Dein Spiel" },
   { ...SPIEL_ANZAHL, titel: "2. Anzahl Zeichen" },
   { ...SPIEL_WAEHLEN, titel: "3. Zeichen wählen" },
   { ...SPIEL_AUSWAHL, titel: "4. Auswahl und Reihenfolge" },
