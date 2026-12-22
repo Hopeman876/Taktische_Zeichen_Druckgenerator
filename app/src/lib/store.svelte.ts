@@ -67,6 +67,8 @@ function normiereText(t: string | null): string | null {
 }
 
 class Store {
+  /** Name des geoeffneten oder gespeicherten Projekts (leer = noch keiner). */
+  projektName = $state("");
   info = $state<AppInfo | null>(null);
   einstellungen = $state<AppEinstellungen | null>(null);
   /** Nur lesend genutzt: $state.raw erspart Proxys fuer Tausende Vorlagen. */
@@ -78,6 +80,8 @@ class Store {
   ladeStatus = $state("Programm wird gestartet …");
   /** Pfad der gewaehlten Kategorie ("" = Wurzel, "#blanko" = Blanko). */
   kategoriePfad = $state<string>("");
+  /** Startseite („Was möchtest du machen?“) statt der Arbeitsansicht zeigen. */
+  startseite = $state(true);
   /** Sichtbarer Reiter im Telefon-Layout (die Tour schaltet ihn um). */
   bereich = $state<AppBereich>("vorlagen");
   posten = $state<Posten[]>([]);
@@ -482,7 +486,7 @@ class Store {
       // Original bleibt unveraendert, der neue Eintrag wird angezeigt
       this.#zeigePosten(neu.id);
     }
-    this.hinweis(`„${neu.name}“ zum Auftrag hinzugefügt (${this.posten.length} Positionen)`);
+    this.hinweis(`„${neu.name}“ zum Projekt hinzugefügt (${this.posten.length} Positionen)`);
     void this.#schriftenWarnen([neu.vorlage]);
   }
 
@@ -491,7 +495,7 @@ class Store {
     if (vorlagen.length >= RUECKFRAGE_AB) {
       const ok = await this.bestaetigen(
         "Alle hinzufügen",
-        `${vorlagen.length} Zeichen mit Standard-Parametern zum Auftrag hinzufügen?`,
+        `${vorlagen.length} Zeichen mit Standard-Parametern zum Projekt hinzufügen?`,
         "Hinzufügen",
       );
       if (!ok) return;
@@ -558,7 +562,7 @@ class Store {
     else if (a?.art === "mehrfach") {
       const ok = await this.bestaetigen(
         "Entfernen",
-        `${a.ids.length} Zeichen aus dem Auftrag entfernen?`,
+        `${a.ids.length} Zeichen aus dem Projekt entfernen?`,
         "Entfernen",
       );
       if (!ok) return;
@@ -570,10 +574,27 @@ class Store {
     this.ansicht = null;
   }
 
+  /** Beginnt mit leerem Projekt (Rueckfrage, wenn schon Zeichen darin sind); `false` = abgebrochen. */
+  async neuesProjekt(): Promise<boolean> {
+    if (this.posten.length > 0) {
+      const ok = await this.bestaetigen(
+        "Neues Projekt",
+        `Das geöffnete Projekt (${this.anzahlZeichen} Zeichen) wird geleert. Brauchst du es noch, speichere es vorher.`,
+        "Neu beginnen",
+      );
+      if (!ok) return false;
+    }
+    this.posten = [];
+    this.markiert = [];
+    this.ansicht = null;
+    this.projektName = "";
+    return true;
+  }
+
   async leeren(): Promise<void> {
     const ok = await this.bestaetigen(
-      "Auftrag leeren",
-      `Alle ${this.posten.length} Positionen aus dem Auftrag entfernen?`,
+      "Projekt leeren",
+      `Alle ${this.posten.length} Positionen aus dem Projekt entfernen?`,
       "Leeren",
     );
     if (!ok) return;
@@ -596,7 +617,7 @@ class Store {
   }
 
   sessionUebernehmen(s: Session, configUebernehmen: boolean): void {
-    if (s.format !== "tzdg-session") throw new Error("Keine Session-Datei des Druckgenerators");
+    if (s.format !== "tzdg-session") throw new Error("Keine Projektdatei des Druckgenerators");
     this.posten = s.posten.map((p) => ({
       ...p,
       id: naechsteId++,

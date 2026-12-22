@@ -22,6 +22,13 @@ import type {
   SpielVorschauAntwort,
   SpielZeichen,
   Spielart,
+  GrafikStatus,
+  ProjektEintrag,
+  Session,
+  Uebersicht,
+  UebersichtAuftrag,
+  UebersichtTeil,
+  UebersichtVorschau,
   VorlageInfo,
   VorlageRef,
   VorschauAntwort,
@@ -155,6 +162,17 @@ export const api = {
   massblattVorschau: (zeichen: ZeichenSpec, config: DruckConfig, dpi: number) =>
     aufruf<MassblattAntwort>("massblatt_vorschau", { zeichen, config, dpi }),
   spielExportieren: (auftrag: SpielAuftrag) => aufruf<ExportBericht>("spiel_exportieren", { auftrag }),
+  uebersichtPruefen: (uebersicht: Uebersicht, ordner: string) =>
+    aufruf<GrafikStatus[]>("uebersicht_pruefen", { uebersicht, ordner }),
+  uebersichtVorschau: (uebersicht: Uebersicht, ordner: string, teil: UebersichtTeil, seite: number, dpi: number) =>
+    aufruf<UebersichtVorschau>("uebersicht_vorschau", { uebersicht, ordner, teil, seite, dpi }),
+  uebersichtExportieren: (auftrag: UebersichtAuftrag) =>
+    aufruf<ExportBericht>("uebersicht_exportieren", { auftrag }),
+  /** Dauerhaft gespeicherte Projekte (nur Web-App). */
+  projekteListe: () => aufruf<ProjektEintrag[]>("projekte_liste"),
+  projektLaden: (datei: string) => aufruf<Session>("projekt_laden", { datei }),
+  projektSpeichern: (name: string, session: Session, ueberschreiben: boolean) =>
+    aufruf<{ datei: string }>("projekt_speichern", { name, session, ueberschreiben }),
   /** Generische Beispielzeichen fuer die Tour (wenn der Vorlagenordner leer ist). */
   beispielZeichen: () => aufruf<VorlageInfo[]>("beispiel_zeichen"),
   katalogLaden: (ordner: string) => aufruf<Kategorie>("katalog_laden", { ordner }),

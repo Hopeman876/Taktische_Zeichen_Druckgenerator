@@ -11,6 +11,7 @@ pub mod db;
 pub mod db_bingo;
 pub mod db_schiffe;
 pub mod konfig;
+pub mod projekte;
 pub mod schiffe;
 pub mod selbsttest;
 pub mod server;

@@ -19,21 +19,35 @@ Wer was braucht:
 ## Anmelden
 
 Adresse aufrufen (im LAN z. B. `http://<NAS-IP>:18947`), Zugangscode eingeben. Danach öffnet
-sich direkt die Spieleseite.
-
-Beim ersten Besuch führt eine kurze **Einführungstour** durch die Spieleseite: Spielart, Auswahl,
-Zeichen-Sets, Drucken, Online-Bingo mit Spielsitzungen und Einstellungen. Der Knopf **„Tour“**
-oben startet sie jederzeit wieder. Ob sie schon gesehen wurde, merkt sich jeder Browser selbst.
-Ist noch nichts ausgewählt, füllt die Tour die Auswahl vorübergehend mit Beispielzeichen aus dem
-Vorlagenordner, damit Auswahl und Druckvorschau etwas zeigen (am Telefon öffnet sie dazu den
-passenden Reiter); ist der Vorlagenordner leer, nimmt
-sie einfache geometrische Beispielformen (auch unter „Zeichen wählen“). Einstellungen und die
-Übersicht der Spielsitzungen (mit zwei Beispielsitzungen) öffnet die Tour ebenfalls. Nach der Tour
-ist die Auswahl wieder leer. Die Karte der
-Tour steht immer unten, die Knöpfe „Zurück“ und „Weiter“ bleiben dadurch an derselben Stelle.
+sich die Startseite und fragt: **„Was möchtest du machen?“**
 
 <p align="center">
-  <img src="../bilder/spiele_tour.png" alt="Einführungstour der Spiele-App beim Schritt Zeichen-Sets" width="800">
+  <img src="../bilder/spiele_startseite.png" alt="Startseite der Spiele-App mit Kacheln zum Drucken und zum Online-Spielen" width="900">
+</p>
+
+- **Memory**, **Schiffe versenken** und **Bingo** öffnen die Spieleseite zum Drucken.
+- **Online-Bingo** und **Schiffe versenken online** öffnen sie für ein Spiel am Handy: Zeichen
+  wählen, dann unten auf **„Online spielen…“** klicken.
+- **Spielsitzungen** zeigt alle Online-Spiele zum Öffnen und Löschen.
+
+Der Knopf **„Startseite“** oben links führt jederzeit zurück, deine Auswahl bleibt dabei erhalten.
+
+Kurze **Touren** erklären die Seite. Sie starten von selbst, wenn du etwas zum ersten Mal öffnest:
+
+- **Startseite** nach dem ersten Anmelden
+- **Spiele drucken** (Spielart, Auswahl, Zeichen-Sets, Vorschau, Drucken)
+- **Online-Bingo** und **Schiffe versenken online** über die jeweilige Kachel
+- **Einstellungen** beim ersten Öffnen der Einstellungen
+
+Über das **?** startest du jede Tour einzeln noch einmal. Mit „Tour beenden“ oder Escape
+brichst du sie ab; sie startet dann nicht noch einmal von selbst. Gesehene Touren merkt sich jeder
+Browser selbst.
+
+Ist noch nichts ausgewählt, füllt die Tour die Auswahl vorübergehend mit Beispielzeichen aus dem
+Vorlagenordner (bei leerem Ordner mit einfachen geometrischen Formen). Danach ist sie wieder leer.
+
+<p align="center">
+  <img src="../bilder/spiele_tour.png" alt="Tour der Spiele-App beim Schritt Zeichen-Sets" width="800">
 </p>
 
 ## Spiele drucken
@@ -159,14 +173,15 @@ Wer während einer laufenden Runde beitritt, spielt ab der nächsten Runde mit.
 Zwei Teams spielen gegeneinander, die Spielleitung entscheidet. Beide Teams haben **dasselbe
 Blatt** (Standard 8 × 4 = 32 Zeichen, wie beim gedruckten Spiel).
 
-Die Einführungstour (**„Tour“** oben) erklärt Online-Bingo und Online-Schiffe-versenken in je sechs
-kurzen Schritten: Einstellungen, Starten, Teilnehmer, Ablauf einer Runde und Auswertung. Die
+Die Touren **Online-Bingo** und **Schiffe versenken online** (über das **?**) erklären beide Spiele in je
+acht kurzen Schritten: Zeichen wählen, Einstellungen, Starten, Teilnehmer, Ablauf einer Runde,
+Auswertung und Spielsitzungen. Die
 Schritte zur Spielleitung (Teilnehmer, Runde, Bingo-Meldung, Spielfeld, Entscheidung, Historie)
 öffnen dafür die echte Leitungsseite mit Beispieldaten und heben die jeweilige Stelle hervor
 (oben steht „Beispielansicht der Spielleitung“). Dabei wird nichts gespeichert.
 
 <p align="center">
-  <img src="../bilder/schiffe_tour.png" alt="Einführungstour beim Schritt Schiffe versenken: Ein Zug, mit der Beispielansicht der Spielleitung" width="600">
+  <img src="../bilder/schiffe_tour.png" alt="Tour beim Schritt Schiffe versenken: Ein Zug, mit der Beispielansicht der Spielleitung" width="600">
 </p>
 
 ### Für die Spielleitung

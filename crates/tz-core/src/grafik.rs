@@ -80,11 +80,28 @@ pub fn lade(pfad: &Path, fonts: &Fonts) -> Result<Arc<Grafik>> {
     let data = std::fs::read(pfad).map_err(|e| Error::io(pfad, e))?;
     let mut opts = usvg_options(fonts);
     opts.resources_dir = pfad.parent().map(|p| p.to_path_buf());
+    aus_daten(data, format, pfad, &opts, fonts)
+}
 
+/// Laedt eine Grafik aus dem Speicher (Logo). `name` steht nur in Fehlermeldungen. Verweise auf
+/// andere Dateien werden nicht aufgeloest, denn die Daten kommen in der Web-App vom Benutzer.
+pub fn lade_daten(data: Vec<u8>, format: VorlageFormat, name: &str, fonts: &Fonts) -> Result<Arc<Grafik>> {
+    let mut opts = usvg_options(fonts);
+    opts.image_href_resolver.resolve_string = Box::new(|_, _| None);
+    aus_daten(data, format, Path::new(name), &opts, fonts)
+}
+
+fn aus_daten(
+    data: Vec<u8>,
+    format: VorlageFormat,
+    pfad: &Path,
+    opts: &usvg::Options,
+    fonts: &Fonts,
+) -> Result<Arc<Grafik>> {
     let (tree, raster_px) = match format {
         VorlageFormat::Svg => {
             let data = steuerzeichen_entfernen(data);
-            let tree = Tree::from_data(&data, &opts)
+            let tree = Tree::from_data(&data, opts)
                 .map_err(|e| Error::Svg { path: pfad.to_path_buf(), message: e.to_string() })?;
             let px = groesstes_rasterbild(tree.root());
             (tree, px)
@@ -92,7 +109,7 @@ pub fn lade(pfad: &Path, fonts: &Fonts) -> Result<Arc<Grafik>> {
         VorlageFormat::Png | VorlageFormat::Jpg => {
             let (svg, w, h) = raster_als_svg(&data, format)
                 .map_err(|m| Error::Raster { path: pfad.to_path_buf(), message: m })?;
-            let tree = Tree::from_str(&svg, &opts)
+            let tree = Tree::from_str(&svg, opts)
                 .map_err(|e| Error::Raster { path: pfad.to_path_buf(), message: e.to_string() })?;
             (tree, Some((w, h)))
         }

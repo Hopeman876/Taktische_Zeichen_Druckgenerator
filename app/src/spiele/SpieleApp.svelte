@@ -1,14 +1,21 @@
 <script lang="ts">
-  // Spiele-Server: Anmeldung der Spielleitung, danach der Spiele-Dialog als ganze Seite
+  // Spiele-Server: Anmeldung der Spielleitung, danach die Startseite und der Spiele-Dialog als ganze Seite
   // (Memory, Schiffe versenken, Bingo als PDF; Online-Bingo und Online-Schiffe-versenken), dazu die Einstellungen der Spiele.
+  import logo from "../../src-tauri/icons/Logo.png";
   import Anmeldung from "../components/Anmeldung.svelte";
+  import BingoSitzungen from "../components/BingoSitzungen.svelte";
+  import HilfeMenu from "../components/HilfeMenu.svelte";
   import Rueckfrage from "../components/Rueckfrage.svelte";
   import SpielDialog from "../components/SpielDialog.svelte";
   import Tour from "../components/Tour.svelte";
   import { aufAbmeldung, fehlerText, zugang } from "../lib/api";
   import { store } from "../lib/store.svelte";
-  import { SPIELE_TOUR_SCHRITTE, type TourDialog } from "../lib/tour";
+  import { spiel } from "../lib/spiel.svelte";
+  import type { TourBereich, TourDialog } from "../lib/tour";
+  import type { Spielart } from "../lib/types";
+  import { touren } from "../lib/touren.svelte";
   import SpielEinstellungen from "./SpielEinstellungen.svelte";
+  import SpieleStartseite from "./SpieleStartseite.svelte";
 
   const STANDARD_NAME = "Taktische Zeichen Spiele";
 
@@ -16,40 +23,49 @@
   let geladen = $state(false);
   let appName = $state(STANDARD_NAME);
   let einstellungenOffen = $state(false);
-  let tour = $state<{ ersterStart: boolean } | null>(null);
 
-  /** Merkt im Browser, dass die Tour gesehen wurde (die Einstellungen gelten fuer alle Nutzer). */
-  const TOUR_GESEHEN = "tzdg-spiele-tour-gesehen";
+  /** Drucken oder Online-Start laeuft: solange nicht zur Startseite wechseln. */
+  let beschaeftigt = $state(false);
+  /** Uebersicht der Spielsitzungen, von der Startseite aus geoeffnet. */
+  let sitzungenOffen = $state(false);
+  /** Online-Spiel, fuer das die Spieleseite von der Startseite aus geoeffnet wurde. */
+  let onlineArt = $state<Spielart | null>(null);
 
-  function tourGesehen(): boolean {
-    try {
-      return localStorage.getItem(TOUR_GESEHEN) === "1";
-    } catch {
-      return true;
-    }
+  function spielOeffnen(art: Spielart, online: boolean): void {
+    spiel.artSetzen(art);
+    onlineArt = online ? art : null;
+    store.startseite = false;
   }
 
-  /** Die Tour oeffnet die Einstellungen fuer ihren Schritt (und schliesst sie danach wieder). */
-  let einstellungenVonTour = false;
+  function zurStartseite(): void {
+    onlineArt = null;
+    store.startseite = true;
+  }
+
+  /** Bereich, in dem man gerade ist; `null` = keiner mit Tour (oder noch nicht bereit). */
+  const bereich = $derived.by((): TourBereich | null => {
+    if (!angemeldet || !geladen || store.rueckfrage || sitzungenOffen) return null;
+    if (einstellungenOffen) return "einstellungen";
+    if (store.startseite) return "startseite";
+    if (onlineArt) return onlineArt === "bingo" ? "online-bingo" : "online-schiffe";
+    return "spiele";
+  });
+  $effect(() => {
+    if (bereich && !touren.aktiv && !touren.gesehen(bereich)) touren.starten(bereich);
+  });
+
+  /** Waren die Einstellungen vor der Tour offen? `null` = keine Tour laeuft. */
+  let offenVorTour: boolean | null = null;
 
   function tourDialog(d: TourDialog | null): void {
-    if (d === "spiele-einstellungen") {
-      if (!einstellungenOffen) einstellungenVonTour = true;
-      einstellungenOffen = true;
-    } else if (einstellungenVonTour) {
-      einstellungenOffen = false;
-      einstellungenVonTour = false;
-    }
+    offenVorTour ??= einstellungenOffen;
+    einstellungenOffen = d === "spiele-einstellungen" || offenVorTour;
   }
 
-  function tourEnde(nichtMehrZeigen: boolean): void {
-    tour = null;
-    if (!nichtMehrZeigen) return;
-    try {
-      localStorage.setItem(TOUR_GESEHEN, "1");
-    } catch {
-      // gesperrter Speicher: Tour erscheint beim naechsten Mal wieder
-    }
+  function tourEnde(): void {
+    einstellungenOffen = offenVorTour ?? false;
+    offenVorTour = null;
+    touren.beenden();
   }
 
   zugang
@@ -65,10 +81,7 @@
 
   async function starten(): Promise<void> {
     await store.start();
-    // Die Einfuehrungstour gehoert zum Druckgenerator
-    if (store.einstellungen) store.einstellungen.tour_gesehen = true;
     geladen = true;
-    if (!tourGesehen()) tour = { ersterStart: true };
   }
 
   function nachAnmeldung(): void {
@@ -96,31 +109,52 @@
     {/if}
   </div>
 {:else}
-  <div class="app">
-    <header class="leiste">
-      <strong class="titel">{appName}</strong>
-      <span class="muted version">v{store.info?.version}</span>
-      <span class="spacer"></span>
-      <button onclick={() => store.katalogNeuLaden()} title="Vorlagen neu einlesen">Neu laden</button>
-      <button onclick={() => (tour = { ersterStart: false })} title="Einführungstour starten" data-tour="spiele-tour">
-        Tour
-      </button>
-      <button onclick={() => (einstellungenOffen = true)} data-tour="spiele-einstellungen">Einstellungen</button>
-      <button onclick={abmelden} title="Sitzung beenden">Abmelden</button>
-    </header>
-    {#if store.meldung}
-      <div class="meldung hinweis" class:fehler={store.meldung.art === "fehler"}>
-        {store.meldung.text}
-        <button class="ghost icon" onclick={() => (store.meldung = null)} aria-label="Meldung schließen">✕</button>
-      </div>
-    {/if}
-    <div class="haupt"><SpielDialog alsSeite /></div>
-  </div>
+  {#if store.startseite}
+    <SpieleStartseite
+      {appName}
+      drucken={(art) => spielOeffnen(art, false)}
+      online={(art) => spielOeffnen(art, true)}
+      sitzungen={() => (sitzungenOffen = true)}
+      einstellungen={() => (einstellungenOffen = true)}
+      {abmelden}
+    />
+  {:else}
+    <div class="app">
+      <header class="leiste">
+        <button
+          class="zur-startseite"
+          onclick={zurStartseite}
+          disabled={beschaeftigt}
+          title="Zurück zur Startseite"
+          data-tour="zur-startseite"
+        >
+          <img src={logo} alt="" />Startseite
+        </button>
+        <strong class="titel">{appName}</strong>
+        <span class="muted version">v{store.info?.version}</span>
+        <span class="spacer"></span>
+        <button onclick={() => store.katalogNeuLaden()} title="Vorlagen neu einlesen">Neu laden</button>
+        <button onclick={() => (einstellungenOffen = true)} data-tour="spiele-einstellungen">Einstellungen</button>
+        <button onclick={abmelden} title="Sitzung beenden">Abmelden</button>
+        <HilfeMenu />
+      </header>
+      <div class="haupt"><SpielDialog alsSeite bind:beschaeftigt /></div>
+    </div>
+  {/if}
+  {#if store.meldung}
+    <div class="meldung hinweis" class:fehler={store.meldung.art === "fehler"}>
+      {store.meldung.text}
+      <button class="ghost icon" onclick={() => (store.meldung = null)} aria-label="Meldung schließen">✕</button>
+    </div>
+  {/if}
+  {#if sitzungenOffen}
+    <BingoSitzungen schliessen={() => (sitzungenOffen = false)} />
+  {/if}
   {#if einstellungenOffen}
     <SpielEinstellungen schliessen={() => (einstellungenOffen = false)} />
   {/if}
-  {#if tour}
-    <Tour schritte={SPIELE_TOUR_SCHRITTE} ersterStart={tour.ersterStart} ende={tourEnde} dialogSetzen={tourDialog} />
+  {#if touren.aktiv}
+    <Tour schritte={touren.schritte} ende={tourEnde} dialogSetzen={tourDialog} />
   {/if}
 {/if}
 
@@ -146,6 +180,16 @@
     border-bottom: 1px solid var(--border);
     background: var(--panel);
   }
+  .zur-startseite {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 11px 2px 6px;
+  }
+  .zur-startseite img {
+    height: 26px;
+    width: auto;
+  }
   .titel {
     font-size: 15px;
   }
@@ -155,6 +199,13 @@
   .haupt {
     flex: 1;
     min-height: 0;
+  }
+  /* Telefon: Name und Version stehen nur auf der Startseite */
+  @media (max-width: 760px) {
+    .leiste .titel,
+    .leiste .version {
+      display: none;
+    }
   }
   /* Telefon: die Seite waechst mit dem Inhalt und scrollt als Ganzes */
   @media (max-width: 760px) {

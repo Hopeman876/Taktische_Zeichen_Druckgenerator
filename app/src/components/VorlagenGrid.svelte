@@ -82,7 +82,7 @@
     <button
       onclick={() => store.alleHinzufuegen(filtereVorlagen(alle, eingabe))}
       disabled={vorlagen.length === 0}
-      title="Alle angezeigten Vorlagen mit Standard-Parametern zum Auftrag hinzufügen"
+      title="Alle angezeigten Vorlagen mit Standard-Parametern zum Projekt hinzufügen"
     >
       Alle hinzufügen
     </button>

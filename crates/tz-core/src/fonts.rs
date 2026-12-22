@@ -110,17 +110,23 @@ impl Fonts {
 
     /// Loest eine Familie (regulaerer Schnitt) inkl. Fallback-Kette auf.
     pub fn resolve(&self, family: &str) -> Result<FontFace> {
+        self.resolve_schnitt(family, false)
+    }
+
+    /// Wie [`Fonts::resolve`], wahlweise mit dem fetten Schnitt (fehlt er, gilt der regulaere).
+    pub fn resolve_schnitt(&self, family: &str, fett: bool) -> Result<FontFace> {
+        let weight = if fett { fontdb::Weight::BOLD } else { fontdb::Weight::NORMAL };
         let mut kandidaten: Vec<(&str, bool)> = vec![(family, false)];
         kandidaten.extend(FALLBACK_FAMILIEN.iter().map(|f| (*f, true)));
         for (name, fallback) in kandidaten {
-            let query = Query { families: &[Family::Name(name)], ..Query::default() };
+            let query = Query { families: &[Family::Name(name)], weight, ..Query::default() };
             if let Some(id) = self.db.query(&query) {
                 if let Some(face) = self.load_face(id, fallback && name != family) {
                     return Ok(face);
                 }
             }
         }
-        let query = Query { families: &[Family::SansSerif], ..Query::default() };
+        let query = Query { families: &[Family::SansSerif], weight, ..Query::default() };
         let id = self
             .db
             .query(&query)

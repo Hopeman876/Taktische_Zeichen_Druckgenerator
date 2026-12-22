@@ -254,6 +254,8 @@ export interface AppInfo {
   online_bingo: boolean;
   /** Bietet der Server Online-Schiffe-versenken an? (Desktop-App: nie) */
   online_schiffe: boolean;
+  /** Vorgaben und Grenzen der Uebersichtsblaetter fuer Sortierkoffer. */
+  uebersicht: UebersichtInfo;
 }
 
 export interface AppEinstellungen {
@@ -263,7 +265,8 @@ export interface AppEinstellungen {
   export_format: ExportFormat | null;
   standard_modus: ModusId;
   oberflaeche: Oberflaeche;
-  tour_gesehen: boolean;
+  /** Gesehene Touren (nur PC-App; die Web-Version merkt sie je Browser). */
+  touren_gesehen: string[];
 }
 
 /** Bereichsgroessen der Hauptansicht. */
@@ -317,4 +320,148 @@ export interface SchriftBericht {
 export interface SchriftExport {
   dateien: number;
   ordner: string;
+}
+
+// Uebersichtsblaetter fuer Sortierkoffer (tz_core::uebersicht) ---------------------------------
+
+export type BlattFormat = "a4" | "a5" | "a6";
+export type Darstellung = "grafik" | "exportiert";
+/** Projekt, entferntes Projekt mit behaltenen Zeichen oder aus den Vorlagen ergaenzt. */
+export type Herkunft = "projekt" | "entfernt" | "vorlagen";
+
+export interface UebersichtZeichen extends ZeichenSpec {
+  id: string;
+  name: string;
+  kategorie: string;
+}
+
+export interface UebersichtProjekt {
+  id: string;
+  name: string;
+  herkunft: Herkunft;
+  config: DruckConfig;
+  zeichen: UebersichtZeichen[];
+}
+
+/** Belegte oder verbundene Zelle; `zeile`/`spalte` ab 0. */
+export interface Zelle {
+  zeile: number;
+  spalte: number;
+  zeilen: number;
+  spalten: number;
+  zeichen: string | null;
+  darstellung: Darstellung | null;
+  text: string;
+  schrift: string | null;
+  schrift_pt: number;
+  farbe: string;
+  fett: boolean;
+}
+
+export interface Koffer {
+  ueberschrift: string;
+  ueberschrift_pt: number;
+  ueberschrift_farbe: string;
+  /** Leer = automatisch („Koffer 1 von 3“). */
+  nummer: string;
+  format: BlattFormat;
+  querformat: boolean;
+  spalten: number;
+  zeilen: number;
+  darstellung: Darstellung;
+  logo_zeigen: boolean;
+  eigentuemer_zeigen: boolean;
+  zellen: Zelle[];
+}
+
+export interface Beschriftung {
+  breite_mm: number;
+  hoehe_mm: number;
+  anzahl: number;
+  abstand_mm: number;
+  schrift_pt: number;
+  logo_zeigen: boolean;
+  eigentuemer_zeigen: boolean;
+}
+
+export interface Uebersicht {
+  bezeichnung: string;
+  eigentuemer: string;
+  /** Data-URL (PNG, JPG oder SVG). */
+  logo: string | null;
+  schrift: string;
+  projekte: UebersichtProjekt[];
+  koffer: Koffer[];
+  beschriftung: Beschriftung;
+}
+
+export interface BlattMasse {
+  format: BlattFormat;
+  breite_mm: number;
+  hoehe_mm: number;
+  rand_mm: number;
+  kopf_mm: number;
+  logo_mm: [number, number];
+  schrift_faktor: number;
+}
+
+export interface UebersichtInfo {
+  standard: Uebersicht;
+  standard_zelle: Zelle;
+  formate: BlattMasse[];
+  max_spalten: number;
+  max_zeilen: number;
+  max_koffer: number;
+  max_beschriftungen: number;
+  schrift_pt: [number, number];
+  min_beschriftung_mm: [number, number];
+  zelle_innen_mm: number;
+  grafik_fehlt: string;
+  session_format: string;
+  session_version: number;
+  session_endung: string;
+}
+
+/** Uebersichtsdatei (`*.tzdg-uebersicht.json`). */
+export interface UebersichtSession {
+  format: string;
+  version: number;
+  uebersicht: Uebersicht;
+}
+
+/** Gefundene Datei eines Zeichens; `fehlt` = Grafik nicht gefunden. */
+export interface GrafikStatus {
+  id: string;
+  pfad: string | null;
+  fehlt: boolean;
+}
+
+export type UebersichtTeil = "blaetter" | "beschriftungen";
+
+export interface UebersichtVorschau {
+  bild: string;
+  seiten: number;
+  breite_mm: number;
+  hoehe_mm: number;
+  hinweise: ExportBericht["hinweise"];
+}
+
+export interface UebersichtAuftrag {
+  uebersicht: Uebersicht;
+  blaetter: boolean;
+  beschriftungen: boolean;
+  text_als_pfade: boolean;
+  vorlagen_ordner: string;
+  ziel_ordner: string;
+}
+
+/** Dauerhaft gespeichertes Projekt der Web-App. */
+export interface ProjektEintrag {
+  datei: string;
+  name: string;
+  layout: Layout;
+  anzahl: number;
+  /** Millisekunden seit 1970. */
+  geaendert: number;
+  bilder: string[];
 }

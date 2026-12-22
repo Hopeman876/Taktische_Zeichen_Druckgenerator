@@ -129,6 +129,7 @@ Alles, was der Server speichert, liegt im **Datenordner** (`DATA_DIR`):
 |---|---|---|
 | `sicherung/tzdg-web.db` bzw. `sicherung/tzdg-spiele.db` | konsistente Sicherungskopie der Datenbank | **ja** |
 | `settings.json` | gemeinsame Einstellungen | **ja** |
+| `projekte/` (nur Web-App) | dauerhaft gespeicherte Projekte (`*.tzdg.json`), nicht in der Datenbank | **ja** |
 | `tzdg-web.db` bzw. `tzdg-spiele.db` (mit `-wal`/`-shm`) | laufende Datenbank: Anmeldungen, Online-Bingo, Zeichen-Sets | nein |
 | `…-vor-wiederherstellung.db` | alte Datenbank nach einer Wiederherstellung | nein |
 | `wiederherstellen/` | Ablage für eine Wiederherstellung, normalerweise leer | nein |
@@ -151,6 +152,7 @@ sich diese Dateien laufend und würden die Sicherung unnötig wachsen lassen.
 2. Bei den Quellordnern nur auswählen:
    - `…/data/sicherung/`
    - `…/data/settings.json`
+   - `…/data/projekte/` (nur Web-App; entsteht mit dem ersten gespeicherten Projekt)
 
    Alles andere im Datenordner abwählen. Vorlagen- und Schriften-Ordner werden nur gelesen
    und separat gesichert.
@@ -180,6 +182,10 @@ Eine Kopie sofort anlegen, z. B. vor einem Update (Dockhand-Konsole des Containe
 4. Passt die Datei nicht, startet der Container nicht und das Log nennt den Grund. Die
    bisherige Datenbank bleibt dabei unverändert. Datei aus `wiederherstellen/` entfernen
    oder austauschen und neu starten.
+
+**Projekte:** Die Dateien aus `projekte/` einfach zurückkopieren, ein Neustart ist nicht nötig. Sie
+erscheinen sofort in der Liste der Web-App. Nicht mehr benötigte Projekte löschst du dort über die File
+Station, eine Löschfunktion gibt es in der Web-App nicht.
 
 `settings.json` stellt man einfach durch Zurückkopieren in den Datenordner wieder her
 (Container danach neu starten). Fehlen in der File Station die Schreibrechte für den

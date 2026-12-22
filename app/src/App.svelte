@@ -1,8 +1,12 @@
 <script lang="ts">
+  import { untrack } from "svelte";
+  import logo from "../src-tauri/icons/Logo.png";
   import Anmeldung from "./components/Anmeldung.svelte";
   import AuftragListe from "./components/AuftragListe.svelte";
   import EinstellungenDialog from "./components/EinstellungenDialog.svelte";
   import ExportDialog from "./components/ExportDialog.svelte";
+  import ProjektSpeichernDialog from "./components/ProjektSpeichernDialog.svelte";
+  import ProjektWahl from "./components/ProjektWahl.svelte";
   import MassblattAnsicht from "./components/MassblattAnsicht.svelte";
   import HilfeMenu from "./components/HilfeMenu.svelte";
   import KategorieBaum from "./components/KategorieBaum.svelte";
@@ -10,20 +14,32 @@
   import SchriftenDialog from "./components/SchriftenDialog.svelte";
   import SpielDialog from "./components/SpielDialog.svelte";
   import Splash from "./components/Splash.svelte";
+  import Startseite from "./components/Startseite.svelte";
   import Tour from "./components/Tour.svelte";
   import UeberDialog from "./components/UeberDialog.svelte";
+  import UebersichtSeite from "./components/UebersichtSeite.svelte";
   import Trenner from "./components/Trenner.svelte";
   import VorlagenGrid from "./components/VorlagenGrid.svelte";
   import Vorschau from "./components/Vorschau.svelte";
   import { api, aufAbmeldung, fehlerText, istWeb, zugang } from "./lib/api";
-  import { jsonOeffnen, jsonSpeichernUnter, ordnerWaehlen as ordnerDialog } from "./lib/plattform";
+  import { jsonOeffnen, jsonSpeichernUnter, ordnerWaehlen as ordnerDialog, PROJEKT_FILTER } from "./lib/plattform";
+  import { spiel } from "./lib/spiel.svelte";
   import { store } from "./lib/store.svelte";
-  import type { AppBereich, TourDialog } from "./lib/tour";
-  import type { Layout, Session } from "./lib/types";
+  import type { AppBereich, TourBereich, TourDialog } from "./lib/tour";
+  import { touren } from "./lib/touren.svelte";
+  import type { Layout, Session, Spielart } from "./lib/types";
+  import { uebersicht } from "./lib/uebersicht.svelte";
 
-  const SESSION_FILTER = [{ name: "Druckgenerator-Session", extensions: ["tzdg.json", "json"] }];
-
-  let dialog = $state<"einstellungen" | "export" | "spiel" | "ueber" | "schriften" | "massblatt" | null>(null);
+  type Dialog =
+    | "einstellungen"
+    | "export"
+    | "spiel"
+    | "ueber"
+    | "schriften"
+    | "massblatt"
+    | "projekt-oeffnen"
+    | "projekt-speichern";
+  let dialog = $state<Dialog | null>(null);
 
   // ---------------------------------------------------------------------------------------------
   // Schmale Bildschirme (Telefon): statt der Spalten ein Bereich mit Reitern.
@@ -33,24 +49,25 @@
   const BEREICHE: { id: AppBereich; label: string }[] = [
     { id: "kategorien", label: "Ordner" },
     { id: "vorlagen", label: "Vorlagen" },
-    { id: "auftrag", label: "Auftrag" },
+    { id: "auftrag", label: "Projekt" },
     { id: "vorschau", label: "Vorschau" },
   ];
   const schmalAbfrage = window.matchMedia(SCHMAL_MEDIA);
   let schmal = $state(schmalAbfrage.matches);
   schmalAbfrage.addEventListener("change", (e) => (schmal = e.matches));
   // Auswahl im Katalog oder Auftrag zeigt am Telefon direkt die Vorschau
+  // (nicht waehrend einer Tour: sie setzt Beispiele ein und waehlt die Reiter selbst)
   let letzteAnsicht: unknown = null;
   $effect(() => {
     const a = store.ansicht;
-    if (schmal && a && a !== letzteAnsicht) store.bereich = "vorschau";
+    if (schmal && !touren.aktiv && a && a !== letzteAnsicht) store.bereich = "vorschau";
     letzteAnsicht = a;
   });
   // Ordnerwahl am Telefon fuehrt zu den Vorlagen
   let letzterPfad = store.kategoriePfad;
   $effect(() => {
     const p = store.kategoriePfad;
-    if (schmal && p !== letzterPfad) store.bereich = "vorlagen";
+    if (schmal && !touren.aktiv && p !== letzterPfad) store.bereich = "vorlagen";
     letzterPfad = p;
   });
 
@@ -60,7 +77,6 @@
   // ---------------------------------------------------------------------------------------------
   const SPLASH_MIN_MS = 2500;
   let splash = $state(true);
-  let tour = $state<{ ersterStart: boolean } | null>(null);
 
   // Im Browser zuerst anmelden (gemeinsamer Zugangscode); die Desktop-App startet sofort.
   const STANDARD_APP_NAME = "Taktische Zeichen Druckgenerator";
@@ -101,33 +117,51 @@
     const rest = SPLASH_MIN_MS - (performance.now() - beginn);
     if (rest > 0) await new Promise((r) => setTimeout(r, rest));
     splash = false;
-    // Einfuehrungstour beim ersten Start
-    if (store.einstellungen && !store.einstellungen.tour_gesehen) tour = { ersterStart: true };
   }
 
-  /** Hat die Tour den aktuellen Dialog geoeffnet? Nur dann schliesst sie ihn auch wieder. */
-  let dialogVonTour = false;
+  // ---------------------------------------------------------------------------------------------
+  // Touren: je Bereich eine, sie startet beim ersten Betreten (siehe lib/touren.svelte.ts)
+  // ---------------------------------------------------------------------------------------------
+
+  /** Online-Spiel, fuer das der Spiele-Dialog ueber „Online spielen“ geoeffnet wurde. */
+  let onlineArt = $state<Spielart | null>(null);
+
+  /** Bereich, in dem man gerade ist; `null` = keiner mit Tour (oder noch nicht bereit). */
+  const bereich = $derived.by((): TourBereich | null => {
+    if (!angemeldet || splash || !store.einstellungen || store.rueckfrage) return null;
+    if (dialog === "einstellungen" || dialog === "export") return dialog;
+    if (dialog === "spiel") {
+      if (onlineArt) return onlineArt === "bingo" ? "online-bingo" : "online-schiffe";
+      return "spiele";
+    }
+    if (dialog) return null;
+    if (uebersicht.offen) return "uebersicht";
+    return store.startseite ? "startseite" : "projekt";
+  });
+  $effect(() => {
+    if (bereich && !touren.aktiv && !touren.gesehen(bereich)) touren.starten(bereich);
+  });
+
+  /** Eine laufende Tour bestimmt, ob der Bereich „Sortierkoffer beschriften“ zu sehen ist. */
+  const uebersichtZeigen = $derived(touren.aktiv ? touren.aktiv === "uebersicht" : uebersicht.offen);
+  $effect(() => {
+    if (touren.aktiv === "uebersicht") return untrack(() => uebersicht.beispielZeigen(store.katalog));
+  });
+
+  /** Dialog, der vor der Tour offen war; `undefined` = keine Tour laeuft. */
+  let dialogVorTour: typeof dialog | undefined = undefined;
 
   function tourDialog(d: TourDialog | null): void {
     // Dialoge der Spiele-Seite gibt es hier nicht
     if (d === "spiele-einstellungen") d = null;
-    if (d) {
-      if (dialog !== d) {
-        dialog = d;
-        dialogVonTour = true;
-      }
-    } else if (dialogVonTour) {
-      dialog = null;
-      dialogVonTour = false;
-    }
+    if (dialogVorTour === undefined) dialogVorTour = dialog;
+    dialog = d ?? dialogVorTour;
   }
 
-  function tourEnde(nichtMehrZeigen: boolean): void {
-    tour = null;
-    if (store.einstellungen && nichtMehrZeigen) {
-      store.einstellungen.tour_gesehen = true;
-      store.speichern();
-    }
+  function tourEnde(): void {
+    dialog = dialogVorTour ?? null;
+    dialogVorTour = undefined;
+    touren.beenden();
   }
 
   // Ziehbare Bereichsgroessen (gespeichert in settings.json -> oberflaeche)
@@ -196,6 +230,12 @@
     }
   }
 
+  /** F5: Vorlagen neu einlesen, beim Beschriften der Sortierkoffer auch fehlende Grafiken neu suchen. */
+  function neuEinlesen(): void {
+    void store.katalogNeuLaden();
+    if (uebersicht.offen) void uebersicht.pruefen();
+  }
+
   function layoutSetzen(l: Layout): void {
     if (!store.einstellungen) return;
     store.einstellungen.config.layout = l;
@@ -207,38 +247,95 @@
     if (await store.darfWechseln()) dialog = "export";
   }
 
-  async function sessionSpeichern(): Promise<void> {
+  async function projektSpeichern(): Promise<void> {
     if (!(await store.darfWechseln())) return;
+    if (istWeb) {
+      dialog = "projekt-speichern";
+      return;
+    }
     try {
-      const pfad = await jsonSpeichernUnter(store.session(), "Auftrag.tzdg.json", SESSION_FILTER);
-      if (pfad) store.hinweis(`Session gespeichert: ${pfad}`);
+      const pfad = await jsonSpeichernUnter(store.session(), "Projekt.tzdg.json", PROJEKT_FILTER);
+      if (pfad) store.hinweis(`Projekt gespeichert: ${pfad}`);
     } catch (e) {
       store.fehler(fehlerText(e));
     }
   }
 
-  async function sessionLaden(): Promise<void> {
+  /** Oeffnet ein Projekt: aus einer Datei, in der Web-App aus der Liste des Servers. */
+  async function projektLaden(): Promise<void> {
     if (!(await store.darfWechseln())) return;
     if (
       store.posten.length > 0 &&
-      !(await store.bestaetigen("Session öffnen", "Der aktuelle Auftrag wird ersetzt.", "Weiter"))
+      !(await store.bestaetigen("Projekt öffnen", "Das aktuelle Projekt wird ersetzt.", "Weiter"))
     )
       return;
+    if (istWeb) {
+      dialog = "projekt-oeffnen";
+      return;
+    }
     try {
-      const s = await jsonOeffnen<Session>(SESSION_FILTER);
-      if (!s) return;
+      const s = await jsonOeffnen<Session>(PROJEKT_FILTER);
+      if (s) await projektUebernehmen(s, "");
+    } catch (e) {
+      store.fehler(`Projekt nicht lesbar: ${fehlerText(e)}`);
+    }
+  }
+
+  async function projektUebernehmen(s: Session, name: string): Promise<void> {
+    try {
       const mitConfig = await store.bestaetigen(
         "Druckeinstellungen",
-        "Auch die Druckeinstellungen (Größen, Schrift, …) aus der Session übernehmen?",
+        "Auch die Druckeinstellungen (Größen, Schrift, …) aus dem Projekt übernehmen?",
         "Übernehmen",
       );
       store.sessionUebernehmen(s, mitConfig);
-      store.hinweis(`Session geladen: ${s.posten.length} Positionen`);
+      store.projektName = name;
+      store.startseite = false;
+      store.hinweis(`Projekt geladen: ${s.posten.length} Positionen`);
     } catch (e) {
-      store.fehler(`Session nicht lesbar: ${fehlerText(e)}`);
+      store.fehler(`Projekt nicht lesbar: ${fehlerText(e)}`);
     }
   }
+
+  function ausgabeOeffnen(): void {
+    api.ordnerOeffnen(store.ausgabeOrdner).catch((e) => store.fehler(fehlerText(e)));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Aktionen der Startseite
+  // ---------------------------------------------------------------------------------------------
+
+  async function startNeu(): Promise<void> {
+    if (await store.neuesProjekt()) store.startseite = false;
+  }
+
+  /** Spiele-Dialog direkt ueber der Startseite; nach dem Schliessen ist sie wieder da. */
+  function startSpiel(art: Spielart): void {
+    spiel.artSetzen(art);
+    dialog = "spiel";
+  }
+
+  async function startOnline(): Promise<void> {
+    let art: Spielart = store.info?.online_bingo ? "bingo" : "quiz";
+    if (store.info?.online_bingo && store.info.online_schiffe) {
+      const antwort = await store.fragen("Online spielen", "Welches Spiel möchtest du leiten? Danach wählst du die Zeichen aus und klickst unten auf „Online spielen…“.", [
+        { id: "abbrechen", label: "Abbrechen" },
+        { id: "bingo", label: "Bingo" },
+        { id: "quiz", label: "Schiffe versenken" },
+      ]);
+      if (antwort !== "bingo" && antwort !== "quiz") return;
+      art = antwort;
+    }
+    onlineArt = art;
+    startSpiel(art);
+  }
 </script>
+
+{#snippet hilfe()}
+  <HilfeMenu
+    haupt={{ ueberZeigen: () => (dialog = "ueber"), schriftenPruefen: () => (dialog = "schriften") }}
+  />
+{/snippet}
 
 {#if !angemeldet}
   <Anmeldung {appName} angemeldet={nachAnmeldung} />
@@ -252,9 +349,30 @@
       <span class="muted">Lade …</span>
     {/if}
   </div>
+{:else if uebersichtZeigen && uebersicht.u}
+  <UebersichtSeite {schmal} gesperrt={dialog !== null || touren.aktiv !== null} {hilfe} />
+{:else if store.startseite}
+  <Startseite
+    {appName}
+    projektOffen={store.posten.length > 0 && (!touren.aktiv || touren.aktiv === "startseite")}
+    projektFortsetzen={() => (store.startseite = false)}
+    neuesProjekt={startNeu}
+    projektOeffnen={projektLaden}
+    kofferBeschriften={() => uebersicht.oeffnen()}
+    spielOeffnen={startSpiel}
+    onlineSpielen={startOnline}
+    {ordnerWaehlen}
+    {ausgabeOeffnen}
+    einstellungen={() => (dialog = "einstellungen")}
+    {abmelden}
+    {hilfe}
+  />
 {:else}
   <div class="app">
     <header class="leiste">
+      <button class="zur-startseite" onclick={() => (store.startseite = true)} title="Zurück zur Startseite" data-tour="zur-startseite">
+        <img src={logo} alt="" />Startseite
+      </button>
       <strong class="titel">{appName}</strong>
       <span class="muted version">v{store.info?.version}</span>
       <div class="gruppe">
@@ -275,11 +393,13 @@
       </div>
       <span class="spacer"></span>
       <div class="gruppe">
-        <button onclick={sessionLaden}>Session öffnen…</button>
-        <button onclick={sessionSpeichern} disabled={store.posten.length === 0}>Session speichern…</button>
+        <div class="gruppe" data-tour="projekt-dateien">
+          <button onclick={projektLaden}>Projekt öffnen…</button>
+          <button onclick={projektSpeichern} disabled={store.posten.length === 0}>Projekt speichern…</button>
+        </div>
         {#if !istWeb}
           <button
-            onclick={() => api.ordnerOeffnen(store.ausgabeOrdner).catch((e) => store.fehler(fehlerText(e)))}
+            onclick={ausgabeOeffnen}
             title="Ordner mit allen Exporten öffnen: {store.ausgabeOrdner}"
           >
             Ausgabeordner
@@ -291,20 +411,9 @@
           Exportieren ({store.anzahlZeichen})
         </button>
         {#if istWeb}<button onclick={abmelden} title="Sitzung beenden">Abmelden</button>{/if}
-        <HilfeMenu
-          tourStarten={() => (tour = { ersterStart: false })}
-          ueberZeigen={() => (dialog = "ueber")}
-          schriftenPruefen={() => (dialog = "schriften")}
-        />
+        {@render hilfe()}
       </div>
     </header>
-
-    {#if store.meldung}
-      <div class="meldung hinweis" class:fehler={store.meldung.art === "fehler"} class:info={store.meldung.art === "info"}>
-        {store.meldung.text}
-        <button class="ghost icon" onclick={() => (store.meldung = null)} aria-label="Meldung schließen">✕</button>
-      </div>
-    {/if}
 
     {#if schmal}
       <nav class="reiter" aria-label="Bereich">
@@ -376,27 +485,51 @@
   </div>
 {/if}
 
+<!-- Laden-Ansicht zeigt Fehler selbst -->
+{#if store.meldung && angemeldet && !splash && store.einstellungen}
+  <div class="meldung hinweis" class:fehler={store.meldung.art === "fehler"} class:info={store.meldung.art === "info"}>
+    {store.meldung.text}
+    <button class="ghost icon" onclick={() => (store.meldung = null)} aria-label="Meldung schließen">✕</button>
+  </div>
+{/if}
+
 {#if dialog === "einstellungen"}
   <EinstellungenDialog schliessen={() => (dialog = null)} />
 {:else if dialog === "export"}
   <ExportDialog schliessen={() => (dialog = null)} />
 {:else if dialog === "spiel"}
-  <SpielDialog schliessen={() => (dialog = null)} />
+  <SpielDialog
+    schliessen={() => {
+      dialog = null;
+      onlineArt = null;
+    }}
+  />
 {:else if dialog === "ueber"}
   <UeberDialog schliessen={() => (dialog = null)} />
 {:else if dialog === "schriften"}
   <SchriftenDialog schliessen={() => (dialog = null)} />
+{:else if dialog === "projekt-oeffnen"}
+  <ProjektWahl
+    titel="Projekt öffnen"
+    schliessen={() => (dialog = null)}
+    uebernehmen={([g]) => {
+      dialog = null;
+      void projektUebernehmen(g.session, g.projekt.name);
+    }}
+  />
+{:else if dialog === "projekt-speichern"}
+  <ProjektSpeichernDialog schliessen={() => (dialog = null)} />
 {:else if dialog === "massblatt"}
   <MassblattAnsicht spec={store.beispielZeichen.spec} schliessen={() => (dialog = null)} />
 {/if}
 
-{#if tour && !splash}
-  <Tour ersterStart={tour.ersterStart} ende={tourEnde} dialogSetzen={tourDialog} />
+{#if touren.aktiv && !splash}
+  <Tour schritte={touren.schritte} ende={tourEnde} dialogSetzen={tourDialog} />
 {/if}
 
 <Rueckfrage />
 
-<svelte:window onkeydown={(e) => e.key === "F5" && (e.preventDefault(), store.katalogNeuLaden())} />
+<svelte:window onkeydown={(e) => e.key === "F5" && (e.preventDefault(), neuEinlesen())} />
 
 <style>
   .laden {
@@ -416,6 +549,16 @@
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
+  }
+  .zur-startseite {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 11px 2px 6px;
+  }
+  .zur-startseite img {
+    height: 26px;
+    width: auto;
   }
   .titel {
     font-size: 15px;
@@ -539,6 +682,11 @@
     }
     .leiste {
       gap: 6px;
+    }
+    /* Name und Version stehen am Telefon nur auf der Startseite */
+    .leiste .titel,
+    .leiste .version {
+      display: none;
     }
     .modus-label {
       display: none;

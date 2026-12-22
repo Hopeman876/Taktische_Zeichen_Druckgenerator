@@ -25,6 +25,7 @@ tz-core (crates/tz-core)              gesamte Fachlogik, ohne GUI, testbar
   │   └── bogen.rs  A4-Raster für Schnittbögen (Hoch-/Querformat automatisch)
   ├── schriftcheck.rs  Schriften-Check aller Vorlagen (fehlt/ersetzt/vorhanden, Dateien) und Export
   ├── spiel.rs      Spiele Memory, Quiz und Bingo: Karten, Seitenplan, PDF, Seitenvorschau
+  ├── uebersicht.rs Übersichtsblätter und Beschriftungen für Sortierkoffer: Modell, Seiten, Export
   ├── bingo.rs      Bingo ohne Darstellung: Zufall mit Startwert, Auslosung der Karten, Gewinnprüfung
   └── job.rs        Export-Auftrag: parallel komponieren, Dateien schreiben, Bericht
 ```
@@ -122,6 +123,23 @@ Feldrahmen und „Karte n von m · Startwert“ kommen als seitengroßes SVG (`s
 Oberfläche: `SpielDialog.svelte` (Zustand in `lib/spiel.svelte.ts`). Die Anzahl-Rückfragen (weniger/mehr
 Zeichen als angegeben) sind reine Bedienlogik; Karten, Seiten und Raster kommen aus `tz-core`.
 
+## Sortierkoffer (Übersichtsblätter, `uebersicht.rs`)
+
+- **Modell:** `Uebersicht` enthält Projekte (je eigene `DruckConfig`, daraus folgt S1 oder S2), Koffer mit
+  Zellen (nur belegte oder verbundene) und die `Beschriftung`. Vorgaben des Dokuments stehen nur in
+  `Uebersicht::default()` und Geschwistern; die Oberfläche bekommt sie samt Grenzen über `app_info.uebersicht`.
+- **Seiten:** `Aufbau::neu` baut Blätter und Beschriftungen aus Seitenelementen, daraus entstehen PDF
+  (vektoriell) und die genaue PNG-Vorschau. `exportiere` schreibt je Export einen eigenen Ordner.
+- **Grafiken** sind nicht eingebettet. `Vorlagensuche` probiert gespeicherten Pfad, dann Kategorie und Name.
+  Auf den Servern liefert sie nur Dateien innerhalb der Vorlagenordner (`nur_in_ordnern`).
+- **Datei:** `*.tzdg-uebersicht.json`: `{ format, version, uebersicht }` mit den vollständigen Projekten.
+- **Oberfläche:** `lib/uebersicht.ts` (reine Rechenregeln: Einsetzen, Tauschen, Füllen),
+  `lib/uebersicht.svelte.ts` (Zustand: unveränderlicher Stand, `aendern` legt den alten in den Verlauf),
+  `lib/uebersichtZiehen.svelte.ts` (Ziehen), Komponenten `Uebersicht*.svelte`. Das Blatt auf dem Bildschirm
+  zeichnet HTML mit denselben Maßen (`geometrie`); ändern sich Maße im Kern, muss es dort mitziehen.
+- **Projekte der Web-App** liegen als normale Projektdateien in `DATA_DIR/projekte` (`tz-server/projekte.rs`),
+  bewusst ohne Datenbank. Jeder Export und „Projekt speichern…“ schreibt dorthin.
+
 ## Konventionen
 
 - Rust: `cargo fmt` (rustfmt.toml), `cargo clippy -D warnings`, deutsche Fachbegriffe in Namen
@@ -133,6 +151,22 @@ Zeichen als angegeben) sind reine Bedienlogik; Karten, Seiten und Raster kommen 
 - Tests: Unit-Tests je Modul, Ende-zu-Ende-Tests in `crates/tz-core/tests/export.rs`
 
 ## Bedienkonzept der Oberfläche
+
+`uebersicht.offen` zeigt den Bereich „Sortierkoffer beschriften“ (`UebersichtSeite.svelte`), sonst
+schaltet `store.startseite` zwischen `Startseite.svelte` (Karten „Was möchtest du machen?“) und der
+Arbeitsansicht um. Der Zustand (Projekt, Vorschau) bleibt beim Wechsel erhalten. Eine neue Funktion
+bekommt dort eine Karte in `zeichenKarten` bzw. `spielKarten`. Spiele öffnen sich als Dialog über der
+Startseite. Der Spiele-Server hat eine eigene (`spiele/SpieleStartseite.svelte`); die Gestaltung liegt für
+beide in `StartRahmen.svelte`.
+
+**Touren:** Jeder Bereich hat eine eigene Tour (`TOUREN` in `lib/tour.ts`, für den Spiele-Server
+`SPIELE_SERVER_TOUREN`). `App.svelte` bzw. `SpieleApp.svelte` leitet den aktuellen Bereich ab und startet dessen Tour beim ersten Betreten. `lib/touren.svelte.ts` merkt
+sich gesehene Touren: PC-App in `settings.json` (`touren_gesehen`), Web-Version je Browser im `localStorage`.
+Ein neuer Bereich braucht einen Eintrag in `TourBereich` und `TOUREN` und seinen Fall in `bereich`
+(`App.svelte` bzw. `SpieleApp.svelte`).
+
+**Begriff:** In der Oberfläche heißt die Zeichenliste samt Einstellungen **„Projekt“**. Im Code und im
+Dateiformat (`tzdg-session`) heißt sie weiter Auftrag bzw. Session, damit alte Dateien lesbar bleiben.
 
 Zustand in `app/src/lib/store.svelte.ts`. Die Vorschau zeigt genau eine `Ansicht`:
 
@@ -204,7 +238,7 @@ Spiele-Server zeigt den Spiele-Dialog als ganze Seite (`SpielDialog` mit `alsSei
 - **CSP** ohne Fremdquellen; `style-src 'unsafe-inline'` ist nötig, weil Svelte Stile
   als `style`-Attribute setzt (Rasterbreiten, Zoom), `img-src data:` für Vorschaubilder.
 - **Telefon:** Unter 760 px Breite zeigt die Oberfläche die Bereiche als Reiter
-  (Ordner, Vorlagen, Auftrag, Vorschau; im Spiele-Dialog Vorlagen, Auswahl, Vorschau);
+  (Ordner, Vorlagen, Projekt, Vorschau; im Spiele-Dialog Vorlagen, Auswahl, Vorschau);
   Dialoge füllen den Bildschirm.
 - **Schriften:** gemeldet wird, sobald die zuerst genannte Schrift einer Vorlage fehlt,
   auch wenn eine in der Vorlage genannte Ersatzschrift greift („X (ersetzt durch Y)“).

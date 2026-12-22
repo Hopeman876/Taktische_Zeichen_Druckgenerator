@@ -20,6 +20,13 @@ impl Rgb {
     pub const S1_TRENNLINIE: Rgb = Rgb(255, 140, 0);
     pub const HINWEIS: Rgb = Rgb(128, 128, 128);
 
+    /// Liest `#rrggbb`.
+    pub fn aus_hex(text: &str) -> Option<Rgb> {
+        let h = text.strip_prefix('#').filter(|h| h.len() == 6 && h.is_ascii())?;
+        let teil = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
+        Some(Rgb(teil(0)?, teil(2)?, teil(4)?))
+    }
+
     fn css(self) -> String {
         format!("#{:02x}{:02x}{:02x}", self.0, self.1, self.2)
     }
@@ -30,6 +37,7 @@ impl Rgb {
 pub enum Anker {
     Start,
     Mitte,
+    Ende,
 }
 
 /// SVG-Dokument im Aufbau.
@@ -108,6 +116,22 @@ impl SvgBuilder {
         );
     }
 
+    /// Gestrichelter Rechteck-Umriss (Schnittkante zum Ausschneiden).
+    #[allow(clippy::too_many_arguments)]
+    pub fn rect_gestrichelt(&mut self, x: f64, y: f64, w: f64, h: f64, farbe: Rgb, dicke: f64, strich: f64) {
+        let _ = write!(
+            self.out,
+            r#"<rect x="{}" y="{}" width="{}" height="{}" style="fill:none;stroke:{};stroke-width:{};stroke-dasharray:{}"/>"#,
+            num(x),
+            num(y),
+            num(w),
+            num(h),
+            farbe.css(),
+            num(dicke),
+            num(strich)
+        );
+    }
+
     /// Gerade Linie.
     pub fn line(&mut self, x1: f64, y1: f64, x2: f64, y2: f64, farbe: Rgb, dicke: f64) {
         let _ = write!(
@@ -172,6 +196,7 @@ impl SvgBuilder {
         let anchor = match anker {
             Anker::Start => "start",
             Anker::Mitte => "middle",
+            Anker::Ende => "end",
         };
         let halo_css = halo
             .map(|h| format!(";stroke:{};stroke-width:{};paint-order:stroke", h.css(), num(size_mm * 0.15)))
