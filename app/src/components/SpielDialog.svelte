@@ -3,6 +3,7 @@
   import { api, fehlerText, istSpieleServer, istWeb, zeichenSets, type ZeichenSet } from "../lib/api";
   import { leitungsLink, MAX_BEZEICHNUNG, MODI as BINGO_MODI, sitzungAnlegen, type BingoModus } from "../lib/bingo";
   import * as schiffe from "../lib/schiffe";
+  import HilfeMenu from "./HilfeMenu.svelte";
   import BingoSitzungen from "./BingoSitzungen.svelte";
   import ZeichenSetsVerwalten from "./ZeichenSetsVerwalten.svelte";
   import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
@@ -24,7 +25,12 @@
   import ZufallDialog from "./ZufallDialog.svelte";
 
   // alsSeite: im Spiele-Server ist der Dialog die ganze Seite (ohne Schliessen)
-  let { schliessen = () => {}, alsSeite = false }: { schliessen?: () => void; alsSeite?: boolean } = $props();
+  // beschaeftigt: Drucken oder Online-Start laeuft, die Seite soll jetzt nicht verlassen werden
+  let {
+    schliessen = () => {},
+    alsSeite = false,
+    beschaeftigt = $bindable(false),
+  }: { schliessen?: () => void; alsSeite?: boolean; beschaeftigt?: boolean } = $props();
 
   /** Bereich auf schmalen Bildschirmen (Telefon): je ein Bereich mit eigener Scrollflaeche. */
   const BEREICHE: { id: SpielBereich; label: string }[] = [
@@ -248,9 +254,7 @@
   }
 
   function artWechseln(art: Spielart): void {
-    spiel.art = art;
-    // Ohne Auswahl gilt wieder der Standard der neuen Spielart
-    if (spiel.auswahl.length === 0) spiel.anzahlManuell = false;
+    spiel.artSetzen(art);
     seite = 0;
     bericht = null;
   }
@@ -455,6 +459,9 @@
   let onlineModus = $state<BingoModus>("vor_ort");
   let onlineBezeichnung = $state("");
   let onlineLaeuft = $state(false);
+  $effect(() => {
+    beschaeftigt = exportLaeuft || onlineLaeuft;
+  });
   let sitzungenOffen = $state(false);
 
   let schiffeZiel = $state(schiffe.STANDARD_ZIEL);
@@ -541,6 +548,7 @@
         {/each}
       </div>
       <span class="spacer"></span>
+      {#if !alsSeite && !exportLaeuft}<HilfeMenu bereiche={["spiele", "online-bingo", "online-schiffe"]} />{/if}
       {#if !alsSeite}<button class="ghost" onclick={zu} disabled={exportLaeuft} aria-label="Schließen">✕</button>{/if}
     </header>
 
@@ -845,7 +853,7 @@
           <button onclick={() => exportOeffnen(bericht!.dateien[0])}>{istWeb ? "PDF herunterladen" : "PDF öffnen"}</button>
           <button onclick={() => exportOeffnen(bericht!.ordner)}>{istWeb ? "Alles als ZIP" : "Ordner öffnen"}</button>
           {#if bericht.session_datei}
-            <span class="muted">Session gespeichert: {bericht.session_datei.split(/[\\/]/).pop()}</span>
+            <span class="muted">Sitzungsdatei gespeichert: {bericht.session_datei.split(/[\\/]/).pop()}</span>
           {/if}
         </div>
       {/if}

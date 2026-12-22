@@ -1,9 +1,9 @@
 <script lang="ts">
   // Einfuehrungstour: hebt nacheinander Bereiche hervor (data-tour="...") und erklaert sie.
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { spiel } from "../lib/spiel.svelte";
   import { store } from "../lib/store.svelte";
-  import { TOUR_SCHRITTE, type TourDialog, type TourSchritt } from "../lib/tour";
+  import type { TourDialog, TourSchritt } from "../lib/tour";
   import { tourBeispiele } from "../lib/tourBeispiele";
   import { beispieleEinsetzen } from "../lib/tourVorbereitung";
   import BingoSitzungen from "./BingoSitzungen.svelte";
@@ -15,15 +15,12 @@
   let {
     ende,
     dialogSetzen = () => {},
-    ersterStart = false,
-    schritte: alleSchritte = TOUR_SCHRITTE,
+    schritte: alleSchritte,
   }: {
-    ende: (nichtMehrZeigen: boolean) => void;
+    ende: () => void;
     /** Oeffnet den Dialog eines Schritts bzw. schliesst ihn (null), wenn der Schritt keinen braucht. */
     dialogSetzen?: (d: TourDialog | null) => void;
-    ersterStart?: boolean;
-    /** Schritte der Tour (Standard: Druckgenerator). */
-    schritte?: TourSchritt[];
+    schritte: TourSchritt[];
   } = $props();
 
   // Schritte zu Funktionen, die es hier nicht gibt, fallen weg (einmal beim Start)
@@ -47,16 +44,20 @@
   const SCHMAL_PX = 760;
   const SCHMAL_RAND_PX = 8;
 
-  /** Ecke der Karte. Sie liegt immer unten, damit die Knoepfe an derselben Stelle bleiben. */
+  /** Feldgroesse beim Bingo, fuer die die Beispielzeichen der Tour reichen. */
+  const TOUR_BINGO_FELD = 3;
+
+  /** Ecke der Karte. Sie liegt unten, damit die Knoepfe an derselben Stelle bleiben (Telefon: siehe `oben`). */
   type Seite = "rechts" | "links";
 
   let index = $state(0);
-  let nichtMehrZeigen = $state(true);
   let rechteck = $state<DOMRect | null>(null);
   let karteEl: HTMLDivElement | undefined = $state();
   let karteHoehe = $state(0);
   let seite = $state<Seite>("rechts");
   let fensterBreite = $state(window.innerWidth);
+  /** Telefon: Karte liegt oben, weil sie unten das Ziel verdecken wuerde. */
+  let oben = $state(false);
 
   const schritt = $derived(liste[index]);
   const letzter = $derived(index === liste.length - 1);
@@ -75,6 +76,13 @@
     return b * h;
   }
 
+  /** Telefon: Liegt mehr als die Haelfte des Ziels unter der Karte unten, waehrend oben Platz ist? */
+  function untenVerdeckt(r: DOMRect): boolean {
+    const kh = karteEl?.offsetHeight ?? 0;
+    const karteOben = window.innerHeight - SCHMAL_RAND_PX - kh;
+    return r.bottom - karteOben > r.height / 2 && r.top >= SCHMAL_RAND_PX + kh;
+  }
+
   function messen(): void {
     fensterBreite = window.innerWidth;
     const el = schritt.ziel ? document.querySelector(`[data-tour="${schritt.ziel}"]`) : null;
@@ -83,6 +91,7 @@
       el.scrollIntoView({ block: schritt.seite ? "start" : "nearest", behavior: "instant" });
     }
     rechteck = el ? el.getBoundingClientRect() : null;
+    oben = schmal && rechteck !== null && untenVerdeckt(rechteck);
     if (!rechteck || schmal) return;
     // Die Karte wechselt nur dann die Ecke, wenn sie dort weniger vom Ziel verdeckt
     const kh = karteEl?.offsetHeight ?? 0;
@@ -93,7 +102,14 @@
 
   // Beispielzeichen: fuellen eine leere Auswahl waehrend der Tour und die Beispielseiten.
   // Beim Ende stehen Auswahl und Spielart wieder wie vorher.
-  const vorher = { auswahl: spiel.auswahl, art: spiel.art, bereich: spiel.bereich, appBereich: store.bereich };
+  const vorher = {
+    auswahl: spiel.auswahl,
+    art: spiel.art,
+    bereich: spiel.bereich,
+    appBereich: store.bereich,
+    startseite: store.startseite,
+    bingoFeld: store.config.spiel.bingo_feld,
+  };
   /** Zeichen mit Bildern fuer die Beispielseiten von Online-Bingo und Schiffe versenken. */
   let seitenZeichen = $state.raw<BingoZeichen[]>([]);
   let gefuellt = false;
@@ -106,7 +122,7 @@
       if (vorbei) return;
       wiederherstellen = beispieleEinsetzen(
         b,
-        liste.some((s) => s.ziel === "auftrag"),
+        liste.some((s) => s.ziel === "auftrag" || s.dialog === "export" || s.dialog === "einstellungen"),
       );
       if (liste.some((s) => s.seite)) {
         beispielZeichen(b).then((z) => {
@@ -116,23 +132,30 @@
       if (vorbei || b.length === 0 || spiel.auswahl.length > 0) return;
       spiel.auswahl = b.map((info) => ({ info, name: "" }));
       gefuellt = true;
+      store.config.spiel.bingo_feld = TOUR_BINGO_FELD;
     });
   });
 
   onDestroy(() => {
     vorbei = true;
     wiederherstellen();
-    if (gefuellt) spiel.auswahl = vorher.auswahl;
+    if (gefuellt) {
+      spiel.auswahl = vorher.auswahl;
+      store.config.spiel.bingo_feld = vorher.bingoFeld;
+    }
     spiel.art = vorher.art;
     spiel.bereich = vorher.bereich;
     store.bereich = vorher.appBereich;
+    store.startseite = vorher.startseite;
   });
 
   $effect(() => {
     void index;
     void karteEl;
-    dialogSetzen(schritt.dialog ?? null);
+    const dialog = schritt.dialog ?? null;
+    untrack(() => dialogSetzen(dialog));
     void seitenZeichen;
+    store.startseite = schritt.startseite ?? vorher.startseite;
     if (schritt.spielart && spiel.art !== schritt.spielart) spiel.art = schritt.spielart;
     if (schritt.bereich) spiel.bereich = schritt.bereich;
     if (schritt.appBereich) store.bereich = schritt.appBereich;
@@ -144,17 +167,21 @@
 
   function beenden(): void {
     dialogSetzen(null);
-    ende(ersterStart ? nichtMehrZeigen : true);
+    ende();
   }
 
   function taste(e: KeyboardEvent): void {
-    if (e.key === "Escape") beenden();
+    if (e.key === "Escape") {
+      // Escape beendet nur die Tour, nicht auch den Dialog darunter
+      e.stopImmediatePropagation();
+      beenden();
+    }
     else if (e.key === "ArrowRight" && !letzter) index++;
     else if (e.key === "ArrowLeft" && index > 0) index--;
   }
 </script>
 
-<svelte:window onresize={messen} onkeydown={taste} />
+<svelte:window onresize={messen} onkeydowncapture={taste} />
 
 {#if schritt.seite === "sitzungen"}
   <!-- Uebersicht der Spielsitzungen mit Beispielsitzungen; nur zum Ansehen -->
@@ -196,15 +223,13 @@
     bind:this={karteEl}
     bind:offsetHeight={karteHoehe}
     style:left="{links}px"
-    style:bottom="{schmal ? SCHMAL_RAND_PX : RAND_PX}px"
+    style:top={oben ? `${SCHMAL_RAND_PX}px` : null}
+    style:bottom={oben ? null : `${schmal ? SCHMAL_RAND_PX : RAND_PX}px`}
     style:width="{breite}px"
   >
     <div class="schritt muted">Schritt {index + 1} von {liste.length}</div>
     <h3 id="tour-titel">{schritt.titel}</h3>
     <p>{schritt.text}</p>
-    {#if ersterStart}
-      <label class="check"><input type="checkbox" bind:checked={nichtMehrZeigen} /> Beim Start nicht mehr anzeigen</label>
-    {/if}
     <div class="knoepfe">
       <button class="ghost" onclick={beenden}>{letzter ? "Schließen" : "Tour beenden"}</button>
       <span class="spacer"></span>
@@ -294,13 +319,6 @@
     margin: 0 0 10px;
     line-height: 1.45;
     font-size: 13px;
-  }
-  .check {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    font-size: 12px;
-    margin-bottom: 8px;
   }
   /* Gleich breite Knoepfe, damit „Weiter“ und „Fertig“ an derselben Stelle stehen */
   .knoepfe button:not(.ghost) {

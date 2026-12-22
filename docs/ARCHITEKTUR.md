@@ -134,6 +134,21 @@ Zeichen als angegeben) sind reine Bedienlogik; Karten, Seiten und Raster kommen 
 
 ## Bedienkonzept der Oberfläche
 
+`store.startseite` schaltet zwischen `Startseite.svelte` (Karten „Was möchtest du machen?“) und der
+Arbeitsansicht um. Der Zustand (Projekt, Vorschau) bleibt beim Wechsel erhalten. Eine neue Funktion
+bekommt dort eine Karte in `zeichenKarten` bzw. `spielKarten`. Spiele öffnen sich als Dialog über der
+Startseite. Der Spiele-Server hat eine eigene (`spiele/SpieleStartseite.svelte`); die Gestaltung liegt für
+beide in `StartRahmen.svelte`.
+
+**Touren:** Jeder Bereich hat eine eigene Tour (`TOUREN` in `lib/tour.ts`, für den Spiele-Server
+`SPIELE_SERVER_TOUREN`). `App.svelte` bzw. `SpieleApp.svelte` leitet den aktuellen Bereich ab und startet dessen Tour beim ersten Betreten. `lib/touren.svelte.ts` merkt
+sich gesehene Touren: PC-App in `settings.json` (`touren_gesehen`), Web-Version je Browser im `localStorage`.
+Ein neuer Bereich braucht einen Eintrag in `TourBereich` und `TOUREN` und seinen Fall in `bereich`
+(`App.svelte` bzw. `SpieleApp.svelte`).
+
+**Begriff:** In der Oberfläche heißt die Zeichenliste samt Einstellungen **„Projekt“**. Im Code und im
+Dateiformat (`tzdg-session`) heißt sie weiter Auftrag bzw. Session, damit alte Dateien lesbar bleiben.
+
 Zustand in `app/src/lib/store.svelte.ts`. Die Vorschau zeigt genau eine `Ansicht`:
 
 - `vorlage`: Katalog-Vorlage mit Entwurfs-Parametern (Standard-Modus, Anzahl 1). „Hinzufügen“ legt
@@ -204,7 +219,7 @@ Spiele-Server zeigt den Spiele-Dialog als ganze Seite (`SpielDialog` mit `alsSei
 - **CSP** ohne Fremdquellen; `style-src 'unsafe-inline'` ist nötig, weil Svelte Stile
   als `style`-Attribute setzt (Rasterbreiten, Zoom), `img-src data:` für Vorschaubilder.
 - **Telefon:** Unter 760 px Breite zeigt die Oberfläche die Bereiche als Reiter
-  (Ordner, Vorlagen, Auftrag, Vorschau; im Spiele-Dialog Vorlagen, Auswahl, Vorschau);
+  (Ordner, Vorlagen, Projekt, Vorschau; im Spiele-Dialog Vorlagen, Auswahl, Vorschau);
   Dialoge füllen den Bildschirm.
 - **Schriften:** gemeldet wird, sobald die zuerst genannte Schrift einer Vorlage fehlt,
   auch wenn eine in der Vorlage genannte Ersatzschrift greift („X (ersetzt durch Y)“).

@@ -65,8 +65,9 @@ pub struct AppEinstellungen {
     pub export_format: Option<ExportFormat>,
     pub standard_modus: Modus,
     pub oberflaeche: Oberflaeche,
-    /// Einfuehrungstour wurde gesehen (startet dann nicht mehr automatisch).
-    pub tour_gesehen: bool,
+    /// Bereiche, deren Tour schon gesehen wurde (startet dann nicht mehr automatisch).
+    /// Nur PC-App; die Web-Version merkt sie je Browser.
+    pub touren_gesehen: Vec<String>,
 }
 
 /// Vom Benutzer gezogene Bereichsgroessen (Werte werden in der Oberflaeche begrenzt).
@@ -330,12 +331,17 @@ mod tests {
     fn einstellungen_ueberstehen_speichern_und_laden() {
         let dir = std::env::temp_dir().join(format!("tz-befehle-test-{}", std::process::id()));
         let pfad = dir.join(EINSTELLUNGEN_DATEI);
-        assert!(!einstellungen_laden(&pfad).tour_gesehen, "fehlende Datei = Werkseinstellungen");
-        let e = AppEinstellungen { tour_gesehen: true, ..Default::default() };
+        assert!(einstellungen_laden(&pfad).touren_gesehen.is_empty(), "fehlende Datei = Werkseinstellungen");
+        let e = AppEinstellungen { touren_gesehen: vec!["projekt".into()], ..Default::default() };
         einstellungen_speichern(&pfad, &e).unwrap();
-        assert!(einstellungen_laden(&pfad).tour_gesehen);
+        assert_eq!(einstellungen_laden(&pfad).touren_gesehen, ["projekt"]);
+        // Datei einer aelteren Version: unbekanntes Feld stoert nicht, alle Touren gelten als neu
+        std::fs::write(&pfad, r#"{"standard_modus":"ruf","tour_gesehen":true}"#).unwrap();
+        let alt = einstellungen_laden(&pfad);
+        assert_eq!(alt.standard_modus, Modus::Ruf);
+        assert!(alt.touren_gesehen.is_empty());
         std::fs::write(&pfad, "kein json").unwrap();
-        assert!(!einstellungen_laden(&pfad).tour_gesehen, "unlesbar = Werkseinstellungen");
+        assert!(einstellungen_laden(&pfad).touren_gesehen.is_empty(), "unlesbar = Werkseinstellungen");
         let _ = std::fs::remove_dir_all(dir);
     }
 

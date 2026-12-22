@@ -66,7 +66,7 @@ Katastrophenschutz** entwickelt und ist **kostenlos** (GPL v3).
   Bedarf einfach ausdrucken und zuschneiden – vor Ort ist dafür kein Druckgenerator nötig
 
 <p align="center">
-  <img src="docs/bilder/app_hauptansicht.png" alt="Hauptfenster mit Kategorien, Vorlagen, Auftrag und Vorschau" width="900">
+  <img src="docs/bilder/app_hauptansicht.png" alt="Hauptfenster mit Kategorien, Vorlagen, Projekt und Vorschau" width="900">
 </p>
 
 ## Wichtig: Vorlagen sind nicht im Download enthalten
@@ -93,15 +93,18 @@ PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe unte
 
 ## Was kann es?
 
+**Startseite**
+- Nach dem Start wählst du, was du machen möchtest: ein neues Projekt beginnen, ein Projekt öffnen oder ein Spiel
+
 **Zeichen auswählen und beschriften**
 - Vorlagen-Ordner mit beliebig vielen Kategorien und Unterordnern, Suche und zoombare Vorschaubilder
 - Klick auf eine Vorlage zeigt das fertige Zeichen groß in der **Live-Vorschau** – erst „Hinzufügen“
-  legt es in den Auftrag
+  legt es ins Projekt
 - Sieben Beschriftungs-Modi (siehe unten), Anzahl der Kopien pro Zeichen
 - Dasselbe Zeichen mehrfach mit unterschiedlichem Text, z.B. für mehrere Ortsverbände
 
 **Viele Zeichen auf einmal bearbeiten**
-- Der Auftrag ist nach Kategorien gruppiert; mit Checkboxen wählst du einzelne Zeichen, ganze
+- Das Projekt ist nach Kategorien gruppiert; mit Checkboxen wählst du einzelne Zeichen, ganze
   Kategorien oder alles aus und änderst Modus, Text oder Anzahl für alle gemeinsam
 - Probleme werden sofort markiert: Vorlage nicht lesbar, Text zu lang, Schrift fehlt,
   Bildauflösung zu gering
@@ -185,8 +188,8 @@ Schreiblinien.
    (jeder Unterordner wird zu einer Kategorie) – oder in der App einen anderen Ordner wählen.
    Die Zeichen sind **nicht** im Download enthalten, siehe
    [Vorlagen sind nicht im Download enthalten](#wichtig-vorlagen-sind-nicht-im-download-enthalten)
-3. Beim ersten Start führt dich eine kurze **Einführungstour** durch das Programm; du findest sie
-   jederzeit im **?-Menü**
+3. Jeder Bereich zeigt dir beim ersten Öffnen eine kurze **Tour**; du findest sie alle einzeln im
+   **?-Menü**
 
 **Systemvoraussetzungen:** Windows 10 oder 11 (64 Bit). Alles Weitere ist enthalten.
 
@@ -230,8 +233,8 @@ die Maße nicht. Der Hinweis steht auch auf jedem Bogen.
 **Wo finde ich meine Exporte?**
 Über den Knopf **„Ausgabeordner“**. Jeder Export liegt in einem eigenen Unterordner mit Datum und
 Uhrzeit. Gab es Hinweise (z.B. zu lange Texte), liegt dort zusätzlich eine `Hinweise.txt`.
-Außerdem wird dort automatisch der Arbeitsstand als `*.tzdg.json` abgelegt; über **„Session öffnen…“**
-lässt sich der Auftrag später genauso wieder laden.
+Außerdem wird dort automatisch der Arbeitsstand als `*.tzdg.json` abgelegt; über **„Projekt öffnen…“**
+lässt sich das Projekt später genauso wieder laden.
 
 **Was ist das „Maßblatt“?**
 Die erste Seite jedes PDFs (bei PNG die Datei `000_Massblatt.png`) zeigt ein Zeichen in

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Einstellungen des Spiele-Servers: nur, was die Spiele betrifft (Kartengroesse, Seitenrand,
   // Schrift der Namen). Feld, Joker, Spielerkarten und Spalten von Schiffe versenken stehen direkt im Spiel.
+  import HilfeMenu from "../components/HilfeMenu.svelte";
   import SchriftenDialog from "../components/SchriftenDialog.svelte";
   import { api, fehlerText } from "../lib/api";
   import { store } from "../lib/store.svelte";
@@ -52,6 +53,7 @@
     <header>
       <h3 id="einst-titel">Einstellungen der Spiele</h3>
       <span class="spacer"></span>
+      <HilfeMenu bereiche={["einstellungen"]} />
       <button class="ghost" onclick={schliessen} aria-label="Schließen">✕</button>
     </header>
     <div class="inhalt">

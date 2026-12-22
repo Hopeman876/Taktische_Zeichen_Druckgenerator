@@ -263,7 +263,8 @@ export interface AppEinstellungen {
   export_format: ExportFormat | null;
   standard_modus: ModusId;
   oberflaeche: Oberflaeche;
-  tour_gesehen: boolean;
+  /** Gesehene Touren (nur PC-App; die Web-Version merkt sie je Browser). */
+  touren_gesehen: string[];
 }
 
 /** Bereichsgroessen der Hauptansicht. */

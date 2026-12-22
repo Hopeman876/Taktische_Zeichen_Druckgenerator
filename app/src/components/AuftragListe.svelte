@@ -31,20 +31,20 @@
 
 <section class="panel">
   <div class="panel-head">
-    <h2>Auftrag</h2>
+    <h2>Projekt</h2>
     <span class="muted">{store.posten.length} Positionen · {store.anzahlZeichen} Zeichen</span>
     {#if anzahlMarkiert > 0}<span class="markiert">{anzahlMarkiert} ausgewählt</span>{/if}
     {#if anzahlRot > 0}
       <span class="rot" title="Rot markierte Zeichen: Vorlage nicht lesbar oder Text passt nicht">{anzahlRot} mit Problemen</span>
     {/if}
     <span class="spacer"></span>
-    <input type="text" class="suche" placeholder="Auftrag durchsuchen…" bind:value={suche} aria-label="Auftrag durchsuchen" />
+    <input type="text" class="suche" placeholder="Projekt durchsuchen…" bind:value={suche} aria-label="Projekt durchsuchen" />
     <button onclick={() => store.leeren()} disabled={store.posten.length === 0}>Leeren</button>
   </div>
   <div class="panel-body">
     {#if store.posten.length === 0}
       <p class="muted leer">
-        Noch keine Zeichen im Auftrag. Vorlage oben anklicken, in der Vorschau einstellen und „Zum Auftrag
+        Noch keine Zeichen im Projekt. Vorlage oben anklicken, in der Vorschau einstellen und „Zum Projekt
         hinzufügen“.
       </p>
     {:else}

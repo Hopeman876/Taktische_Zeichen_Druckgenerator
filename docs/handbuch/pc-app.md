@@ -18,17 +18,37 @@ Zurück zur [Übersicht](README.md).
 
 Systemvoraussetzung: Windows 10 oder 11 (64 Bit).
 
-Beim ersten Start führt eine kurze **Einführungstour** durch die App. Sie ist jederzeit im
-**?-Menü** wieder aufrufbar. Die Tour zeigt jede Stelle mit Inhalt: Ist der Auftrag leer, legt sie
-vorübergehend Beispielzeichen aus dem Vorlagenordner hinein (bei leerem Ordner einfache
-geometrische Formen als eigene Kategorie) und öffnet Einstellungen, Export und Maßblatt dort, wo
-sie erklärt werden. Nach der Tour ist alles wieder wie vorher. Die Karte der Tour steht immer unten,
-die Knöpfe „Zurück“ und „Weiter“ bleiben dadurch an derselben Stelle.
+Jeder Bereich hat eine eigene kurze **Tour**. Sie startet, wenn du den Bereich zum ersten Mal
+öffnest: Startseite, Projekt und Zeichen, Einstellungen, Export und Spiele drucken. Mit „Tour
+beenden“ oder Escape brichst du sie ab; sie startet dann nicht noch einmal von selbst. Über das
+**?-Menü** rufst du jede Tour einzeln wieder auf, in den Dialogen über das **?** oben rechts.
+
+Die Touren zeigen jede Stelle mit Inhalt: Ist das Projekt leer, legen sie vorübergehend
+Beispielzeichen aus dem Vorlagenordner hinein (bei leerem Ordner einfache geometrische Formen als
+eigene Kategorie). Danach ist alles wieder wie vorher.
+
+## Startseite
+
+Nach dem Start fragt die App: **„Was möchtest du machen?“**
+
+<p align="center">
+  <img src="../bilder/startseite.png" alt="Startseite mit Karten für Zeichen und Spiele (Web-App)" width="900">
+</p>
+
+- **Neues Projekt** öffnet die leere Arbeitsansicht mit Vorlagen, Projekt und Vorschau. Sind schon
+  Zeichen im Projekt, fragt die App vorher nach.
+- **Projekt fortsetzen** erscheint, wenn schon Zeichen im Projekt sind, und führt dorthin zurück.
+- **Projekt öffnen** lädt eine gespeicherte Projektdatei.
+- **Memory**, **Schiffe versenken** und **Bingo** öffnen direkt das gewählte Spiel.
+
+Das Bild zeigt die Web-App. Dort gibt es zusätzlich **Online spielen**, in der PC-App dafür
+„Vorlagenordner…“ und „Ausgabeordner“. Aus der Arbeitsansicht führt der Knopf **„Startseite“** oben
+links zurück; das Projekt bleibt dabei geöffnet.
 
 ## Zeichen drucken in fünf Schritten
 
 <p align="center">
-  <img src="../bilder/app_hauptansicht.png" alt="Hauptfenster mit Kategorien, Vorlagen, Auftrag und Vorschau" width="900">
+  <img src="../bilder/app_hauptansicht.png" alt="Hauptfenster mit Kategorien, Vorlagen, Projekt und Vorschau" width="900">
 </p>
 
 1. **Vorlage wählen:** Links eine Kategorie (Ordner) öffnen oder oben suchen. Ein Klick auf eine
@@ -36,18 +56,18 @@ die Knöpfe „Zurück“ und „Weiter“ bleiben dadurch an derselben Stelle.
 2. **Layout wählen:** oben **S2** (Einzelschild) oder **S1** (Doppelschild mit Schreiblinien).
 3. **Text festlegen:** Beschriftungs-Modus wählen (z. B. „OV + Stärke“ oder „Ruf“), Text
    eingeben, Anzahl der Kopien setzen.
-4. **Hinzufügen:** Erst „Hinzufügen“ legt das Zeichen in den **Auftrag**. Dasselbe Zeichen darf
-   mehrfach mit unterschiedlichem Text im Auftrag stehen.
+4. **Hinzufügen:** Erst „Hinzufügen“ legt das Zeichen ins **Projekt**. Dasselbe Zeichen darf
+   mehrfach mit unterschiedlichem Text im Projekt stehen.
 5. **Exportieren:** Format wählen und exportieren (siehe unten).
 
-**Viele Zeichen auf einmal ändern:** Im Auftrag mit den Checkboxen einzelne Zeichen, ganze
+**Viele Zeichen auf einmal ändern:** Im Projekt mit den Checkboxen einzelne Zeichen, ganze
 Kategorien oder alles auswählen und Modus, Text oder Anzahl gemeinsam ändern.
 
 <p align="center">
-  <img src="../bilder/app_mehrfachauswahl.png" alt="Mehrfachauswahl im Auftrag" width="760">
+  <img src="../bilder/app_mehrfachauswahl.png" alt="Mehrfachauswahl im Projekt" width="760">
 </p>
 
-**Hinweise beachten:** Probleme werden im Auftrag markiert, z. B. nicht lesbare Vorlage, Text zu
+**Hinweise beachten:** Probleme werden im Projekt markiert, z. B. nicht lesbare Vorlage, Text zu
 lang, fehlende Schrift oder zu geringe Bildauflösung (unter 300 DPI).
 
 ### Beschriftungs-Modi
@@ -82,7 +102,7 @@ Weiterverwenden, z. B. in Dokumenten) oder **Weiß** (wenn ein Programm oder Dru
 transparente Bereiche falsch darstellt). Die Auswahl wird für den nächsten Export gemerkt und steht
 auch in den Einstellungen. Das Maßblatt ist immer weiß.
 
-Optional: Schnittlinien einzeichnen, große Aufträge auf mehrere PDF-Dateien aufteilen.
+Optional: Schnittlinien einzeichnen, große Projekte auf mehrere PDF-Dateien aufteilen.
 
 <p align="center">
   <img src="../bilder/schnittbogen.png" alt="Schnittbogen auf DIN A4" width="640">
@@ -92,8 +112,8 @@ Jeder Export landet in einem eigenen Unterordner mit Datum und Uhrzeit im Ausgab
 (Knopf **„Ausgabeordner“**). Dort liegen auch:
 
 - `Hinweise.txt`, falls es Hinweise gab (z. B. zu lange Texte, Auflösung unter 300 DPI),
-- die Sitzungsdatei `*.tzdg.json` mit dem Auftrag. Über **„Session öffnen…“** lässt sich der
-  Auftrag später wieder laden.
+- die Projektdatei `*.tzdg.json`. Über **„Projekt öffnen…“** lässt sich das Projekt später wieder
+  laden. Dateien aus älteren Versionen (dort „Session“ genannt) funktionieren weiterhin.
 
 Zum Drucken bitte [Richtig drucken](vorlagen-und-druck.md#richtig-drucken) beachten
 (tatsächliche Größe, Maßblatt).

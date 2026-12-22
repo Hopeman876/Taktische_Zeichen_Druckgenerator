@@ -8,7 +8,7 @@ Einstellungen und Export sind gleich. Hier stehen nur die Unterschiede.
 > Die Bilder in diesem Kapitel zeigen schlichte Beispielzeichen, keine echten taktischen Zeichen.
 
 <p align="center">
-  <img src="../bilder/web_hauptansicht.png" alt="Web-App im Browser mit Vorlagen, Auftrag und Vorschau" width="900">
+  <img src="../bilder/web_hauptansicht.png" alt="Web-App im Browser mit Vorlagen, Projekt und Vorschau" width="900">
 </p>
 
 ## Anmelden
@@ -28,15 +28,17 @@ seit dem ersten Fehlversuch vergangen sind.
 |---|---|
 | Vorlagen | fest vom Server (`VORLAGEN_DIR`), kein „Vorlagenordner…“ |
 | Export | wird nach dem Export **heruntergeladen** (PDF bzw. ZIP) und bleibt 24 Stunden auf dem Server |
-| Sessions | „Session speichern…“ lädt die Datei herunter, „Session öffnen…“ lädt sie hoch |
+| Startseite | zusätzlich **„Online spielen“**, falls ein Online-Spiel eingeschaltet ist |
+| Projekte | „Projekt speichern…“ lädt die Datei herunter, „Projekt öffnen…“ lädt sie hoch |
 | Einstellungen | gelten für **alle**, die mit dem Zugangscode arbeiten |
 | Schriften | nur die Schriften im `SCHRIFTEN_DIR` des Servers |
-| Online-Bingo | im Dialog „Spiele…“, falls der Administrator es eingeschaltet hat; die Einführungstour erklärt dann auch „Online spielen…“ und „Sitzungen…“ |
+| Online-Bingo | im Dialog „Spiele…“, falls der Administrator es eingeschaltet hat |
+| Touren | zusätzlich **Online-Bingo** und **Schiffe versenken online**, sie starten beim ersten „Online spielen“ auf der Startseite. Gesehene Touren merkt sich der **Browser**, jede Person sieht sie also auf ihrem Gerät |
 
 ## Am Telefon
 
 Bei schmalen Bildschirmen (unter 760 px) zeigt die Web-App vier Reiter statt der
-nebeneinanderliegenden Bereiche: **Ordner**, **Vorlagen**, **Auftrag**, **Vorschau**.
+nebeneinanderliegenden Bereiche: **Ordner**, **Vorlagen**, **Projekt**, **Vorschau**.
 
 <p align="center">
   <img src="../bilder/web_telefon.png" alt="Web-App am Telefon mit Reitern" width="300">

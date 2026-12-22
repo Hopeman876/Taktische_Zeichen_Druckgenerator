@@ -1,7 +1,9 @@
 <script lang="ts">
   import { api, fehlerText } from "../lib/api";
   import { store } from "../lib/store.svelte";
+  import { touren } from "../lib/touren.svelte";
   import type { DruckConfig } from "../lib/types";
+  import HilfeMenu from "./HilfeMenu.svelte";
   import MassblattAnsicht from "./MassblattAnsicht.svelte";
   import ZeichenBild from "./ZeichenBild.svelte";
   import Zahl from "./Zahl.svelte";
@@ -17,6 +19,10 @@
 
   type Tab = "groesse" | "text" | "export";
   let tab = $state<Tab>("groesse");
+  // Die Tour erklaert den ersten Reiter
+  $effect(() => {
+    if (touren.aktiv === "einstellungen") tab = "groesse";
+  });
   let fehler = $state<string[]>([]);
   let schriften = $state<string[]>([]);
 
@@ -127,9 +133,10 @@
     <header>
       <h3 id="einst-titel">Einstellungen</h3>
       <span class="spacer"></span>
+      <HilfeMenu bereiche={["einstellungen"]} />
       <button class="ghost" onclick={schliessen} aria-label="Schließen">✕</button>
     </header>
-    <nav>
+    <nav data-tour="einstellungen-reiter">
       <button class:aktiv={tab === "groesse"} onclick={() => (tab = "groesse")}>Größe & Layout</button>
       <button class:aktiv={tab === "text"} onclick={() => (tab = "text")}>Text & Linien</button>
       <button class:aktiv={tab === "export"} onclick={() => (tab = "export")}>Export</button>
@@ -266,7 +273,7 @@
       {/if}
       {#each fehler as f (f)}<div class="hinweis fehler">{f}</div>{/each}
     </div>
-    <aside class="live">
+    <aside class="live" data-tour="einstellungen-vorschau">
       <div class="live-kopf">
         <strong>Live-Vorschau</strong>
         <div class="segment" role="group" aria-label="Layout der Vorschau">
@@ -299,7 +306,7 @@
             store.speichern();
           }
         }}
-        title="Größen von Kategorien, Vorlagen, Auftrag und Vorschau zurücksetzen"
+        title="Größen von Kategorien, Vorlagen, Projekt und Vorschau zurücksetzen"
       >
         Ansicht zurücksetzen
       </button>

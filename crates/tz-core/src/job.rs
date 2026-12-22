@@ -190,7 +190,7 @@ pub(crate) fn schreibe_bericht(
     use std::fmt::Write;
     let mut text = String::new();
     let _ = writeln!(text, "{PROGRAMM} {VERSION} - Hinweise zum Export vom {zeitpunkt}");
-    let _ = writeln!(text, "Position = Zeile im Auftrag\n");
+    let _ = writeln!(text, "Position = Zeile im Projekt\n");
     for h in hinweise {
         let _ = writeln!(text, "#{:<4} {:<40} {}", h.position, h.zeichen, h.hinweis.text);
     }

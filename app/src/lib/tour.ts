@@ -20,6 +20,8 @@ export interface TourSchritt {
   dialog?: TourDialog;
   /** Leitungsseite, die die Tour mit Beispieldaten zeigt (das Ziel liegt auf dieser Seite). */
   seite?: BeispielSeite;
+  /** Startseite (true) oder Arbeitsansicht (false) zeigen; ohne Angabe bleibt die Ansicht. */
+  startseite?: boolean;
   /** Reiter, den der Spiele-Dialog im Telefon-Layout dafuer zeigen muss. */
   bereich?: SpielBereich;
   /** Reiter, den der Druckgenerator im Telefon-Layout dafuer zeigen muss. */
@@ -85,7 +87,7 @@ const SPIEL_VORSCHAU: Omit<TourSchritt, "titel"> = {
     "eine Seite. Hinweise, z.B. zu langen Namen, stehen darunter.",
 };
 
-/** Online-Schritt mit Kurztitel; die Touren setzen Nummer bzw. „Spiele:“ davor. */
+/** Online-Schritt mit Kurztitel; die Touren setzen die Nummer davor. */
 type OnlineSchritt = Omit<TourSchritt, "titel"> & { kurz: string };
 
 const BINGO_ONLINE: OnlineSchritt[] = ([
@@ -194,19 +196,44 @@ const SPIEL_SITZUNGEN: Omit<TourSchritt, "titel"> = {
     "wurde. „Löschen“ beendet eine Sitzung samt Teilnehmern und Runden.",
 };
 
-/** Online-Schritte mit Titel (`titel` bildet aus Nummer und Kurztitel den Titel). */
-function onlineSchritte(titel: (kurz: string, i: number) => string, extra: Partial<TourSchritt> = {}): TourSchritt[] {
-  return [...BINGO_ONLINE, ...SCHIFFE_ONLINE].map(({ kurz, ...s }, i) => ({ ...s, ...extra, titel: titel(kurz, i) }));
-}
+/** Bereiche mit eigener Tour (Druckgenerator und Spiele-Server). */
+export type TourBereich =
+  | "startseite"
+  | "projekt"
+  | "einstellungen"
+  | "export"
+  | "spiele"
+  | "online-bingo"
+  | "online-schiffe";
 
-export const TOUR_SCHRITTE: TourSchritt[] = [
+const HILFE_SCHRITT: TourSchritt = {
+  ziel: "hilfe",
+  startseite: true,
+  titel: "Hilfe und Touren",
+  text: "Über das ? startest du jede Tour einzeln noch einmal, auch in den Dialogen.",
+};
+
+const STARTSEITE_SCHRITTE: TourSchritt[] = [
   {
     ziel: null,
+    startseite: true,
     titel: "Willkommen!",
     text:
-      "Diese kurze Tour zeigt dir in wenigen Minuten, wie du taktische Zeichen für den Druck vorbereitest. " +
-      "Du kannst sie jederzeit über das ?-Menü erneut starten.",
+      "Hier bereitest du taktische Zeichen für den Druck vor und erstellst Spiele für die Ausbildung. " +
+      "Jeder Bereich zeigt dir beim ersten Öffnen kurz, wie er funktioniert.",
   },
+  {
+    ziel: "startseite",
+    startseite: true,
+    titel: "Was möchtest du machen?",
+    text:
+      "Oben beginnst du ein neues Projekt oder öffnest ein gespeichertes. Darunter erstellst du Spiele. " +
+      "Ist schon ein Projekt offen, bringt dich „Projekt fortsetzen“ dorthin zurück.",
+  },
+  HILFE_SCHRITT,
+];
+
+const PROJEKT_SCHRITTE: TourSchritt[] = ([
   {
     ziel: "kategorien",
     appBereich: "kategorien",
@@ -221,7 +248,7 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
     titel: "2. Vorlagen",
     text:
       "Die Zeichen der gewählten Kategorie. Ein Klick zeigt eine Vorlage groß in der Vorschau – sie landet " +
-      "dabei noch nicht im Auftrag. Mit dem Regler (oder Strg + Mausrad) änderst du die Größe der Bilder.",
+      "dabei noch nicht im Projekt. Mit dem Regler (oder Strg + Mausrad) änderst du die Größe der Bilder.",
   },
   {
     ziel: "vorschau",
@@ -234,9 +261,9 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
   {
     ziel: "auftrag",
     appBereich: "auftrag",
-    titel: "4. Auftrag",
+    titel: "4. Projekt",
     text:
-      "Alle Zeichen, die exportiert werden – nach Kategorien gruppiert. Mit den Checkboxen wählst du mehrere " +
+      "Dein Projekt: alle Zeichen, die exportiert werden – nach Kategorien gruppiert. Mit den Checkboxen wählst du mehrere " +
       "Zeichen aus und bearbeitest sie gemeinsam in der Vorschau. Rot markierte Zeilen haben ein Problem " +
       "(Tooltip zeigt Details). Änderungen übernimmst du mit „Änderung speichern“.",
   },
@@ -248,76 +275,131 @@ export const TOUR_SCHRITTE: TourSchritt[] = [
       "Vorlagen verwendet.",
   },
   {
+    ziel: "projekt-dateien",
+    titel: "6. Projekt speichern und öffnen",
+    text: "Speichere das Projekt als Datei, um später daran weiterzuarbeiten. „Projekt öffnen…“ lädt sie wieder.",
+  },
+  {
+    ziel: "export",
+    titel: "7. Exportieren",
+    text: "Ist alles fertig, erzeugst du hier PDF- oder PNG-Dateien. Den Exportdialog erklärt eine eigene kurze Tour.",
+  },
+  {
+    ziel: "zur-startseite",
+    titel: "8. Zurück zur Startseite",
+    text: "Mit diesem Knopf kommst du jederzeit zurück. Dein Projekt bleibt dabei geöffnet.",
+  },
+] satisfies TourSchritt[]).map((s) => ({ ...s, startseite: false }));
+
+const EINSTELLUNGEN_SCHRITTE: TourSchritt[] = [
+  {
     ziel: "einstellungen-groesse",
     dialog: "einstellungen",
-    titel: "6. Größe festlegen",
+    titel: "1. Größe festlegen",
     text:
-      "In den Einstellungen (Reiter „Größe & Layout“) legst du Höhe und Breite der Zeichen fest – getrennt " +
-      "für S2 und S1 – sowie Beschnittzugabe und Sicherheitsabstand für die Druckerei. Darunter siehst du " +
-      "die Dateigröße inklusive Beschnitt und das fertige Endformat. Auch Schrift, Aufteilung des " +
-      "Doppelschilds und die maximale Grafikgröße stellst du hier ein – mit Live-Vorschau.",
+      "Hier legst du Höhe und Breite der Zeichen fest – getrennt für S2 und S1 – sowie Beschnittzugabe und " +
+      "Sicherheitsabstand für die Druckerei. Darunter siehst du die Dateigröße inklusive Beschnitt und das " +
+      "fertige Endformat.",
   },
+  {
+    ziel: "einstellungen-reiter",
+    dialog: "einstellungen",
+    titel: "2. Text, Linien und Export",
+    text:
+      "„Text & Linien“ enthält Schrift, Abstände und Linienstärken. Unter „Export“ stehen die Vorgaben für PDF, " +
+      "PNG und die Spiele. Änderungen werden sofort gespeichert.",
+  },
+  {
+    ziel: "einstellungen-vorschau",
+    dialog: "einstellungen",
+    titel: "3. Live-Vorschau",
+    text:
+      "Jede Änderung siehst du hier sofort. Der Knopf darunter öffnet das Maßblatt: das Zeichen in " +
+      "Originalgröße mit allen Maßen, zoombar.",
+  },
+];
+
+const EXPORT_SCHRITTE: TourSchritt[] = [
   {
     ziel: "export-dialog",
     dialog: "export",
-    titel: "7. Exportieren",
+    titel: "1. Exportieren",
     text:
       "Erzeugt PDF-Einzelzeichen (für Druckereien), einen PDF-Schnittbogen auf A4 oder PNG-Dateien (mit transparentem oder weißem Hintergrund). " +
-      "Hinweise zum Export werden zusätzlich in „Hinweise.txt“ im Ausgabeordner gespeichert.",
+      "Hinweise zum Export stehen zusätzlich in der Datei „Hinweise.txt“.",
   },
   {
     ziel: "massblatt",
     dialog: "massblatt",
-    titel: "8. Maßblatt zur Kontrolle",
+    titel: "2. Maßblatt zur Kontrolle",
     text:
       "Die erste Seite jedes Exports ist ein Maßblatt: ein Zeichen in Originalgröße mit Beschnitt-, Schnitt- " +
       "und Sicherheitslinien, Bemaßung und einem 100-mm-Kontrollmaß. Damit prüfst du nach dem Drucken, ob " +
-      "die Größe stimmt, und klärst sie schnell mit der Druckerei. In den Einstellungen gibt es dieselbe " +
-      "Ansicht zoombar (Knopf unter der Live-Vorschau).",
-  },
-  {
-    ziel: "spiele",
-    titel: "9. Spiele für die Ausbildung",
-    text:
-      "Neben Schildern druckst du hier Lernspiele für die Ausbildung. Im nächsten Schritt öffnet die Tour " +
-      "den Spiele-Dialog und zeigt dir, wie er funktioniert.",
-  },
-  { ...SPIEL_ART, dialog: "spiel", titel: "Spiele: Memory, Schiffe versenken oder Bingo" },
-  { ...SPIEL_ANZAHL, dialog: "spiel", titel: "Spiele: Anzahl Zeichen" },
-  { ...SPIEL_WAEHLEN, dialog: "spiel", titel: "Spiele: Zeichen wählen" },
-  { ...SPIEL_AUSWAHL, dialog: "spiel", titel: "Spiele: Auswahl und Reihenfolge" },
-  { ...SPIEL_ZUFALL, dialog: "spiel", titel: "Spiele: Zufällig und Mischen" },
-  { ...SPIEL_VORSCHAU, dialog: "spiel", titel: "Spiele: Vorschau der Druckbögen" },
-  {
-    ziel: "spiel-drucken",
-    dialog: "spiel",
-    titel: "Spiele: Drucken",
-    text:
-      "Erstellt ein PDF im Ausgabeordner. Dazu wird eine Sitzungsdatei gespeichert, mit der sich das " +
-      "Spiel später genauso wieder erzeugen lässt.",
-  },
-  ...onlineSchritte((kurz) => `Spiele: ${kurz}`, { dialog: "spiel" }),
-  { ...SPIEL_SITZUNGEN, dialog: "spiel", titel: "Spiele: Spielsitzungen" },
-  {
-    ziel: "hilfe",
-    titel: "Fertig!",
-    text: "Über das ?-Menü erreichst du diese Tour und die Programminformationen jederzeit wieder. Viel Erfolg!",
+      "die Größe stimmt, und klärst sie schnell mit der Druckerei.",
   },
 ];
 
-/** Nummer des ersten Online-Schritts in der Spiele-Tour (davor: Auswahl bis Drucken). */
-const ERSTER_ONLINE_SCHRITT = 9;
-const ANZAHL_ONLINE_SCHRITTE = BINGO_ONLINE.length + SCHIFFE_ONLINE.length;
+const SPIELE_SCHRITTE: TourSchritt[] = ([
+  { ...SPIEL_ART, titel: "1. Memory, Schiffe versenken oder Bingo" },
+  { ...SPIEL_ANZAHL, titel: "2. Anzahl Zeichen" },
+  { ...SPIEL_WAEHLEN, titel: "3. Zeichen wählen" },
+  { ...SPIEL_AUSWAHL, titel: "4. Auswahl und Reihenfolge" },
+  { ...SPIEL_ZUFALL, titel: "5. Zufällig und Mischen" },
+  { ...SPIEL_VORSCHAU, titel: "6. Vorschau der Druckbögen" },
+  {
+    ziel: "spiel-drucken",
+    titel: "7. Drucken",
+    text:
+      "Erstellt das PDF. Dazu wird eine Sitzungsdatei gespeichert, mit der sich das Spiel später genauso " +
+      "wieder erzeugen lässt.",
+  },
+] satisfies TourSchritt[]).map((s) => ({ ...s, dialog: "spiel" }));
 
-/** Tour des Spiele-Servers: Der Spiele-Dialog ist dort die ganze Seite. */
-export const SPIELE_TOUR_SCHRITTE: TourSchritt[] = [
+/** Tour eines Online-Spiels: Zeichen waehlen, Online-Schritte, Uebersicht der Spielsitzungen. */
+function onlineTour(spielart: Spielart, schritte: OnlineSchritt[]): TourSchritt[] {
+  return [
+    { ...SPIEL_WAEHLEN, spielart, titel: "Zeichen wählen" },
+    ...schritte.map(({ kurz, ...s }) => ({ ...s, titel: kurz })),
+    { ...SPIEL_SITZUNGEN, spielart, titel: "Spielsitzungen" },
+  ].map((s, i) => ({ ...s, dialog: "spiel", titel: `${i + 1}. ${s.titel}` }));
+}
+
+/** Touren einer App (Reihenfolge wie im ?-Menue): Name und Schritte. */
+export type Touren = Partial<Record<TourBereich, { name: string; schritte: TourSchritt[] }>>;
+
+export const TOUREN: Touren = {
+  startseite: { name: "Startseite", schritte: STARTSEITE_SCHRITTE },
+  projekt: { name: "Projekt und Zeichen", schritte: PROJEKT_SCHRITTE },
+  einstellungen: { name: "Einstellungen", schritte: EINSTELLUNGEN_SCHRITTE },
+  export: { name: "Export", schritte: EXPORT_SCHRITTE },
+  spiele: { name: "Spiele drucken", schritte: SPIELE_SCHRITTE },
+  "online-bingo": { name: "Online-Bingo", schritte: onlineTour("bingo", BINGO_ONLINE) },
+  "online-schiffe": { name: "Schiffe versenken online", schritte: onlineTour("quiz", SCHIFFE_ONLINE) },
+};
+
+// Spiele-Server: Der Spiele-Dialog ist dort die ganze Seite ----------------------------------
+
+const SERVER_STARTSEITE_SCHRITTE: TourSchritt[] = [
   {
     ziel: null,
+    startseite: true,
     titel: "Willkommen!",
     text:
-      "Diese kurze Tour zeigt dir, wie du Lernspiele mit taktischen Zeichen erstellst – als PDF zum " +
-      "Ausdrucken oder online am Handy (Bingo, Schiffe versenken). Du kannst sie jederzeit über „Tour“ oben erneut starten.",
+      "Hier erstellst du Lernspiele mit taktischen Zeichen – als PDF zum Ausdrucken oder online am Handy. " +
+      "Jeder Bereich zeigt dir beim ersten Öffnen kurz, wie er funktioniert.",
   },
+  {
+    ziel: "startseite",
+    startseite: true,
+    titel: "Was möchtest du machen?",
+    text:
+      "Oben druckst du Memory, Schiffe versenken und Bingo. Darunter startest du Online-Spiele. Unter " +
+      "„Spielsitzungen“ findest du laufende Online-Spiele wieder.",
+  },
+  HILFE_SCHRITT,
+];
+
+const SERVER_SPIELE_SCHRITTE: TourSchritt[] = ([
   { ...SPIEL_ART, titel: "1. Memory, Schiffe versenken oder Bingo" },
   { ...SPIEL_ANZAHL, titel: "2. Anzahl Zeichen" },
   { ...SPIEL_WAEHLEN, titel: "3. Zeichen wählen" },
@@ -338,20 +420,34 @@ export const SPIELE_TOUR_SCHRITTE: TourSchritt[] = [
     titel: "8. Drucken",
     text: "Erstellt das PDF zum Herunterladen. Beim Bingo gibt es dazu Ziehkarten und eine Kontrollliste.",
   },
-  ...onlineSchritte((kurz, i) => `${ERSTER_ONLINE_SCHRITT + i}. ${kurz}`),
-  { ...SPIEL_SITZUNGEN, titel: `${ERSTER_ONLINE_SCHRITT + ANZAHL_ONLINE_SCHRITTE}. Spielsitzungen` },
+  {
+    ziel: "zur-startseite",
+    titel: "9. Zurück zur Startseite",
+    text: "Mit diesem Knopf kommst du jederzeit zurück. Deine Auswahl bleibt dabei erhalten.",
+  },
+] satisfies TourSchritt[]).map((s) => ({ ...s, startseite: false }));
+
+const SERVER_EINSTELLUNGEN_SCHRITTE: TourSchritt[] = [
   {
     ziel: "spiele-einstellungen-dialog",
     dialog: "spiele-einstellungen",
-    titel: `${ERSTER_ONLINE_SCHRITT + ANZAHL_ONLINE_SCHRITTE + 1}. Einstellungen`,
+    titel: "Einstellungen der Spiele",
     text:
       "Kartengröße und Seitenrand für Memory, die Schrift der Namen und „Schriften prüfen…“. Mit „Auf " +
       "Standardeinstellungen setzen“ stehen alle Spiel-Einstellungen nach einer Rückfrage wieder auf den " +
       "Standardwerten.",
   },
-  {
-    ziel: "spiele-tour",
-    titel: "Fertig!",
-    text: "Über „Tour“ erreichst du diese Einführung jederzeit wieder. Viel Spaß beim Ausbilden!",
-  },
 ];
+
+/** Online-Tour fuer die Spieleseite: wie `onlineTour`, aber ohne Dialog. */
+function serverOnlineTour(spielart: Spielart, schritte: OnlineSchritt[]): TourSchritt[] {
+  return onlineTour(spielart, schritte).map((s) => ({ ...s, dialog: undefined, startseite: false }));
+}
+
+export const SPIELE_SERVER_TOUREN: Touren = {
+  startseite: { name: "Startseite", schritte: SERVER_STARTSEITE_SCHRITTE },
+  spiele: { name: "Spiele drucken", schritte: SERVER_SPIELE_SCHRITTE },
+  "online-bingo": { name: "Online-Bingo", schritte: serverOnlineTour("bingo", BINGO_ONLINE) },
+  "online-schiffe": { name: "Schiffe versenken online", schritte: serverOnlineTour("quiz", SCHIFFE_ONLINE) },
+  einstellungen: { name: "Einstellungen", schritte: SERVER_EINSTELLUNGEN_SCHRITTE },
+};

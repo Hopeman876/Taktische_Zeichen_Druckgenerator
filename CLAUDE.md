@@ -32,6 +32,8 @@ crates/tz-spiele/ standalone games server (image `taktische-zeichen-spiele`, por
 app/src/          UI (Svelte 5 runes): lib/store.svelte.ts (state), lib/api.ts, lib/types.ts
                   runs in Tauri AND in the browser: lib/api.ts switches invoke/fetch (`istWeb`,
                   `istSpieleServer`), lib/plattform.ts wraps file dialogs vs. download/upload;
+                  start pages `Startseite.svelte` / `spiele/SpieleStartseite.svelte` (`store.startseite`), one tour per area
+                  (`lib/tour.ts`, `lib/touren.svelte.ts`); UI says "Projekt" for the code's Auftrag/Session;
                   phone layout < 760px; two Vite entries: index.html and spiele.html
 app/src-tauri/    Thin Tauri command layer over tz-core (settings, dialogs, threads, progress)
 docs/             ARCHITEKTUR.md (architecture, layout rules), ROADMAP.md (open items), bilder/ (README images)

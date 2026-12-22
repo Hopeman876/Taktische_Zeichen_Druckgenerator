@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import HilfeMenu from "./HilfeMenu.svelte";
   import MassblattAnsicht from "./MassblattAnsicht.svelte";
   import { api, fehlerText, istWeb } from "../lib/api";
   import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
@@ -159,6 +160,7 @@
       <h3 id="export-titel">Exportieren</h3>
       <span class="muted">{store.anzahlZeichen} Zeichen</span>
       <span class="spacer"></span>
+      {#if !laeuft}<HilfeMenu bereiche={["export"]} />{/if}
       <button class="ghost" onclick={zu} disabled={laeuft} aria-label="Schließen">✕</button>
     </header>
     <div class="inhalt">
@@ -186,7 +188,7 @@
       {#if blockiert.length > 0}
         <div class="hinweis fehler">
           <strong>Export nicht möglich:</strong> {blockiert.length} Vorlage(n) sind nicht lesbar. Die Zeilen sind im
-          Auftrag rot markiert – bitte entfernen oder die Vorlage reparieren.
+          Projekt rot markiert – bitte entfernen oder die Vorlage reparieren.
           <ul>
             {#each blockiert as p (p.id)}
               <li>{p.name}: {store.pruefung[p.id]?.fehler}</li>
@@ -259,12 +261,12 @@
         </div>
         {#if sessionDatei}
           <div class="muted">
-            Session gespeichert:
+            Projekt gespeichert:
             <button class="link" onclick={() => exportOeffnen(sessionDatei!)}>{sessionDatei.split(/[\\/]/).pop()}</button>
-            (zum späteren Wiederöffnen mit „Session öffnen…“)
+            (zum späteren Wiederöffnen mit „Projekt öffnen…“)
           </div>
         {:else if sessionFehler}
-          <div class="hinweis fehler">Session konnte nicht gespeichert werden: {sessionFehler}</div>
+          <div class="hinweis fehler">Projekt konnte nicht gespeichert werden: {sessionFehler}</div>
         {/if}
         {#if bericht.hinweise.length > 0}
           <details open={bericht.hinweise.length <= 5}>
