@@ -465,7 +465,7 @@
           ? null
           : `minmax(120px, ${ob?.vorlagen_anteil ?? 0.5}fr) ${GRENZEN.trenner}px minmax(120px, ${1 - (ob?.vorlagen_anteil ?? 0.5)}fr)`}
       >
-        <div class="oben" data-tour="vorlagen"><VorlagenGrid /></div>
+        <div class="oben" data-tour="vorlagen"><VorlagenGrid {schmal} /></div>
         <Trenner
           richtung="zeile"
           ziehen={anteilZiehen}

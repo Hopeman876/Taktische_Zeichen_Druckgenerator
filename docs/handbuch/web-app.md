@@ -59,6 +59,10 @@ nebeneinanderliegenden Bereiche: **Ordner**, **Vorlagen**, **Projekt**, **Vorsch
   <img src="../bilder/web_telefon.png" alt="Web-App am Telefon mit Reitern" width="300">
 </p>
 
+Tippst du eine Vorlage an, öffnet sich die Vorschau. Nach „Hinzufügen“ geht es zurück zu den Vorlagen.
+Für mehrere Zeichen tippst du auf das Kästchen oben links auf einer Kachel. Danach genügt es, weitere
+Kacheln anzutippen; unten fügst du alle gemeinsam hinzu.
+
 Beim **Sortierkoffer beschriften** steht am Telefon das Blatt oben. Tippe auf eine Zelle, darunter
 erscheinen die passenden Knöpfe, z. B. „Zeichen einsetzen“ oder „Verschieben“. Projekte, Export und
 alles Weitere findest du unter **„Menü“**.

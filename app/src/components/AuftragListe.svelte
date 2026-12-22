@@ -44,8 +44,8 @@
   <div class="panel-body">
     {#if store.posten.length === 0}
       <p class="muted leer">
-        Noch keine Zeichen im Projekt. Vorlage oben anklicken, in der Vorschau einstellen und „Zum Projekt
-        hinzufügen“.
+        Noch keine Zeichen im Projekt. Vorlage anklicken, in der Vorschau einstellen und
+        „Hinzufügen“. Oder mehrere Vorlagen anhaken und gemeinsam hinzufügen.
       </p>
     {:else}
       <div class="tabelle">

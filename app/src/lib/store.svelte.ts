@@ -3,6 +3,7 @@
 // Bedienkonzept:
 // - Klick auf eine Vorlage im Katalog zeigt sie in der Vorschau (Ansicht "vorlage").
 //   Erst "Zum Auftrag hinzufuegen" legt einen Posten an.
+// - Angehakte Vorlagen (vorlagenMarkiert) kommen gemeinsam mit Standard-Parametern ins Projekt.
 // - Klick auf eine Auftragszeile zeigt diesen Posten (Ansicht "posten").
 // - Zwei oder mehr angehakte Posten -> Ansicht "mehrfach" (Checkbox gewinnt).
 // - Aenderungen an Posten werden erst mit "Aenderung speichern" uebernommen;
@@ -85,6 +86,8 @@ class Store {
   /** Sichtbarer Reiter im Telefon-Layout (die Tour schaltet ihn um). */
   bereich = $state<AppBereich>("vorlagen");
   posten = $state<Posten[]>([]);
+  /** Im Katalog angehakte Vorlagen, in der Reihenfolge des Anhakens (auch ueber Kategorien hinweg). */
+  vorlagenMarkiert = $state.raw<VorlageInfo[]>([]);
   /** Angehakte Posten (Ids). */
   markiert = $state<number[]>([]);
   ansicht = $state<Ansicht | null>(null);
@@ -280,6 +283,7 @@ class Store {
   async katalogNeuLaden(): Promise<void> {
     this.katalogFehler = null;
     this.katalogHinweis = null;
+    this.vorlagenMarkiert = [];
     await api.cacheLeeren();
     const ordner = this.vorlagenOrdner;
     if (!(await api.ordnerExistiert(ordner))) {
@@ -485,6 +489,9 @@ class Store {
     if (a.art === "posten") {
       // Original bleibt unveraendert, der neue Eintrag wird angezeigt
       this.#zeigePosten(neu.id);
+    } else {
+      // Am Telefon zurueck zu den Vorlagen, um gleich das naechste Zeichen zu waehlen
+      this.bereich = "vorlagen";
     }
     this.hinweis(`„${neu.name}“ zum Projekt hinzugefügt (${this.posten.length} Positionen)`);
     void this.#schriftenWarnen([neu.vorlage]);
@@ -500,21 +507,25 @@ class Store {
       );
       if (!ok) return;
     }
-    for (const v of vorlagen) {
-      this.posten.push({
-        id: naechsteId++,
-        name: v.name,
-        vorlage: v.vorlage,
-        kategorie: this.kategorieVon(v.vorlage),
-        ...this.standardParameter(),
-      });
-    }
-    this.hinweis(`${vorlagen.length} Zeichen hinzugefügt`);
+    this.#vorlagenHinzufuegen(vorlagen);
+  }
+
+  /** Legt die im Katalog angehakten Vorlagen ins Projekt und hebt die Auswahl auf. */
+  markierteHinzufuegen(): void {
+    const vorlagen = this.vorlagenMarkiert;
+    if (vorlagen.length === 0) return;
+    this.vorlagenMarkiert = [];
+    this.#vorlagenHinzufuegen(vorlagen);
+  }
+
+  #vorlagenHinzufuegen(vorlagen: VorlageInfo[]): void {
+    this.#postenAnlegen(vorlagen);
+    this.hinweis(`${vorlagen.length} Zeichen zum Projekt hinzugefügt (${this.posten.length} Positionen)`);
     void this.#schriftenWarnen(vorlagen.map((v) => v.vorlage));
   }
 
-  /** Beispielzeichen der Tour in den Auftrag legen (ohne Meldung); liefert ihre Ids. */
-  beispielPostenAnlegen(vorlagen: VorlageInfo[]): number[] {
+  /** Legt je Vorlage einen Posten mit Standard-Parametern an; liefert die Ids. */
+  #postenAnlegen(vorlagen: VorlageInfo[]): number[] {
     const neu: Posten[] = vorlagen.map((v) => ({
       id: naechsteId++,
       name: v.name,
@@ -524,6 +535,11 @@ class Store {
     }));
     this.posten.push(...neu);
     return neu.map((p) => p.id);
+  }
+
+  /** Beispielzeichen der Tour in den Auftrag legen (ohne Meldung); liefert ihre Ids. */
+  beispielPostenAnlegen(vorlagen: VorlageInfo[]): number[] {
+    return this.#postenAnlegen(vorlagen);
   }
 
   aenderungSpeichern(): void {
@@ -586,6 +602,7 @@ class Store {
     }
     this.posten = [];
     this.markiert = [];
+    this.vorlagenMarkiert = [];
     this.ansicht = null;
     this.projektName = "";
     return true;
