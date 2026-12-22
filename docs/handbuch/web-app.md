@@ -33,7 +33,7 @@ seit dem ersten Fehlversuch vergangen sind.
 | Übersichten | ebenso, siehe [Übersichten auf dem Server](#übersichten-auf-dem-server) |
 | Einstellungen | gelten für **alle**, die mit dem Zugangscode arbeiten |
 | Schriften | nur die Schriften im `SCHRIFTEN_DIR` des Servers |
-| Online-Bingo | im Dialog „Spiele…“, falls der Administrator es eingeschaltet hat |
+| Online-Bingo | auf der Startseite unter **„Online spielen“**, falls der Administrator es eingeschaltet hat |
 | Touren | zusätzlich **Online-Bingo** und **Schiffe versenken online**, sie starten beim ersten „Online spielen“ auf der Startseite. Gesehene Touren merkt sich der **Browser**, jede Person sieht sie also auf ihrem Gerät |
 
 ## Projekte auf dem Server
@@ -83,8 +83,8 @@ alles Weitere findest du unter **„Menü“**.
 
 ## Online-Bingo
 
-Ist Online-Bingo eingeschaltet (`ONLINE_BINGO=true`, Standard), gibt es im Dialog **„Spiele…“**
-bei Bingo den Knopf **„Online spielen…“**. Der Ablauf ist derselbe wie in der Spiele-App:
+Ist Online-Bingo eingeschaltet (`ONLINE_BINGO=true`, Standard), wählst du auf der Startseite
+**„Online spielen“** und danach die Zeichen. Unten startet **„Online spielen…“** das Spiel. Der Ablauf ist derselbe wie in der Spiele-App:
 [Online-Bingo](spiele-app.md#online-bingo). Es werden die Vorlagen der Web-App verwendet.
 
 Wer Bingo lieber getrennt betreibt, nimmt die [Spiele-App](spiele-app.md) und schaltet es in
@@ -92,5 +92,5 @@ der Web-App ab.
 
 ## Online-Schiffe-versenken
 
-Ist es eingeschaltet (`ONLINE_SCHIFFE=true`, Standard), gibt es bei Schiffe versenken ebenfalls
-**„Online spielen…“**. Ablauf: [Online-Schiffe-versenken](spiele-app.md#online-schiffe-versenken).
+Ist es eingeschaltet (`ONLINE_SCHIFFE=true`, Standard), startest du es genauso über
+**„Online spielen“** auf der Startseite. Ablauf: [Online-Schiffe-versenken](spiele-app.md#online-schiffe-versenken).

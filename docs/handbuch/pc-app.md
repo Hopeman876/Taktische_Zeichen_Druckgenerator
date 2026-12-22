@@ -239,7 +239,8 @@ alles zurück.
 
 ## Spiele für die Ausbildung
 
-Knopf **„Spiele…“**: **Memory**, **Schiffe versenken** und **Bingo** als Druckbögen. Zeichen auswählen
+Auf der Startseite **Memory**, **Schiffe versenken** oder **Bingo** wählen, um Druckbögen zu
+erstellen. Ein anderes Spiel wählst du nach dem Schließen wieder auf der Startseite. Zeichen auswählen
 (auch zufällig aus angekreuzten Ordnern), Namen auf den Karten korrigieren, Bögen in der
 Vorschau prüfen, als PDF ausgeben. Die Bedienung ist dieselbe wie in der
 [Spiele-App](spiele-app.md#spiele-drucken). Online-Bingo gibt es nur in Web-App und Spiele-App.

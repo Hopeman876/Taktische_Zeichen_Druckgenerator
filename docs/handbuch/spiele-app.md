@@ -35,7 +35,7 @@ Der Knopf **„Startseite“** oben links führt jederzeit zurück, deine Auswah
 Kurze **Touren** erklären die Seite. Sie starten von selbst, wenn du etwas zum ersten Mal öffnest:
 
 - **Startseite** nach dem ersten Anmelden
-- **Spiele drucken** (Spielart, Auswahl, Zeichen-Sets, Vorschau, Drucken)
+- **Spiele drucken** (Spiel, Auswahl, Zeichen-Sets, Vorschau, Drucken)
 - **Online-Bingo** und **Schiffe versenken online** über die jeweilige Kachel
 - **Einstellungen** beim ersten Öffnen der Einstellungen
 
@@ -56,7 +56,8 @@ Vorlagenordner (bei leerem Ordner mit einfachen geometrischen Formen). Danach is
   <img src="../bilder/spiele_auswahl.png" alt="Spiele-App: Zeichen auswählen, Namen korrigieren, Vorschau der Druckbögen" width="900">
 </p>
 
-1. **Spielart wählen:** Memory, Schiffe versenken oder Bingo.
+1. **Spiel wählen:** auf der Startseite Memory, Schiffe versenken oder Bingo anklicken. Zum Wechseln
+   gehst du über **„Startseite“** zurück; deine Auswahl bleibt erhalten.
 2. **Zeichen auswählen:** links Ordner öffnen oder suchen und Zeichen anklicken. Oder
    **„Zufällig auswählen“**: Ordner ankreuzen, Anzahl vorgeben, rein zufällig oder gleichmäßig
    über die Ordner verteilt.
@@ -104,7 +105,7 @@ und die Spalten von Schiffe versenken stellst du direkt im Spiel ein.
 
 ### Für die Spielleitung
 
-1. Bingo wählen, Zeichen auswählen, optional eine **Bezeichnung** eintragen (z. B.
+1. Auf der Startseite **Online-Bingo** wählen, Zeichen auswählen, optional eine **Bezeichnung** eintragen (z. B.
    „Ausbildungsabend 12.01.“) und **„Online spielen…“** klicken. Es öffnet sich die Seite
    der Spielleitung. Diese Adresse ist dein **Leitungs-Link**: als Lesezeichen speichern.
    Die Bezeichnung lässt sich oben auf der Leitungsseite jederzeit ändern.

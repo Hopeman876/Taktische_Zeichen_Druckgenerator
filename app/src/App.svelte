@@ -144,6 +144,11 @@
     if (bereich && !touren.aktiv && !touren.gesehen(bereich)) touren.starten(bereich);
   });
 
+  /** Spiele-Dialog fuer ein Online-Spiel (eine laufende Tour bestimmt es selbst). */
+  const spielOnline = $derived(
+    touren.aktiv ? touren.aktiv === "online-bingo" || touren.aktiv === "online-schiffe" : onlineArt !== null,
+  );
+
   /** Eine laufende Tour bestimmt, ob der Bereich „Sortierkoffer beschriften“ zu sehen ist. */
   const uebersichtZeigen = $derived(touren.aktiv ? touren.aktiv === "uebersicht" : uebersicht.offen);
   $effect(() => {
@@ -417,7 +422,6 @@
             Ausgabeordner
           </button>
         {/if}
-        <button onclick={() => (dialog = "spiel")} title="Memory, Schiffe versenken und Bingo zum Ausbilden drucken" data-tour="spiele">Spiele…</button>
         <button onclick={() => (dialog = "einstellungen")} data-tour="einstellungen">Einstellungen</button>
         <button class="primary" onclick={exportOeffnen} disabled={store.posten.length === 0} data-tour="export">
           Exportieren ({store.anzahlZeichen})
@@ -511,6 +515,7 @@
   <ExportDialog schliessen={() => (dialog = null)} />
 {:else if dialog === "spiel"}
   <SpielDialog
+    online={spielOnline}
     schliessen={() => {
       dialog = null;
       onlineArt = null;

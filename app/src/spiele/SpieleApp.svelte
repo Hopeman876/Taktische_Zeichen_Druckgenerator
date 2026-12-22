@@ -54,6 +54,11 @@
     if (bereich && !touren.aktiv && !touren.gesehen(bereich)) touren.starten(bereich);
   });
 
+  /** Spiele-Dialog fuer ein Online-Spiel (eine laufende Tour bestimmt es selbst). */
+  const spielOnline = $derived(
+    touren.aktiv ? touren.aktiv === "online-bingo" || touren.aktiv === "online-schiffe" : onlineArt !== null,
+  );
+
   /** Waren die Einstellungen vor der Tour offen? `null` = keine Tour laeuft. */
   let offenVorTour: boolean | null = null;
 
@@ -138,7 +143,7 @@
         <button onclick={abmelden} title="Sitzung beenden">Abmelden</button>
         <HilfeMenu />
       </header>
-      <div class="haupt"><SpielDialog alsSeite bind:beschaeftigt /></div>
+      <div class="haupt"><SpielDialog alsSeite online={spielOnline} bind:beschaeftigt /></div>
     </div>
   {/if}
   {#if store.meldung}
