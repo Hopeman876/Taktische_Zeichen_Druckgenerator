@@ -2,7 +2,7 @@
 
 use resvg::tiny_skia::{self, Pixmap, PixmapPaint, Transform};
 
-use crate::compose::Komposition;
+use crate::compose::{Komposition, Platzierung};
 use crate::error::{Error, Result};
 use crate::fonts::Fonts;
 use crate::geometry::Rect;
@@ -21,35 +21,46 @@ pub fn rendere(k: &Komposition, fonts: &Fonts, dpi: f64, hintergrund: Option<[u8
     let ppm = dpi / MM_PER_INCH;
 
     if let Some(p) = &k.grafik {
-        // Grafik in eigenes Teilbild rendern = Zuschnitt auf die Inhaltsbox, damit z.B.
-        // weisse Hintergrundflaechen der Vorlage den Text nicht ueberdecken.
-        let x0 = (p.ziel.x * ppm).floor();
-        let y0 = (p.ziel.y * ppm).floor();
-        let x1 = (p.ziel.right() * ppm).ceil();
-        let y1 = (p.ziel.bottom() * ppm).ceil();
-        if let Some(mut teil) = Pixmap::new((x1 - x0).max(1.0) as u32, (y1 - y0).max(1.0) as u32) {
-            let ib = p.grafik.inhalt;
-            let s = p.ziel.w * ppm / ib.w;
-            let t = Transform::from_translate((p.ziel.x * ppm - x0) as f32, (p.ziel.y * ppm - y0) as f32)
-                .pre_scale(s as f32, s as f32)
-                .pre_translate(-ib.x as f32, -ib.y as f32);
-            resvg::render(&p.grafik.tree, t, &mut teil.as_mut());
-            pixmap.draw_pixmap(
-                x0 as i32,
-                y0 as i32,
-                teil.as_ref(),
-                &PixmapPaint::default(),
-                Transform::identity(),
-                None,
-            );
-        }
+        zeichne_grafik(&mut pixmap, p, ppm);
     }
 
-    let overlay = usvg::Tree::from_str(&k.overlay_svg, &usvg_options(fonts))
-        .map_err(|e| Error::InternalSvg(e.to_string()))?;
-    let s = (dpi / CSS_PX_PER_INCH) as f32;
-    resvg::render(&overlay, Transform::from_scale(s, s), &mut pixmap.as_mut());
+    zeichne_svg(&mut pixmap, &k.overlay_svg, fonts, dpi)?;
     Ok(pixmap)
+}
+
+/// Zeichnet den sichtbaren Inhalt einer Grafik auf ihr Zielrechteck (mm, `ppm` = Pixel je mm).
+///
+/// Eigenes Teilbild = Zuschnitt auf die Inhaltsbox, damit z.B. weisse Hintergrundflaechen der
+/// Vorlage den Text nicht ueberdecken.
+pub fn zeichne_grafik(pixmap: &mut Pixmap, p: &Platzierung, ppm: f64) {
+    let x0 = (p.ziel.x * ppm).floor();
+    let y0 = (p.ziel.y * ppm).floor();
+    let x1 = (p.ziel.right() * ppm).ceil();
+    let y1 = (p.ziel.bottom() * ppm).ceil();
+    let Some(mut teil) = Pixmap::new((x1 - x0).max(1.0) as u32, (y1 - y0).max(1.0) as u32) else { return };
+    let ib = p.grafik.inhalt;
+    let s = p.ziel.w * ppm / ib.w;
+    let t = Transform::from_translate((p.ziel.x * ppm - x0) as f32, (p.ziel.y * ppm - y0) as f32)
+        .pre_scale(s as f32, s as f32)
+        .pre_translate(-ib.x as f32, -ib.y as f32);
+    resvg::render(&p.grafik.tree, t, &mut teil.as_mut());
+    pixmap.draw_pixmap(
+        x0 as i32,
+        y0 as i32,
+        teil.as_ref(),
+        &PixmapPaint::default(),
+        Transform::identity(),
+        None,
+    );
+}
+
+/// Zeichnet ein SVG in Seitengroesse ueber die ganze Seite.
+pub fn zeichne_svg(pixmap: &mut Pixmap, svg: &str, fonts: &Fonts, dpi: f64) -> Result<()> {
+    let baum =
+        usvg::Tree::from_str(svg, &usvg_options(fonts)).map_err(|e| Error::InternalSvg(e.to_string()))?;
+    let s = (dpi / CSS_PX_PER_INCH) as f32;
+    resvg::render(&baum, Transform::from_scale(s, s), &mut pixmap.as_mut());
+    Ok(())
 }
 
 /// Komposition an Position (linke obere Ecke der Datei, mm) auf einer Seite.
@@ -90,10 +101,7 @@ pub fn rendere_seite(
     }
 
     if let Some(svg) = hinweis_svg {
-        let baum =
-            usvg::Tree::from_str(svg, &usvg_options(fonts)).map_err(|e| Error::InternalSvg(e.to_string()))?;
-        let s = (dpi / CSS_PX_PER_INCH) as f32;
-        resvg::render(&baum, Transform::from_scale(s, s), &mut seite.as_mut());
+        zeichne_svg(&mut seite, svg, fonts, dpi)?;
     }
 
     let mut farbe = tiny_skia::Paint::default();

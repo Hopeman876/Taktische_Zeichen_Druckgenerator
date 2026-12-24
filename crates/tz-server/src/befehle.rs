@@ -22,7 +22,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::broadcast;
 
-use tz_befehle::{fehler, AppEinstellungen, BefehlErgebnis, Ordner, Plattform, EINSTELLUNGEN_DATEI};
+use tz_befehle::{
+    fehler, AppEinstellungen, BefehlErgebnis, Ordner, Plattform, UebersichtTeil, EINSTELLUNGEN_DATEI,
+};
 use tz_core::beispiele::BEISPIEL_ORDNER;
 use tz_core::compose::ZeichenSpec;
 use tz_core::config::DruckConfig;
@@ -31,8 +33,11 @@ use tz_core::job::{self, ExportAuftrag, Fortschritt};
 use tz_core::katalog::{self, VorlageRef};
 use tz_core::spiel::{self, SpielAuftrag, SpielZeichen, Spielart};
 
+use tz_core::uebersicht::{self, Uebersicht, UebersichtAuftrag, Vorlagensuche};
+
 use crate::basis::Geteilt;
 use crate::zugang::neues_token;
+use crate::{projekte, uebersichten};
 
 /// Laenge des Zufallsnamens eines Export-Ordners (Hex-Zeichen).
 const EXPORT_ID_LAENGE: usize = 16;
@@ -82,6 +87,15 @@ pub fn im_ordner(basis: &Path, pfad: &Path) -> BefehlErgebnis<PathBuf> {
 fn vorlagen_pfad(z: &Geteilt, pfad: &Path) -> BefehlErgebnis<PathBuf> {
     im_ordner(&z.konfig.vorlagen, pfad)
         .or_else(|e| im_ordner(&z.konfig.daten.join(BEISPIEL_ORDNER), pfad).map_err(|_| e))
+}
+
+/// Suche nach den Grafiken einer Uebersicht: nur im Vorlagenordner und bei den Beispielzeichen.
+pub fn vorlagensuche(z: &Geteilt) -> Vorlagensuche {
+    Vorlagensuche {
+        ordner: z.konfig.vorlagen.clone(),
+        weitere: vec![z.konfig.daten.join(BEISPIEL_ORDNER)],
+        nur_in_ordnern: true,
+    }
 }
 
 fn pruefe_vorlage(z: &Geteilt, v: &VorlageRef) -> BefehlErgebnis<()> {
@@ -203,6 +217,32 @@ struct JsonSpeichernArgs {
     daten: Value,
 }
 
+#[derive(Deserialize)]
+struct UebersichtArgs {
+    uebersicht: Uebersicht,
+}
+
+#[derive(Deserialize)]
+struct UebersichtVorschauArgs {
+    uebersicht: Uebersicht,
+    teil: UebersichtTeil,
+    seite: usize,
+    dpi: f64,
+}
+
+#[derive(Deserialize)]
+struct DateiArgs {
+    datei: String,
+}
+
+#[derive(Deserialize)]
+struct AblegenArgs {
+    name: String,
+    session: Value,
+    #[serde(default)]
+    ueberschreiben: bool,
+}
+
 /// Fuehrt einen Befehl aus.
 pub async fn ausfuehren(z: Geteilt, name: &str, a: Value) -> BefehlErgebnis<Value> {
     match name {
@@ -265,6 +305,65 @@ pub async fn ausfuehren(z: Geteilt, name: &str, a: Value) -> BefehlErgebnis<Valu
             blocking(move || {
                 let f = fortschritt(&z);
                 json(spiel::exportiere_spiel(&a, &z.fonts(), &z.cache, &f).map_err(fehler)?)
+            })
+            .await
+        }
+        "uebersicht_pruefen" => {
+            let u = args::<UebersichtArgs>(a)?.uebersicht;
+            blocking(move || json(tz_befehle::uebersicht_pruefen(&u, &vorlagensuche(&z)))).await
+        }
+        "uebersicht_vorschau" => {
+            let a: UebersichtVorschauArgs = args(a)?;
+            blocking(move || {
+                let (suche, fonts) = (vorlagensuche(&z), z.fonts());
+                json(tz_befehle::uebersicht_vorschau(
+                    &a.uebersicht,
+                    &suche,
+                    a.teil,
+                    a.seite,
+                    a.dpi,
+                    &fonts,
+                    &z.cache,
+                )?)
+            })
+            .await
+        }
+        "uebersicht_exportieren" => {
+            let mut a = args::<AuftragArgs<UebersichtAuftrag>>(a)?.auftrag;
+            a.ziel_ordner = export_ziel(&z)?;
+            blocking(move || {
+                let f = fortschritt(&z);
+                json(
+                    uebersicht::exportiere(&a, &vorlagensuche(&z), &z.fonts(), &z.cache, &f)
+                        .map_err(fehler)?,
+                )
+            })
+            .await
+        }
+        "projekte_liste" => {
+            blocking(move || json(projekte::liste(&z.konfig.projekte(), &vorlagensuche(&z))?)).await
+        }
+        "projekt_laden" => {
+            let a: DateiArgs = args(a)?;
+            blocking(move || projekte::laden(&z.konfig.projekte(), &a.datei)).await
+        }
+        "projekt_speichern" => {
+            let a: AblegenArgs = args(a)?;
+            blocking(move || {
+                json(projekte::speichern(&z.konfig.projekte(), &a.name, &a.session, a.ueberschreiben)?)
+            })
+            .await
+        }
+        "uebersichten_liste" => blocking(move || json(uebersichten::liste(&z.konfig.uebersichten())?)).await,
+        "uebersicht_laden" => {
+            let a: DateiArgs = args(a)?;
+            blocking(move || uebersichten::laden(&z.konfig.uebersichten(), &a.datei)).await
+        }
+        "uebersicht_speichern" => {
+            let a: AblegenArgs = args(a)?;
+            blocking(move || {
+                let ordner = z.konfig.uebersichten();
+                json(uebersichten::speichern(&ordner, &a.name, &a.session, a.ueberschreiben)?)
             })
             .await
         }

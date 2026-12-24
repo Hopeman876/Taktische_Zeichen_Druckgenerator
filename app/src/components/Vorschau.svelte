@@ -62,7 +62,7 @@
     <h2>Vorschau</h2>
     {#if ansicht}
       <span class="art" class:mehr={ansicht.art === "mehrfach"}>
-        {ansicht.art === "vorlage" ? "Vorlage" : ansicht.art === "posten" ? "Auftrag" : "Mehrfachauswahl"}
+        {ansicht.art === "vorlage" ? "Vorlage" : ansicht.art === "posten" ? "Projekt" : "Mehrfachauswahl"}
       </span>
     {/if}
     <span class="spacer"></span>
@@ -72,7 +72,7 @@
   </div>
   <div class="panel-body inhalt">
     {#if !ansicht}
-      <p class="muted">Vorlage im Katalog oder Zeile im Auftrag anklicken.</p>
+      <p class="muted">Vorlage im Katalog oder Zeile im Projekt anklicken.</p>
     {:else}
       <div class="titel" title={titel}>{titel}</div>
       {#if ansicht.art === "mehrfach"}
@@ -182,8 +182,8 @@
         disabled={ansicht.art === "mehrfach"}
         class:primary={ansicht.art === "vorlage"}
         title={ansicht.art === "posten"
-          ? "Als zusätzlichen Eintrag mit diesen Parametern zum Auftrag hinzufügen"
-          : "Mit diesen Parametern zum Auftrag hinzufügen"}
+          ? "Als zusätzlichen Eintrag mit diesen Parametern zum Projekt hinzufügen"
+          : "Mit diesen Parametern zum Projekt hinzufügen"}
       >
         {ansicht.art === "posten" ? "Als neu hinzufügen" : "Hinzufügen"}
       </button>

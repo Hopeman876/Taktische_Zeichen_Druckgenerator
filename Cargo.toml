@@ -10,6 +10,7 @@ version = "2.3.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Ramon Hoffmann"]
+repository = "https://github.com/Hopeman876/Taktische_Zeichen_Druckgenerator"
 
 [workspace.dependencies]
 tz-core = { path = "crates/tz-core" }

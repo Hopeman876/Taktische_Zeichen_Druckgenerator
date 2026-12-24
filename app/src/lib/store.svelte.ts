@@ -3,6 +3,7 @@
 // Bedienkonzept:
 // - Klick auf eine Vorlage im Katalog zeigt sie in der Vorschau (Ansicht "vorlage").
 //   Erst "Zum Auftrag hinzufuegen" legt einen Posten an.
+// - Angehakte Vorlagen (vorlagenMarkiert) kommen gemeinsam mit Standard-Parametern ins Projekt.
 // - Klick auf eine Auftragszeile zeigt diesen Posten (Ansicht "posten").
 // - Zwei oder mehr angehakte Posten -> Ansicht "mehrfach" (Checkbox gewinnt).
 // - Aenderungen an Posten werden erst mit "Aenderung speichern" uebernommen;
@@ -67,6 +68,8 @@ function normiereText(t: string | null): string | null {
 }
 
 class Store {
+  /** Name des geoeffneten oder gespeicherten Projekts (leer = noch keiner). */
+  projektName = $state("");
   info = $state<AppInfo | null>(null);
   einstellungen = $state<AppEinstellungen | null>(null);
   /** Nur lesend genutzt: $state.raw erspart Proxys fuer Tausende Vorlagen. */
@@ -78,9 +81,13 @@ class Store {
   ladeStatus = $state("Programm wird gestartet …");
   /** Pfad der gewaehlten Kategorie ("" = Wurzel, "#blanko" = Blanko). */
   kategoriePfad = $state<string>("");
+  /** Startseite („Was möchtest du machen?“) statt der Arbeitsansicht zeigen. */
+  startseite = $state(true);
   /** Sichtbarer Reiter im Telefon-Layout (die Tour schaltet ihn um). */
   bereich = $state<AppBereich>("vorlagen");
   posten = $state<Posten[]>([]);
+  /** Im Katalog angehakte Vorlagen, in der Reihenfolge des Anhakens (auch ueber Kategorien hinweg). */
+  vorlagenMarkiert = $state.raw<VorlageInfo[]>([]);
   /** Angehakte Posten (Ids). */
   markiert = $state<number[]>([]);
   ansicht = $state<Ansicht | null>(null);
@@ -276,6 +283,7 @@ class Store {
   async katalogNeuLaden(): Promise<void> {
     this.katalogFehler = null;
     this.katalogHinweis = null;
+    this.vorlagenMarkiert = [];
     await api.cacheLeeren();
     const ordner = this.vorlagenOrdner;
     if (!(await api.ordnerExistiert(ordner))) {
@@ -481,8 +489,11 @@ class Store {
     if (a.art === "posten") {
       // Original bleibt unveraendert, der neue Eintrag wird angezeigt
       this.#zeigePosten(neu.id);
+    } else {
+      // Am Telefon zurueck zu den Vorlagen, um gleich das naechste Zeichen zu waehlen
+      this.bereich = "vorlagen";
     }
-    this.hinweis(`„${neu.name}“ zum Auftrag hinzugefügt (${this.posten.length} Positionen)`);
+    this.hinweis(`„${neu.name}“ zum Projekt hinzugefügt (${this.posten.length} Positionen)`);
     void this.#schriftenWarnen([neu.vorlage]);
   }
 
@@ -491,26 +502,30 @@ class Store {
     if (vorlagen.length >= RUECKFRAGE_AB) {
       const ok = await this.bestaetigen(
         "Alle hinzufügen",
-        `${vorlagen.length} Zeichen mit Standard-Parametern zum Auftrag hinzufügen?`,
+        `${vorlagen.length} Zeichen mit Standard-Parametern zum Projekt hinzufügen?`,
         "Hinzufügen",
       );
       if (!ok) return;
     }
-    for (const v of vorlagen) {
-      this.posten.push({
-        id: naechsteId++,
-        name: v.name,
-        vorlage: v.vorlage,
-        kategorie: this.kategorieVon(v.vorlage),
-        ...this.standardParameter(),
-      });
-    }
-    this.hinweis(`${vorlagen.length} Zeichen hinzugefügt`);
+    this.#vorlagenHinzufuegen(vorlagen);
+  }
+
+  /** Legt die im Katalog angehakten Vorlagen ins Projekt und hebt die Auswahl auf. */
+  markierteHinzufuegen(): void {
+    const vorlagen = this.vorlagenMarkiert;
+    if (vorlagen.length === 0) return;
+    this.vorlagenMarkiert = [];
+    this.#vorlagenHinzufuegen(vorlagen);
+  }
+
+  #vorlagenHinzufuegen(vorlagen: VorlageInfo[]): void {
+    this.#postenAnlegen(vorlagen);
+    this.hinweis(`${vorlagen.length} Zeichen zum Projekt hinzugefügt (${this.posten.length} Positionen)`);
     void this.#schriftenWarnen(vorlagen.map((v) => v.vorlage));
   }
 
-  /** Beispielzeichen der Tour in den Auftrag legen (ohne Meldung); liefert ihre Ids. */
-  beispielPostenAnlegen(vorlagen: VorlageInfo[]): number[] {
+  /** Legt je Vorlage einen Posten mit Standard-Parametern an; liefert die Ids. */
+  #postenAnlegen(vorlagen: VorlageInfo[]): number[] {
     const neu: Posten[] = vorlagen.map((v) => ({
       id: naechsteId++,
       name: v.name,
@@ -520,6 +535,11 @@ class Store {
     }));
     this.posten.push(...neu);
     return neu.map((p) => p.id);
+  }
+
+  /** Beispielzeichen der Tour in den Auftrag legen (ohne Meldung); liefert ihre Ids. */
+  beispielPostenAnlegen(vorlagen: VorlageInfo[]): number[] {
+    return this.#postenAnlegen(vorlagen);
   }
 
   aenderungSpeichern(): void {
@@ -558,7 +578,7 @@ class Store {
     else if (a?.art === "mehrfach") {
       const ok = await this.bestaetigen(
         "Entfernen",
-        `${a.ids.length} Zeichen aus dem Auftrag entfernen?`,
+        `${a.ids.length} Zeichen aus dem Projekt entfernen?`,
         "Entfernen",
       );
       if (!ok) return;
@@ -570,10 +590,28 @@ class Store {
     this.ansicht = null;
   }
 
+  /** Beginnt mit leerem Projekt (Rueckfrage, wenn schon Zeichen darin sind); `false` = abgebrochen. */
+  async neuesProjekt(): Promise<boolean> {
+    if (this.posten.length > 0) {
+      const ok = await this.bestaetigen(
+        "Neues Projekt",
+        `Das geöffnete Projekt (${this.anzahlZeichen} Zeichen) wird geleert. Brauchst du es noch, speichere es vorher.`,
+        "Neu beginnen",
+      );
+      if (!ok) return false;
+    }
+    this.posten = [];
+    this.markiert = [];
+    this.vorlagenMarkiert = [];
+    this.ansicht = null;
+    this.projektName = "";
+    return true;
+  }
+
   async leeren(): Promise<void> {
     const ok = await this.bestaetigen(
-      "Auftrag leeren",
-      `Alle ${this.posten.length} Positionen aus dem Auftrag entfernen?`,
+      "Projekt leeren",
+      `Alle ${this.posten.length} Positionen aus dem Projekt entfernen?`,
       "Leeren",
     );
     if (!ok) return;
@@ -596,7 +634,7 @@ class Store {
   }
 
   sessionUebernehmen(s: Session, configUebernehmen: boolean): void {
-    if (s.format !== "tzdg-session") throw new Error("Keine Session-Datei des Druckgenerators");
+    if (s.format !== "tzdg-session") throw new Error("Keine Projektdatei des Druckgenerators");
     this.posten = s.posten.map((p) => ({
       ...p,
       id: naechsteId++,

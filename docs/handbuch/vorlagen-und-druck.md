@@ -6,8 +6,11 @@ Zurück zur [Übersicht](README.md).
 ## Vorlagen
 
 Das Programm bringt **keine eigenen Zeichen** mit, es beschriftet deine Sammlung. Eine
-umfangreiche, frei nutzbare Sammlung (gemeinfrei, CC0 1.0) stellt Jonas Köritz bereit:
+umfangreiche, frei nutzbare Sammlung stellt Jonas Köritz bereit:
 [github.com/jonas-koeritz/Taktische-Zeichen](https://github.com/jonas-koeritz/Taktische-Zeichen).
+Nimm die fertigen Zeichen aus den
+[Releases](https://github.com/jonas-koeritz/Taktische-Zeichen/releases) (`release.zip`), sie sind gemeinfrei
+(CC0 1.0). Für den übrigen Inhalt des Repositorys gilt CC BY 4.0 (Namensnennung).
 
 - **Formate:** SVG (empfohlen), PNG und JPG. SVG-Dateien, die nur ein eingebettetes PNG
   enthalten, werden wie PNG behandelt.
@@ -15,7 +18,7 @@ umfangreiche, frei nutzbare Sammlung (gemeinfrei, CC0 1.0) stellt Jonas Köritz 
 - **Leere Ränder** (weiß oder transparent) um die Grafik werden beim Laden automatisch
   abgeschnitten, damit alle Zeichen gleich groß wirken.
 - Systemdateien der Synology-NAS (`@eaDir`, `SYNOFILE_THUMB_*`, `#recycle`) werden ausgeblendet.
-- Nicht lesbare Vorlagen werden im Auftrag rot markiert; solange sie im Auftrag sind, ist der
+- Nicht lesbare Vorlagen werden im Projekt rot markiert; solange sie im Projekt sind, ist der
   Export gesperrt.
 
 Wo der Vorlagenordner liegt, hängt von der App ab:

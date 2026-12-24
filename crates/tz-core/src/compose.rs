@@ -83,6 +83,8 @@ pub enum HinweisArt {
     GrafikKeinPlatz,
     RasterAufloesungNiedrig,
     SchriftInVorlageFehlt,
+    /// Uebersichtsblatt: Die Grafik eines Zeichens wurde nicht gefunden.
+    GrafikFehlt,
     /// Spiel als Ganzes (z.B. Bingo: Karten ähneln sich oder sind doppelt).
     SpielKarten,
 }

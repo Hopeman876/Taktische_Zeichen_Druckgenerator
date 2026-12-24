@@ -20,12 +20,17 @@ WORKDIR /src/app
 COPY app/package.json app/package-lock.json ./
 RUN npm ci
 COPY app/ ./
+# GPL-Text fuer den "Ueber"-Dialog
+COPY LICENSE /src/LICENSE
 RUN npm run build
 
 # --- 2. Server -----------------------------------------------------------------------------------
 FROM rust:${RUST_VERSION}-${DEBIAN_VERSION} AS server
 WORKDIR /src
 COPY . .
+# Angezeigte Version (crates/tz-core/build.rs): APP_VERSION nur beim Release, sonst Cargo.toml + GIT_SHA.
+ARG APP_VERSION=
+ARG GIT_SHA=
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     cargo build --release --locked -p tz-web -p tz-spiele \
@@ -58,16 +63,13 @@ RUN groupadd --gid 1000 app && useradd --uid 1000 --gid 1000 --no-create-home --
 WORKDIR /app
 COPY --from=oberflaeche /src/app/dist /app/static
 COPY LICENSE /app/LICENSE
+COPY LICENSE /app/static/LICENSE.txt
 # Nur die Schreibordner gehoeren dem Dienst; der Code bleibt root (unveraenderlich fuer die App).
 RUN mkdir -p /app/data /app/vorlagen /app/schriften && chown app:app /app/data
 
-# Leer = Version aus Cargo.toml bzw. "unbekannt" (erste Logzeile und /api/health).
-ARG APP_VERSION=
-ARG GIT_SHA=
+# Leer = "unbekannt" (erste Logzeile und /api/health). Die Version steckt im Programm (Stufe 2).
 ARG BUILD_DATE=
-ENV APP_VERSION=${APP_VERSION} \
-    GIT_SHA=${GIT_SHA} \
-    BUILD_DATE=${BUILD_DATE} \
+ENV BUILD_DATE=${BUILD_DATE} \
     PORT=8080 \
     DATA_DIR=/app/data \
     VORLAGEN_DIR=/app/vorlagen \

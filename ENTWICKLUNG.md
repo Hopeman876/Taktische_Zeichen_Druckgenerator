@@ -222,11 +222,18 @@ z.B. `2.0.0-pre-release` oder `2.0.0`, und starten. Der Workflow
 Versionen mit Bindestrich (`2.0.0-pre-release`, `2.0.0-rc.1`) werden als **Vorabversion**
 veröffentlicht, Versionen ohne (`2.0.0`) als „Latest“-Release.
 
+**Angezeigte Version:** Releases zeigen die reine Nummer (`2.3.0`), alle anderen Builds die Version aus
+`Cargo.toml` mit Commit-Kennung (`2.3.0+a1b2c3d`), einheitlich in PC-App, Druckgenerator und
+Spiele-Server sowie auf Druckbögen und in PDF-Metadaten. Das ermittelt `crates/tz-core/build.rs`:
+`APP_VERSION` (setzen nur die Release-Workflows) ergibt die reine Nummer, sonst kommt der Commit aus
+`GIT_SHA` (Docker-Bau) oder aus Git. Ohne beides steht dort `+unbekannt`.
+
 **Change Notes:** Vor dem Release die Datei `docs/releases/v<version>.md` anlegen (z.B.
 `docs/releases/v2.3.0.md`) und mit dem Release-PR nach `main` bringen. Der Workflow nimmt sie als
-Beschreibung; eine erste Zeile `# Titel` wird zum Titel des Releases. Gegliedert für Nutzer, nicht
-als Commit-Liste: kurze Einleitung, dann **Neu**, **Verbessert**, **Behoben** und **Hinweise für den
-Betrieb** (Umgebungsvariablen, Datenbank, Compose, neue Ordner). Leere Abschnitte weglassen.
+Beschreibung; eine erste Zeile `# Titel` wird zum Titel des Releases. Dort nur `# Version X.Y.Z`
+schreiben (der Titel steht auch auf der Startseite des Repositorys) und das Thema der Version als
+Überschrift `## …` in den Text setzen. Gegliedert für Nutzer, nicht als Commit-Liste: kurze
+Einleitung, dann **Neu**, **Verbessert**, **Behoben** und **Hinweise für den Betrieb** (Umgebungsvariablen, Datenbank, Compose, neue Ordner). Leere Abschnitte weglassen.
 Fehlt die Datei, erzeugt GitHub die Beschreibung aus den Pull Requests. Sie lässt sich auf der
 Website jederzeit bearbeiten; wer sie dort vor dem Veröffentlichen schreiben möchte, setzt beim
 Start den Haken „entwurf“ und veröffentlicht den Entwurf anschließend selbst unter „Releases“.
@@ -238,7 +245,10 @@ Start den Haken „entwurf“ und veröffentlicht den Entwurf anschließend selb
 
 `app/scripts/lizenzen.mjs` erzeugt vor jedem `tauri build` die Datei `LIZENZEN-DRITTANBIETER.txt` mit
 den Lizenztexten aller in der Windows-Anwendung enthaltenen Komponenten (Rust-Abhängigkeiten laut
-`cargo metadata` + Laufzeit-Pakete der Oberfläche). Sie wird Installer und portabler ZIP beigelegt.
+`cargo metadata` + Laufzeit-Pakete der Oberfläche, Rust-Standardbibliothek, WebView2-Loader). Sie wird
+mit der `LICENSE` Installer und portabler ZIP beigelegt. Hat ein Paket keine eigene Lizenzdatei, muss der
+Text unter `app/lizenztexte/` liegen und im Skript unter `ERSATZTEXTE` stehen; sonst bricht der Bau ab
+(die CI prüft das bei jedem Push).
 Für die Docker-Images erzeugt das Dockerfile dieselbe Liste je Server
 (`--paket tz-web` bzw. `--paket tz-spiele`, `--plattform <Linux-Ziel> --ziel <Datei>`); sie liegt unter
 `/LIZENZEN-DRITTANBIETER.txt` und ist im „Über“-Dialog verlinkt.
@@ -253,7 +263,9 @@ Für die Docker-Images erzeugt das Dockerfile dieselbe Liste je Server
 | `fonts/` | zusätzliche Schriften (TTF/OTF), die nicht installiert sein müssen |
 | `settings.json` | Einstellungen |
 | `Logs/JJJJ-MM-TT.log` | Protokolle (die letzten 30 Tage) |
+| `LICENSE.txt` | Lizenz des Programms (GPL v3) |
 | `LIZENZEN-DRITTANBIETER.txt` | Lizenztexte aller Fremdkomponenten |
 
 Ist der Ordner der EXE schreibgeschützt (z.B. nach Installation unter `C:\Programme`), legt die App
-`settings.json` und `Logs/` unter `%APPDATA%\de.thw.taktische-zeichen-druckgenerator\` ab.
+`settings.json` und `Logs/` unter `%APPDATA%\io.github.hopeman876.taktische-zeichen-druckgenerator\` ab. Daten
+unter der Kennung bis v2.3.0 übernimmt sie beim ersten Start (`app/src-tauri/src/umzug.rs`).

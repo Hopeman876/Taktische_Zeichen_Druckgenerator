@@ -1,9 +1,13 @@
 <script lang="ts">
+  import { vorlagenSchluessel as schluessel } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
   import { filtereVorlagen, SUCHE_VERZOEGERUNG_MS } from "../lib/suche";
   import type { Kategorie, VorlageInfo } from "../lib/types";
   import Miniatur from "./Miniatur.svelte";
   import VirtuellesRaster from "./VirtuellesRaster.svelte";
+
+  /** `schmal` = Telefon-Layout: Solange etwas angehakt ist, hakt auch das Antippen der Kachel an. */
+  let { schmal }: { schmal: boolean } = $props();
 
   /** Hoehe einer Kachel ueber das quadratische Bild hinaus: Polster, Abstand, zwei Namenszeilen. */
   const KACHEL_ZUSATZ_PX = 34;
@@ -48,11 +52,33 @@
   const alle = $derived(sammle(kategorie));
   const vorlagen = $derived(filtereVorlagen(alle, suche));
 
-  function schluessel(v: VorlageInfo): string {
-    return v.vorlage.art === "datei" ? v.vorlage.pfad : `#${v.vorlage.blanko}`;
+  const gewaehlt = $derived(store.ansicht?.art === "vorlage" ? schluessel(store.ansicht.vorlage) : null);
+
+  // Mehrfachauswahl: bleibt beim Suchen und beim Wechsel der Kategorie erhalten
+  const markiert = $derived(new Set(store.vorlagenMarkiert.map(schluessel)));
+  /** Zuletzt angehakte Vorlage: Anfang des Bereichs beim Klick mit Umschalt. */
+  let anker: string | null = null;
+
+  /** Hakt eine Vorlage an oder ab; `bereich` hakt alles vom Anker bis zur Vorlage an. */
+  function markieren(v: VorlageInfo, bereich: boolean): void {
+    const k = schluessel(v);
+    const von = bereich ? vorlagen.findIndex((x) => schluessel(x) === anker) : -1;
+    const bis = vorlagen.findIndex((x) => schluessel(x) === k);
+    if (von >= 0 && bis >= 0) {
+      const neu = vorlagen.slice(Math.min(von, bis), Math.max(von, bis) + 1);
+      store.vorlagenMarkiert = [...store.vorlagenMarkiert, ...neu.filter((x) => !markiert.has(schluessel(x)))];
+      return;
+    }
+    store.vorlagenMarkiert = markiert.has(k)
+      ? store.vorlagenMarkiert.filter((x) => schluessel(x) !== k)
+      : [...store.vorlagenMarkiert, v];
+    anker = k;
   }
 
-  const gewaehlt = $derived(store.ansicht?.art === "vorlage" ? schluessel(store.ansicht.vorlage) : null);
+  function kachelKlick(e: MouseEvent, v: VorlageInfo): void {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || (schmal && markiert.size > 0)) markieren(v, e.shiftKey);
+    else void store.vorlageAnsehen(v);
+  }
 </script>
 
 <section class="panel">
@@ -82,7 +108,7 @@
     <button
       onclick={() => store.alleHinzufuegen(filtereVorlagen(alle, eingabe))}
       disabled={vorlagen.length === 0}
-      title="Alle angezeigten Vorlagen mit Standard-Parametern zum Auftrag hinzufügen"
+      title="Alle angezeigten Vorlagen mit Standard-Parametern zum Projekt hinzufügen"
     >
       Alle hinzufügen
     </button>
@@ -100,20 +126,49 @@
     {:else}
       <VirtuellesRaster eintraege={vorlagen} {schluessel} minBreite={zoom} zusatzHoehe={KACHEL_ZUSATZ_PX}>
         {#snippet kachel(v: VorlageInfo)}
-          <button
-            class="karte"
-            class:gewaehlt={gewaehlt === schluessel(v)}
-            onclick={() => store.vorlageAnsehen(v)}
-            title="{v.name} – Klick zeigt die Vorlage in der Vorschau"
-          >
-            <Miniatur vorlage={v} px={zoom} />
-            <span class="name">{v.name}</span>
-            {#if v.format === "png" || v.format === "jpg"}<span class="format">{v.format.toUpperCase()}</span>{/if}
-          </button>
+          {@const an = markiert.has(schluessel(v))}
+          <div class="kachel">
+            <button
+              class="karte"
+              class:gewaehlt={gewaehlt === schluessel(v)}
+              class:markiert={an}
+              onclick={(e) => kachelKlick(e, v)}
+              title="{v.name} – Klick zeigt die Vorlage in der Vorschau, Strg + Klick wählt mehrere aus"
+            >
+              <Miniatur vorlage={v} px={zoom} />
+              <span class="name">{v.name}</span>
+              {#if v.format === "png" || v.format === "jpg"}<span class="format">{v.format.toUpperCase()}</span>{/if}
+            </button>
+            <button
+              class="haken"
+              class:an
+              role="checkbox"
+              aria-checked={an}
+              aria-label="{v.name} auswählen"
+              title="Auswählen, um mehrere Zeichen gemeinsam hinzuzufügen (Umschalt + Klick wählt einen Bereich)"
+              onclick={(e) => markieren(v, e.shiftKey)}
+            >
+              <span aria-hidden="true">{an ? "✓" : ""}</span>
+            </button>
+          </div>
         {/snippet}
       </VirtuellesRaster>
     {/if}
   </div>
+  {#if markiert.size > 0}
+    <div class="auswahl">
+      <strong>{markiert.size} ausgewählt</strong>
+      <span class="spacer"></span>
+      <button onclick={() => (store.vorlagenMarkiert = [])} title="Auswahl aufheben">Aufheben</button>
+      <button
+        class="primary"
+        onclick={() => store.markierteHinzufuegen()}
+        title="Ausgewählte Vorlagen mit Standard-Parametern zum Projekt hinzufügen"
+      >
+        {markiert.size} hinzufügen
+      </button>
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -138,8 +193,13 @@
   .panel-body {
     overflow: hidden;
   }
+  .kachel {
+    position: relative;
+    min-width: 0;
+  }
   .karte {
     position: relative;
+    width: 100%;
     height: 100%;
     overflow: hidden;
     display: flex;
@@ -152,6 +212,48 @@
   .karte.gewaehlt {
     border-color: var(--accent);
     box-shadow: 0 0 0 2px var(--accent);
+  }
+  .karte.markiert {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  /* Die Klickflaeche ist groesser als das sichtbare Kaestchen, damit sie am Telefon gut zu treffen ist */
+  .haken {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 9px;
+    border: none;
+    background: none;
+    line-height: 1;
+  }
+  .haken span {
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    /* Kaestchen liegt auf dem immer weissen Vorschaubild */
+    border: 1px solid #7a8594;
+    border-radius: 4px;
+    background: #fff;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .haken:hover span,
+  .haken.an span {
+    border-color: var(--accent);
+  }
+  .haken.an span {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  .auswahl {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+    border-top: 1px solid var(--border);
   }
   .name {
     font-size: 12px;

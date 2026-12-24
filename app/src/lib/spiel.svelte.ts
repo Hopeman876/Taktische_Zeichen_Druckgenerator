@@ -102,6 +102,12 @@ class SpielZustand {
   /** Schluessel der Auswahl, damit `enthaelt` bei Tausenden Kacheln nicht die Liste durchsucht. */
   schluessel = $derived(new Set(this.auswahl.map((z) => vorlagenSchluessel(z.info))));
 
+  artSetzen(art: Spielart): void {
+    this.art = art;
+    // Ohne Auswahl gilt wieder der Standard der neuen Spielart
+    if (this.auswahl.length === 0) this.anzahlManuell = false;
+  }
+
   enthaelt(v: VorlageInfo): boolean {
     return this.schluessel.has(vorlagenSchluessel(v));
   }

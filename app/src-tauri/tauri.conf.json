@@ -3,7 +3,7 @@
   "productName": "Taktische Zeichen Druckgenerator",
   "mainBinaryName": "TaktischeZeichenDruckgenerator",
   "version": "2.3.0",
-  "identifier": "de.thw.taktische-zeichen-druckgenerator",
+  "identifier": "io.github.hopeman876.taktische-zeichen-druckgenerator",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -38,17 +38,20 @@
     ],
     "shortDescription": "Druckvorbereitung taktischer Zeichen",
     "longDescription": "Bereitet taktische Zeichen (SVG/PNG) mit Beschriftung als Vektor-PDF, Schnittbogen oder PNG für den Druck auf.",
-    "copyright": "GPL-3.0-or-later",
+    "publisher": "Ramon Hoffmann",
+    "copyright": "Copyright © 2025–2026 Ramon Hoffmann, GPL-3.0-or-later",
     "windows": {
       "nsis": {
         "installMode": "currentUser",
+        "installerHooks": "installer-hooks.nsh",
         "languages": [
           "German"
         ]
       }
     },
-    "resources": [
-      "LIZENZEN-DRITTANBIETER.txt"
-    ]
+    "resources": {
+      "LIZENZEN-DRITTANBIETER.txt": "LIZENZEN-DRITTANBIETER.txt",
+      "../../LICENSE": "LICENSE.txt"
+    }
   }
 }

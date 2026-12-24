@@ -128,16 +128,24 @@ impl Konfig {
         self.daten.join("exporte")
     }
 
+    /// Ordner der dauerhaft gespeicherten Projektdateien (`*.tzdg.json`).
+    pub fn projekte(&self) -> PathBuf {
+        self.daten.join("projekte")
+    }
+
+    /// Ordner der dauerhaft gespeicherten Uebersichten (`*.tzdg-uebersicht.json`).
+    pub fn uebersichten(&self) -> PathBuf {
+        self.daten.join("uebersichten")
+    }
+
     /// Datenbankdatei im Datenordner (jeder Server hat seine eigene).
     pub fn datenbank(&self, datei: &str) -> PathBuf {
         self.daten.join(datei)
     }
 }
 
-/// Version, Commit und Bauzeit (im Image als Umgebungsvariablen gesetzt).
+/// Version (dieselbe wie in der Oberflaeche) und Bauzeit (im Image als Umgebungsvariable gesetzt).
 pub fn version_text() -> String {
-    let version = text("APP_VERSION").unwrap_or_else(|| tz_core::job::VERSION.to_string());
-    let sha = text("GIT_SHA").map(|s| format!(" ({s})")).unwrap_or_default();
     let bau = text("BUILD_DATE").unwrap_or_else(|| "unbekannt".into());
-    format!("{version}{sha} (Build: {bau})")
+    format!("{} (Build: {bau})", tz_core::job::VERSION)
 }

@@ -3,13 +3,14 @@
   import { api, fehlerText, istSpieleServer, istWeb, zeichenSets, type ZeichenSet } from "../lib/api";
   import { leitungsLink, MAX_BEZEICHNUNG, MODI as BINGO_MODI, sitzungAnlegen, type BingoModus } from "../lib/bingo";
   import * as schiffe from "../lib/schiffe";
+  import HilfeMenu from "./HilfeMenu.svelte";
   import BingoSitzungen from "./BingoSitzungen.svelte";
   import ZeichenSetsVerwalten from "./ZeichenSetsVerwalten.svelte";
   import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
   import { spiel, vorlagenSchluessel } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
   import { filtereVorlagen, SUCHE_VERZOEGERUNG_MS } from "../lib/suche";
-  import type { SpielBereich } from "../lib/tour";
+  import type { SpielBereich, TourBereich } from "../lib/tour";
   import type {
     DruckConfig,
     ExportBericht,
@@ -24,7 +25,14 @@
   import ZufallDialog from "./ZufallDialog.svelte";
 
   // alsSeite: im Spiele-Server ist der Dialog die ganze Seite (ohne Schliessen)
-  let { schliessen = () => {}, alsSeite = false }: { schliessen?: () => void; alsSeite?: boolean } = $props();
+  // online: fuer ein Online-Spiel geoeffnet (Startseite); sonst zum Drucken
+  // beschaeftigt: Drucken oder Online-Start laeuft, die Seite soll jetzt nicht verlassen werden
+  let {
+    schliessen = () => {},
+    alsSeite = false,
+    online = false,
+    beschaeftigt = $bindable(false),
+  }: { schliessen?: () => void; alsSeite?: boolean; online?: boolean; beschaeftigt?: boolean } = $props();
 
   /** Bereich auf schmalen Bildschirmen (Telefon): je ein Bereich mit eigener Scrollflaeche. */
   const BEREICHE: { id: SpielBereich; label: string }[] = [
@@ -32,6 +40,10 @@
     { id: "auswahl", label: "Auswahl" },
     { id: "vorschau", label: "Vorschau" },
   ];
+
+  /** Online wird nichts gedruckt: ohne Vorschau der Druckboegen. */
+  const bereiche = $derived(online ? BEREICHE.filter((b) => b.id !== "vorschau") : BEREICHE);
+  const bereich = $derived(online && spiel.bereich === "vorschau" ? "waehlen" : spiel.bereich);
 
   // ---------------------------------------------------------------------------------------------
   // Zeichen-Sets (nur Spiele-Server): Auswahl unter einem Namen speichern und wieder laden
@@ -247,13 +259,18 @@
     spiel.verschieben(i, e.key === "ArrowUp" ? i - 1 : i + 1);
   }
 
-  function artWechseln(art: Spielart): void {
-    spiel.art = art;
-    // Ohne Auswahl gilt wieder der Standard der neuen Spielart
-    if (spiel.auswahl.length === 0) spiel.anzahlManuell = false;
-    seite = 0;
-    bericht = null;
-  }
+  /** Bezeichnung und Beschreibung des Spiels; gewaehlt wird es auf der Startseite. */
+  const spielInfo = $derived(store.info?.spiele.find((s) => s.id === spiel.art));
+
+  /** Touren im ?-Menue: nur, was zum geoeffneten Spiel gehoert. */
+  const ONLINE_TOUR: Partial<Record<Spielart, TourBereich>> = { bingo: "online-bingo", quiz: "online-schiffe" };
+  const hilfeBereiche = $derived<TourBereich[]>([(online ? ONLINE_TOUR[spiel.art] : undefined) ?? "spiele"]);
+  const ONLINE_BESCHREIBUNG: Partial<Record<Spielart, string>> = {
+    bingo: "Zeichen wählen und unten starten. Feldgröße und Joker legst du danach auf der Seite der Spielleitung fest.",
+    quiz: "Zeichen wählen und unten starten. Danach treten zwei Teams am Handy gegeneinander an.",
+  };
+  const beschreibung = $derived((online ? ONLINE_BESCHREIBUNG[spiel.art] : undefined) ?? spielInfo?.beschreibung);
+  const titel = $derived(`${spielInfo?.label ?? "Spiele"}${online ? " online" : ""}`);
 
   // ---------------------------------------------------------------------------------------------
   // Standard-Anzahl und Quiz-Spalten
@@ -455,11 +472,14 @@
   let onlineModus = $state<BingoModus>("vor_ort");
   let onlineBezeichnung = $state("");
   let onlineLaeuft = $state(false);
+  $effect(() => {
+    beschaeftigt = exportLaeuft || onlineLaeuft;
+  });
   let sitzungenOffen = $state(false);
 
   let schiffeZiel = $state(schiffe.STANDARD_ZIEL);
-  const onlineBingo = $derived((istSpieleServer || !!store.info?.online_bingo) && spiel.art === "bingo");
-  const onlineSchiffe = $derived((istSpieleServer || !!store.info?.online_schiffe) && spiel.art === "quiz");
+  const onlineBingo = $derived(online && (istSpieleServer || !!store.info?.online_bingo) && spiel.art === "bingo");
+  const onlineSchiffe = $derived(online && (istSpieleServer || !!store.info?.online_schiffe) && spiel.art === "quiz");
   /** Schiffe versenken: Felder eines Blatts (Spalten x Standard-Zeilen). */
   const schiffeFelder = $derived(store.config.spiel.quiz_spalten * schiffe.STANDARD_ZEILEN);
   /** Vorschlag fuer mehrere Runden mit neu gemischten Zeichen: doppelt so viele wie Felder. */
@@ -532,20 +552,13 @@
 <div class="overlay" class:seite={alsSeite} role="presentation" onclick={(e) => !alsSeite && e.target === e.currentTarget && zu()}>
   <div class="dialog" class:seite={alsSeite} role={alsSeite ? "region" : "dialog"} aria-modal={alsSeite ? undefined : true} aria-labelledby="spiel-titel">
     <header>
-      <h3 id="spiel-titel">Spiele</h3>
-      <div class="segment" role="group" aria-label="Spielart" data-tour="spiel-art">
-        {#each store.info?.spiele ?? [] as s (s.id)}
-          <button class:aktiv={spiel.art === s.id} onclick={() => artWechseln(s.id)} disabled={exportLaeuft}>
-            {s.label}
-          </button>
-        {/each}
-      </div>
-      <span class="spacer"></span>
+      <h3 id="spiel-titel" data-tour="spiel-art">{titel}</h3>
+      {#if !alsSeite && !exportLaeuft}<HilfeMenu bereiche={hilfeBereiche} />{/if}
       {#if !alsSeite}<button class="ghost" onclick={zu} disabled={exportLaeuft} aria-label="Schließen">✕</button>{/if}
     </header>
 
     <div class="kopf" data-tour="spiel-anzahl">
-      <span class="muted beschreibung">{store.info?.spiele.find((s) => s.id === spiel.art)?.beschreibung}</span>
+      <span class="muted beschreibung">{beschreibung}</span>
       <label class="anzahl">
         <span>Anzahl Zeichen</span>
         <input
@@ -571,7 +584,8 @@
           />
         </label>
       {/if}
-      {#if spiel.art === "bingo"}
+      <!-- Online legt die Spielleitung Feld und Joker je Runde fest -->
+      {#if spiel.art === "bingo" && !online}
         <label class="anzahl" title="Felder je Zeile und Spalte der Spielerkarten">
           <span>Feld</span>
           <select bind:value={store.config.spiel.bingo_feld} onchange={bingoGeaendert} disabled={exportLaeuft}>
@@ -616,15 +630,15 @@
       <span class="status" class:warn={spiel.status !== "passt"}>{statusText}</span>
     </div>
 
-    <nav class="reiter" aria-label="Bereich">
-      {#each BEREICHE as b (b.id)}
-        <button class:aktiv={spiel.bereich === b.id} onclick={() => (spiel.bereich = b.id)}>
+    <nav class="reiter" style:grid-template-columns="repeat({bereiche.length}, 1fr)" aria-label="Bereich">
+      {#each bereiche as b (b.id)}
+        <button class:aktiv={bereich === b.id} onclick={() => (spiel.bereich = b.id)}>
           {b.label}{#if b.id === "auswahl"}&nbsp;({spiel.auswahl.length}){/if}
         </button>
       {/each}
     </nav>
-    <div class="inhalt">
-      <section class="spalte waehlen" class:sichtbar={spiel.bereich === "waehlen"} data-tour="spiel-waehlen">
+    <div class="inhalt" class:ohne-vorschau={online}>
+      <section class="spalte waehlen" class:sichtbar={bereich === "waehlen"} data-tour="spiel-waehlen">
         <div class="leiste">
           <select bind:value={kategoriePfad} aria-label="Kategorie">
             {#each kategorien as k (k.pfad)}<option value={k.pfad}>{k.label}</option>{/each}
@@ -666,7 +680,7 @@
         </div>
       </section>
 
-      <section class="spalte auswahl" class:sichtbar={spiel.bereich === "auswahl"} data-tour="spiel-auswahl">
+      <section class="spalte auswahl" class:sichtbar={bereich === "auswahl"} data-tour="spiel-auswahl">
         <div class="leiste">
           <strong>Auswahl</strong>
           <span class="muted">{spiel.auswahl.length}</span>
@@ -791,36 +805,38 @@
         </div>
       </section>
 
-      <section class="spalte vorschau" class:sichtbar={spiel.bereich === "vorschau"} data-tour="spiel-vorschau">
-        <div class="leiste">
-          <button onclick={() => (seite = Math.max(0, seite - 1))} disabled={seite <= 0} aria-label="Vorherige Seite">‹</button>
-          <span class="seitenname">{aktuelleSeite || "Vorschau"}</span>
-          <button onclick={() => (seite = Math.min(seitenAnzahl - 1, seite + 1))} disabled={seite >= seitenAnzahl - 1} aria-label="Nächste Seite">›</button>
-          <span class="muted">{seitenAnzahl > 0 ? `Seite ${seite + 1} von ${seitenAnzahl}` : ""}</span>
-        </div>
-        <div class="liste bild">
-          {#if vorschauFehler}
-            <div class="hinweis fehler">{vorschauFehler}</div>
-          {:else if vorschau}
-            <button class="bildknopf" onclick={vergroessern} title="Klick vergrößert die Seite" class:aktualisiert={laedt}>
-              <img src={vorschau.bild} alt="Vorschau: {aktuelleSeite}" />
-            </button>
-            <p class="muted klein">
-              {#if spiel.art === "bingo"}
-                {store.config.spiel.bingo_karten} Spielerkarten mit {vorschau.spalten} × {vorschau.zeilen} Feldern ·
-              {:else}
-                {vorschau.spalten} × {vorschau.zeilen} = {vorschau.pro_seite} Zeichen pro Seite ·
-              {/if}
-              {vorschau.seiten.length} Seite(n) · Klick auf die Seite vergrößert sie
-            </p>
-            {#each vorschau.hinweise as h, i (i)}
-              <div class="hinweis">{#if h.position > 0}#{h.position} {h.zeichen}: {/if}{h.hinweis.text}</div>
-            {/each}
-          {:else}
-            <p class="muted leer">Sobald Zeichen gewählt sind, erscheint hier die Vorschau der Druckbögen.</p>
-          {/if}
-        </div>
-      </section>
+      {#if !online}
+        <section class="spalte vorschau" class:sichtbar={bereich === "vorschau"} data-tour="spiel-vorschau">
+          <div class="leiste">
+            <button onclick={() => (seite = Math.max(0, seite - 1))} disabled={seite <= 0} aria-label="Vorherige Seite">‹</button>
+            <span class="seitenname">{aktuelleSeite || "Vorschau"}</span>
+            <button onclick={() => (seite = Math.min(seitenAnzahl - 1, seite + 1))} disabled={seite >= seitenAnzahl - 1} aria-label="Nächste Seite">›</button>
+            <span class="muted">{seitenAnzahl > 0 ? `Seite ${seite + 1} von ${seitenAnzahl}` : ""}</span>
+          </div>
+          <div class="liste bild">
+            {#if vorschauFehler}
+              <div class="hinweis fehler">{vorschauFehler}</div>
+            {:else if vorschau}
+              <button class="bildknopf" onclick={vergroessern} title="Klick vergrößert die Seite" class:aktualisiert={laedt}>
+                <img src={vorschau.bild} alt="Vorschau: {aktuelleSeite}" />
+              </button>
+              <p class="muted klein">
+                {#if spiel.art === "bingo"}
+                  {store.config.spiel.bingo_karten} Spielerkarten mit {vorschau.spalten} × {vorschau.zeilen} Feldern ·
+                {:else}
+                  {vorschau.spalten} × {vorschau.zeilen} = {vorschau.pro_seite} Zeichen pro Seite ·
+                {/if}
+                {vorschau.seiten.length} Seite(n) · Klick auf die Seite vergrößert sie
+              </p>
+              {#each vorschau.hinweise as h, i (i)}
+                <div class="hinweis">{#if h.position > 0}#{h.position} {h.zeichen}: {/if}{h.hinweis.text}</div>
+              {/each}
+            {:else}
+              <p class="muted leer">Sobald Zeichen gewählt sind, erscheint hier die Vorschau der Druckbögen.</p>
+            {/if}
+          </div>
+        </section>
+      {/if}
     </div>
 
     <footer bind:this={fussLeiste}>
@@ -845,7 +861,7 @@
           <button onclick={() => exportOeffnen(bericht!.dateien[0])}>{istWeb ? "PDF herunterladen" : "PDF öffnen"}</button>
           <button onclick={() => exportOeffnen(bericht!.ordner)}>{istWeb ? "Alles als ZIP" : "Ordner öffnen"}</button>
           {#if bericht.session_datei}
-            <span class="muted">Session gespeichert: {bericht.session_datei.split(/[\\/]/).pop()}</span>
+            <span class="muted">Sitzungsdatei gespeichert: {bericht.session_datei.split(/[\\/]/).pop()}</span>
           {/if}
         </div>
       {/if}
@@ -880,6 +896,7 @@
             </button>
           {/if}
           <button
+            class="primary"
             onclick={onlineStarten}
             disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}
             data-tour="spiel-schiffe-start"
@@ -911,6 +928,7 @@
             {#each BINGO_MODI as m (m.id)}<option value={m.id} title={m.text}>{m.label}</option>{/each}
           </select>
           <button
+            class="primary"
             onclick={onlineStarten}
             disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}
             data-tour="spiel-online-start"
@@ -927,14 +945,16 @@
         </span>
       {/if}
       {#if !alsSeite}<button onclick={zu} disabled={exportLaeuft}>Schließen</button>{/if}
-      <button
-        class="primary"
-        onclick={drucken}
-        disabled={exportLaeuft || spiel.auswahl.length === 0}
-        data-tour="spiel-drucken"
-      >
-        Drucken (PDF erstellen)
-      </button>
+      {#if !online}
+        <button
+          class="primary"
+          onclick={drucken}
+          disabled={exportLaeuft || spiel.auswahl.length === 0}
+          data-tour="spiel-drucken"
+        >
+          Drucken (PDF erstellen)
+        </button>
+      {/if}
     </footer>
   </div>
 </div>
@@ -998,8 +1018,10 @@
     padding: 10px 16px;
     flex-wrap: wrap;
   }
+  /* Langer Spielname bricht um, ? und ✕ bleiben rechts daneben */
   header {
     border-bottom: 1px solid var(--border);
+    flex-wrap: nowrap;
   }
   footer {
     border-top: 1px solid var(--border);
@@ -1011,25 +1033,8 @@
   h3 {
     margin: 0;
     font-size: 16px;
-  }
-  .segment {
-    display: flex;
-  }
-  .segment button {
-    border-radius: 0;
-    margin-left: -1px;
-  }
-  .segment button:first-child {
-    border-radius: var(--radius) 0 0 var(--radius);
-    margin-left: 0;
-  }
-  .segment button:last-child {
-    border-radius: 0 var(--radius) var(--radius) 0;
-  }
-  .segment button.aktiv {
-    background: var(--accent);
-    color: var(--accent-text);
-    border-color: var(--accent);
+    flex: 1;
+    min-width: 0;
   }
   .beschreibung {
     flex: 1;
@@ -1059,6 +1064,9 @@
     grid-template-columns: minmax(260px, 1fr) minmax(260px, 340px) minmax(300px, 1fr);
     gap: 1px;
     background: var(--border);
+  }
+  .inhalt.ohne-vorschau {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   }
   .spalte {
     background: var(--panel);
@@ -1342,20 +1350,12 @@
       max-height: 100dvh;
       border-radius: 0;
     }
-    .segment {
-      flex-wrap: wrap;
-    }
-    .segment button,
-    .segment button:first-child,
-    .segment button:last-child {
-      border-radius: var(--radius);
-      margin-left: 0;
-    }
     /* Je ein Bereich (Reiter), damit Listen und Knoepfe im sichtbaren Bereich bleiben */
     .reiter {
       display: grid;
     }
-    .inhalt {
+    .inhalt,
+    .inhalt.ohne-vorschau {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: minmax(0, 1fr);
     }
@@ -1420,12 +1420,6 @@
   }
   /* Telefon: Knoepfe mit Luft dazwischen statt dicht an dicht */
   @media (max-width: 760px) {
-    .segment {
-      gap: 8px;
-    }
-    .segment button {
-      flex: 1 1 auto;
-    }
     .online {
       gap: 8px;
       flex-basis: 100%;

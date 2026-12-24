@@ -9,6 +9,7 @@
 //!     -> compose::compose()      (Geometrie, Text-Layout -> Overlay-SVG)
 //!     -> export::pdf / png       (svg2pdf-Vektor-PDF, resvg-PNG)
 //! spiel::Spiel                   (Memory und Quiz: Kartenbogen aus denselben Kompositionen)
+//! uebersicht::Uebersicht         (Uebersichtsblaetter und Beschriftungen fuer Sortierkoffer)
 //! ```
 //!
 //! Die Grafik und die Beschriftung bleiben getrennte Ebenen. Dadurch funktionieren
@@ -31,6 +32,7 @@ pub mod modus;
 pub mod schriftcheck;
 pub mod spiel;
 pub mod svg;
+pub mod uebersicht;
 pub mod units;
 
 pub use config::DruckConfig;

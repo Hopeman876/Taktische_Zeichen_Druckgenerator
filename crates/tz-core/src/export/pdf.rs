@@ -10,7 +10,7 @@ use std::sync::Arc;
 use pdf_writer::{Chunk, Content, Finish, Name, Pdf, Rect as PdfRect, Ref, TextStr};
 use rayon::prelude::*;
 
-use crate::compose::Komposition;
+use crate::compose::{Komposition, Platzierung};
 use crate::error::{Error, Result};
 use crate::fonts::Fonts;
 use crate::geometry::Rect;
@@ -54,6 +54,10 @@ pub enum SeitenElement<'a> {
     /// Komposition mit linker oberer Ecke der *Datei* bei (x, y). Optional auf ein
     /// Rechteck der Komposition zugeschnitten (z.B. Schnittbereich im Bogen).
     Zeichen { k: &'a Komposition, x: f64, y: f64, zuschnitt: Option<Rect> },
+    /// Komposition ohne Beschnitt, eingepasst in das Rechteck `ziel` (gleiches Seitenverhaeltnis).
+    ZeichenSkaliert { k: &'a Komposition, ziel: Rect },
+    /// Nur eine Grafik, ihr sichtbarer Inhalt genau auf `p.ziel` (Uebersichtsblatt, Logo).
+    Grafik { p: &'a Platzierung },
     /// Beliebiges SVG gleicher Groesse wie die Seite (Hinweistexte).
     SvgSeite { svg: &'a str },
     /// Rechteck-Umriss in RGB (0..1) und Strichstaerke in pt.
@@ -106,7 +110,10 @@ impl PdfDokument {
                 }
             };
             match e {
-                SeitenElement::Zeichen { k, .. } => {
+                SeitenElement::Grafik { p } => {
+                    push(Quelle::Grafik(Arc::as_ptr(&p.grafik) as usize), Job::Grafik(p.grafik.clone()));
+                }
+                SeitenElement::Zeichen { k, .. } | SeitenElement::ZeichenSkaliert { k, .. } => {
                     if let Some(p) = &k.grafik {
                         push(Quelle::Grafik(Arc::as_ptr(&p.grafik) as usize), Job::Grafik(p.grafik.clone()));
                     }
@@ -190,6 +197,23 @@ impl PdfDokument {
             content.clip_nonzero();
             content.end_path();
         };
+        // Sichtbaren Inhalt einer Grafik auf `ziel` abbilden, Rest abschneiden.
+        let grafik = |content: &mut Content, name: &str, g: &Grafik, ziel: &Rect| {
+            let ib = g.inhalt;
+            let s = ziel.w / ib.w; // mm pro Baum-Einheit
+            let size = g.tree.size();
+            content.save_state();
+            clip(content, ziel);
+            platziere(
+                content,
+                name,
+                ziel.x - ib.x * s,
+                ziel.y - ib.y * s,
+                size.width() as f64 * s,
+                size.height() as f64 * s,
+            );
+            content.restore_state();
+        };
 
         for e in elemente {
             match e {
@@ -201,25 +225,35 @@ impl PdfDokument {
                     if let Some(p) = &k.grafik {
                         let r = self.xobjects[&Quelle::Grafik(Arc::as_ptr(&p.grafik) as usize)];
                         let n = name_fuer(r, &mut namen);
-                        let ib = p.grafik.inhalt;
-                        let s = p.ziel.w / ib.w; // mm pro Baum-Einheit
-                        let size = p.grafik.tree.size();
-                        content.save_state();
-                        clip(&mut content, &Rect::new(x + p.ziel.x, y + p.ziel.y, p.ziel.w, p.ziel.h));
-                        platziere(
-                            &mut content,
-                            &n,
-                            x + p.ziel.x - ib.x * s,
-                            y + p.ziel.y - ib.y * s,
-                            size.width() as f64 * s,
-                            size.height() as f64 * s,
-                        );
-                        content.restore_state();
+                        let ziel = Rect::new(x + p.ziel.x, y + p.ziel.y, p.ziel.w, p.ziel.h);
+                        grafik(&mut content, &n, &p.grafik, &ziel);
                     }
                     let r = self.xobjects[&Quelle::Svg(k.overlay_svg.clone())];
                     let n = name_fuer(r, &mut namen);
                     platziere(&mut content, &n, *x, *y, k.geometrie.datei.w, k.geometrie.datei.h);
                     content.restore_state();
+                }
+                SeitenElement::ZeichenSkaliert { k, ziel } => {
+                    let s = ziel.w / k.geometrie.datei.w;
+                    if let Some(p) = &k.grafik {
+                        let r = self.xobjects[&Quelle::Grafik(Arc::as_ptr(&p.grafik) as usize)];
+                        let n = name_fuer(r, &mut namen);
+                        let z = Rect::new(
+                            ziel.x + p.ziel.x * s,
+                            ziel.y + p.ziel.y * s,
+                            p.ziel.w * s,
+                            p.ziel.h * s,
+                        );
+                        grafik(&mut content, &n, &p.grafik, &z);
+                    }
+                    let r = self.xobjects[&Quelle::Svg(k.overlay_svg.clone())];
+                    let n = name_fuer(r, &mut namen);
+                    platziere(&mut content, &n, ziel.x, ziel.y, ziel.w, ziel.h);
+                }
+                SeitenElement::Grafik { p } => {
+                    let r = self.xobjects[&Quelle::Grafik(Arc::as_ptr(&p.grafik) as usize)];
+                    let n = name_fuer(r, &mut namen);
+                    grafik(&mut content, &n, &p.grafik, &p.ziel);
                 }
                 SeitenElement::SvgSeite { svg } => {
                     let r = self.xobjects[&Quelle::Svg(svg.to_string())];

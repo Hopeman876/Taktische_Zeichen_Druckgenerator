@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import HilfeMenu from "./HilfeMenu.svelte";
   import MassblattAnsicht from "./MassblattAnsicht.svelte";
   import { api, fehlerText, istWeb } from "../lib/api";
   import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
@@ -26,8 +27,15 @@
     { id: "png", label: "PNG – Einzeldateien", info: "Rasterbild pro Zeichen in der eingestellten Auflösung." },
   ];
 
+  /** Auswahl nur beim PNG-Format; `weiss` entspricht `export.png_hintergrund_weiss`. */
+  const PNG_HINTERGRUENDE: { weiss: boolean; label: string; info: string }[] = [
+    { weiss: false, label: "Transparent", info: "Zum Weiterverwenden, z.B. in Dokumenten oder Karten." },
+    { weiss: true, label: "Weiß", info: "Wenn ein Programm oder Druckdienst transparente Bereiche falsch (z.B. schwarz) darstellt." },
+  ];
+
   let format = $state<ExportFormat>(store.einstellungen?.export_format ?? "pdf_einzel");
   let schnittlinien = $state(store.config.export.schnittlinien);
+  let pngWeiss = $state(store.config.export.png_hintergrund_weiss);
   let aufteilen = $state(false);
   let proDatei = $state(100);
   let laeuft = $state(false);
@@ -77,6 +85,7 @@
   async function starten(): Promise<void> {
     if (!store.einstellungen) return;
     store.einstellungen.export_format = format;
+    if (format === "png") store.config.export.png_hintergrund_weiss = pngWeiss;
     store.speichern();
     const auftrag: ExportAuftrag = {
       // Reihenfolge wie in der Auftragsliste angezeigt (nach Kategorien gruppiert)
@@ -118,6 +127,11 @@
     try {
       await api.jsonSpeichern(pfad, store.session());
       sessionDatei = pfad;
+      // Web-App: Exporte werden nach einiger Zeit geloescht, das Projekt bleibt in der Liste
+      if (istWeb) {
+        store.projektName ||= ordnername;
+        await api.projektSpeichern(store.projektName, store.session(), false);
+      }
     } catch (e) {
       sessionFehler = fehlerText(e);
     }
@@ -151,6 +165,7 @@
       <h3 id="export-titel">Exportieren</h3>
       <span class="muted">{store.anzahlZeichen} Zeichen</span>
       <span class="spacer"></span>
+      {#if !laeuft}<HilfeMenu bereiche={["export"]} />{/if}
       <button class="ghost" onclick={zu} disabled={laeuft} aria-label="Schließen">✕</button>
     </header>
     <div class="inhalt">
@@ -163,10 +178,22 @@
         {/each}
       </div>
 
+      {#if format === "png"}
+        <fieldset class="hintergrund" disabled={laeuft}>
+          <legend>Hintergrund der PNG-Dateien</legend>
+          {#each PNG_HINTERGRUENDE as h (h.weiss)}
+            <label class="format" class:aktiv={pngWeiss === h.weiss}>
+              <input type="radio" name="png-hintergrund" value={h.weiss} bind:group={pngWeiss} />
+              <span><strong>{h.label}</strong><br /><span class="muted">{h.info}</span></span>
+            </label>
+          {/each}
+        </fieldset>
+      {/if}
+
       {#if blockiert.length > 0}
         <div class="hinweis fehler">
           <strong>Export nicht möglich:</strong> {blockiert.length} Vorlage(n) sind nicht lesbar. Die Zeilen sind im
-          Auftrag rot markiert – bitte entfernen oder die Vorlage reparieren.
+          Projekt rot markiert – bitte entfernen oder die Vorlage reparieren.
           <ul>
             {#each blockiert as p (p.id)}
               <li>{p.name}: {store.pruefung[p.id]?.fehler}</li>
@@ -239,12 +266,13 @@
         </div>
         {#if sessionDatei}
           <div class="muted">
-            Session gespeichert:
+            Projekt gespeichert:
             <button class="link" onclick={() => exportOeffnen(sessionDatei!)}>{sessionDatei.split(/[\\/]/).pop()}</button>
-            (zum späteren Wiederöffnen mit „Session öffnen…“)
+            (zum späteren Wiederöffnen mit „Projekt öffnen…“)
           </div>
-        {:else if sessionFehler}
-          <div class="hinweis fehler">Session konnte nicht gespeichert werden: {sessionFehler}</div>
+        {/if}
+        {#if sessionFehler}
+          <div class="hinweis fehler">Projekt konnte nicht gespeichert werden: {sessionFehler}</div>
         {/if}
         {#if bericht.hinweise.length > 0}
           <details open={bericht.hinweise.length <= 5}>
@@ -341,6 +369,19 @@
     border-color: var(--accent);
     background: var(--accent-soft);
   }
+  .hintergrund {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-width: 0;
+  }
+  .hintergrund legend {
+    padding: 0 0 4px;
+    font-weight: 600;
+  }
   .ziel {
     display: flex;
     gap: 8px;
@@ -391,6 +432,9 @@
     }
     footer {
       flex-wrap: wrap;
+    }
+    .hintergrund {
+      grid-template-columns: 1fr;
     }
   }
 </style>

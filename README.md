@@ -66,7 +66,7 @@ Katastrophenschutz** entwickelt und ist **kostenlos** (GPL v3).
   Bedarf einfach ausdrucken und zuschneiden – vor Ort ist dafür kein Druckgenerator nötig
 
 <p align="center">
-  <img src="docs/bilder/app_hauptansicht.png" alt="Hauptfenster mit Kategorien, Vorlagen, Auftrag und Vorschau" width="900">
+  <img src="docs/bilder/app_hauptansicht.png" alt="Hauptfenster mit Kategorien, Vorlagen, Projekt und Vorschau" width="900">
 </p>
 
 ## Wichtig: Vorlagen sind nicht im Download enthalten
@@ -75,10 +75,11 @@ Das Programm bringt **keine eigenen Zeichen** mit – du verwendest deine eigene
 Download ist der Vorlagenordner deshalb leer. Eine sehr umfangreiche, frei nutzbare Sammlung stellt
 **Jonas Köritz** bereit:
 [github.com/jonas-koeritz/Taktische-Zeichen](https://github.com/jonas-koeritz/Taktische-Zeichen)
-(die fertigen Zeichen sind gemeinfrei, CC0 1.0). Alle Beispielbilder auf dieser Seite sind damit
+(die fertigen Zeichen aus den [Releases](https://github.com/jonas-koeritz/Taktische-Zeichen/releases) sind
+gemeinfrei, CC0 1.0; für den übrigen Inhalt des Repositorys gilt CC BY 4.0). Alle Beispielbilder auf dieser Seite sind damit
 erstellt.
 
-**So kommen die Zeichen ins Programm:** Sammlung herunterladen und die Grafiken in den Ordner
+**So kommen die Zeichen ins Programm:** `release.zip` aus den [Releases](https://github.com/jonas-koeritz/Taktische-Zeichen/releases) herunterladen und die Grafiken in den Ordner
 **`Taktische_Zeichen_Grafikvorlagen`** neben der EXE legen (jeder Unterordner wird zu einer Kategorie) –
 oder in der App über **„Vorlagenordner…“** einen anderen Ordner wählen.
 
@@ -93,15 +94,19 @@ PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe unte
 
 ## Was kann es?
 
+**Startseite**
+- Nach dem Start wählst du, was du machen möchtest: ein neues Projekt beginnen, ein Projekt öffnen oder ein Spiel
+
 **Zeichen auswählen und beschriften**
 - Vorlagen-Ordner mit beliebig vielen Kategorien und Unterordnern, Suche und zoombare Vorschaubilder
 - Klick auf eine Vorlage zeigt das fertige Zeichen groß in der **Live-Vorschau** – erst „Hinzufügen“
-  legt es in den Auftrag
+  legt es ins Projekt
+- Mehrere Vorlagen anhaken und gemeinsam hinzufügen
 - Sieben Beschriftungs-Modi (siehe unten), Anzahl der Kopien pro Zeichen
 - Dasselbe Zeichen mehrfach mit unterschiedlichem Text, z.B. für mehrere Ortsverbände
 
 **Viele Zeichen auf einmal bearbeiten**
-- Der Auftrag ist nach Kategorien gruppiert; mit Checkboxen wählst du einzelne Zeichen, ganze
+- Das Projekt ist nach Kategorien gruppiert; mit Checkboxen wählst du einzelne Zeichen, ganze
   Kategorien oder alles aus und änderst Modus, Text oder Anzahl für alle gemeinsam
 - Probleme werden sofort markiert: Vorlage nicht lesbar, Text zu lang, Schrift fehlt,
   Bildauflösung zu gering
@@ -114,13 +119,22 @@ PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe unte
 - **PDF – Einzelzeichen:** eine Seite pro Zeichen mit Beschnittzugabe – so, wie Druckereien es wollen
 - **PDF – Schnittbogen:** alle Zeichen in Endgröße auf DIN A4, Hoch- oder Querformat wird
   automatisch gewählt – zum Selbstdrucken und Ausschneiden
-- **PNG:** eine Bilddatei pro Zeichen (transparent oder mit weißem Hintergrund), z.B. für Dokumente
+- **PNG:** eine Bilddatei pro Zeichen (im Exportdialog wählbar: transparent oder weißer Hintergrund), z.B. für Dokumente
 - Text und Grafiken bleiben im PDF **gestochen scharf** (Vektorgrafik), auch bei großen Zeichen
 - Lange Texte werden automatisch umgebrochen und verkleinert (nie unter 8 pt); reicht der Platz,
   ist eine dritte Zeile möglich – ohne dass die Grafik kleiner wird
 
 <p align="center">
   <img src="docs/bilder/schnittbogen.png" alt="Schnittbogen auf DIN A4" width="640">
+</p>
+
+**Sortierkoffer beschriften**
+- **Übersichtsblatt** je Koffer (DIN A4 bis A6): zeigt, welches Zeichen in welchem Fach liegt, aus einem oder
+  mehreren Projekten, S1 und S2 gemischt, per Drag & Drop angeordnet
+- Passende **seitliche Beschriftungen** mit Nummer („Koffer 1 von 3“), Eigentümer und Logo
+
+<p align="center">
+  <img src="docs/bilder/sortierkoffer.png" alt="Übersichtsblatt für einen Sortierkoffer" width="900">
 </p>
 
 **Spiele für die Ausbildung**
@@ -185,8 +199,8 @@ Schreiblinien.
    (jeder Unterordner wird zu einer Kategorie) – oder in der App einen anderen Ordner wählen.
    Die Zeichen sind **nicht** im Download enthalten, siehe
    [Vorlagen sind nicht im Download enthalten](#wichtig-vorlagen-sind-nicht-im-download-enthalten)
-3. Beim ersten Start führt dich eine kurze **Einführungstour** durch das Programm; du findest sie
-   jederzeit im **?-Menü**
+3. Jeder Bereich zeigt dir beim ersten Öffnen eine kurze **Tour**; du findest sie alle einzeln im
+   **?-Menü**
 
 **Systemvoraussetzungen:** Windows 10 oder 11 (64 Bit). Alles Weitere ist enthalten.
 
@@ -230,8 +244,8 @@ die Maße nicht. Der Hinweis steht auch auf jedem Bogen.
 **Wo finde ich meine Exporte?**
 Über den Knopf **„Ausgabeordner“**. Jeder Export liegt in einem eigenen Unterordner mit Datum und
 Uhrzeit. Gab es Hinweise (z.B. zu lange Texte), liegt dort zusätzlich eine `Hinweise.txt`.
-Außerdem wird dort automatisch der Arbeitsstand als `*.tzdg.json` abgelegt; über **„Session öffnen…“**
-lässt sich der Auftrag später genauso wieder laden.
+Außerdem wird dort automatisch der Arbeitsstand als `*.tzdg.json` abgelegt; über **„Projekt öffnen…“**
+lässt sich das Projekt später genauso wieder laden.
 
 **Was ist das „Maßblatt“?**
 Die erste Seite jedes PDFs (bei PNG die Datei `000_Massblatt.png`) zeigt ein Zeichen in
@@ -245,10 +259,17 @@ Das Programm ist nicht digital signiert (das kostet Geld). Über „Weitere Info
 
 ## Lizenz und Kontakt
 
+Copyright © 2025–2026 Ramon Hoffmann
+
 Der Taktische Zeichen Druckgenerator ist freie Software unter der
-**[GNU General Public License v3](LICENSE)** – kostenlos für alle Zwecke, auch kommerziell. Die
+**[GNU General Public License](LICENSE)**, Version 3 oder (nach deiner Wahl) jeder späteren Version –
+kostenlos für alle Zwecke, auch kommerziell. Das Programm wird **ohne jede Gewährleistung**
+bereitgestellt; Einzelheiten stehen in der Lizenz. Die
 Lizenzen der verwendeten Komponenten liegen dem Programm bei
 ([Übersicht](THIRD-PARTY-LICENSES.md)).
+
+Dies ist ein **unabhängiges, privates Projekt** und kein offizielles Angebot des THW, einer Feuerwehr oder einer
+anderen Behörde oder Organisation. Genannte Organisationen sind nur Beispiele für den Anwenderkreis.
 
 Fehler und Wünsche bitte als [Issue](../../issues)
 melden. Falls du das Programm kommerziell einsetzt, freuen wir uns über eine kurze Mitteilung

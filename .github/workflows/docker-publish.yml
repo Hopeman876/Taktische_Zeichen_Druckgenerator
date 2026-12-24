@@ -132,6 +132,8 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ steps.image.outputs.name }}
+          labels: |
+            org.opencontainers.image.licenses=GPL-3.0-or-later
           # Vorabversionen (2.1.0-pre-release) bekommen kein :latest
           tags: |
             type=semver,pattern={{version}},value=${{ steps.stand.outputs.release }},enable=${{ steps.stand.outputs.release != '' }}

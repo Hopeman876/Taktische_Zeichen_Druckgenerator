@@ -20,6 +20,7 @@ use tz_core::job::{self, ExportFormat, GrafikCache};
 use tz_core::katalog::{self, Kategorie, VorlageInfo};
 use tz_core::modus::{Modus, ModusInfo};
 use tz_core::spiel::{self, Spiel, SpielInfo, SpielZeichen, Spielart};
+use tz_core::uebersicht::{self, Aufbau, GrafikStatus, Uebersicht, UebersichtInfo, Vorlagensuche};
 
 /// Dateiname der Einstellungen im Datenordner.
 pub const EINSTELLUNGEN_DATEI: &str = "settings.json";
@@ -27,6 +28,8 @@ pub const EINSTELLUNGEN_DATEI: &str = "settings.json";
 const SPIEL_VORSCHAU_DPI: (f64, f64) = (30.0, 300.0);
 /// Aufloesung (min, max) der Massblatt-Vorschau in dpi.
 const MASSBLATT_DPI: (f64, f64) = (50.0, 300.0);
+/// Aufloesung (min, max) der Vorschau eines Uebersichtsblatts in dpi.
+const UEBERSICHT_DPI: (f64, f64) = (30.0, 300.0);
 /// Groesse (min, max) der Zeichen-Vorschau in px.
 const VORSCHAU_PX: (u32, u32) = (64, 2400);
 /// Groesse (min, max) der Miniaturen in px.
@@ -65,8 +68,9 @@ pub struct AppEinstellungen {
     pub export_format: Option<ExportFormat>,
     pub standard_modus: Modus,
     pub oberflaeche: Oberflaeche,
-    /// Einfuehrungstour wurde gesehen (startet dann nicht mehr automatisch).
-    pub tour_gesehen: bool,
+    /// Bereiche, deren Tour schon gesehen wurde (startet dann nicht mehr automatisch).
+    /// Nur PC-App; die Web-Version merkt sie je Browser.
+    pub touren_gesehen: Vec<String>,
 }
 
 /// Vom Benutzer gezogene Bereichsgroessen (Werte werden in der Oberflaeche begrenzt).
@@ -89,12 +93,18 @@ impl Default for Oberflaeche {
     }
 }
 
+/// Jahre im Urheberrechtsvermerk (auch in README.md und tauri.conf.json).
+const COPYRIGHT_JAHRE: &str = "2025–2026";
+
 #[derive(Serialize)]
 pub struct AppInfo {
     pub version: &'static str,
     pub programm: &'static str,
-    pub autoren: &'static str,
+    /// Urheberrechtsvermerk (Jahre und Autor).
+    pub copyright: String,
     pub lizenz: &'static str,
+    /// Adresse des Quellcodes.
+    pub quellcode: &'static str,
     pub plattform: Plattform,
     pub modi: Vec<ModusInfo>,
     pub spiele: Vec<SpielInfo>,
@@ -110,6 +120,8 @@ pub struct AppInfo {
     pub online_bingo: bool,
     /// Bietet der Server Online-Schiffe-versenken an? (Desktop-App: nie)
     pub online_schiffe: bool,
+    /// Vorgaben und Grenzen der Uebersichtsblaetter fuer Sortierkoffer.
+    pub uebersicht: UebersichtInfo,
 }
 
 /// Ordner, die eine Oberflaeche fuer `app_info` kennt.
@@ -123,8 +135,9 @@ pub fn app_info(plattform: Plattform, ordner: Ordner) -> AppInfo {
     AppInfo {
         version: job::VERSION,
         programm: job::PROGRAMM,
-        autoren: env!("CARGO_PKG_AUTHORS"),
+        copyright: format!("© {COPYRIGHT_JAHRE} {}", env!("CARGO_PKG_AUTHORS")),
         lizenz: env!("CARGO_PKG_LICENSE"),
+        quellcode: env!("CARGO_PKG_REPOSITORY"),
         plattform,
         modi: Modus::ALLE.iter().map(|m| m.info()).collect(),
         spiele: Spielart::ALLE.iter().map(|a| a.info()).collect(),
@@ -136,6 +149,7 @@ pub fn app_info(plattform: Plattform, ordner: Ordner) -> AppInfo {
         standard_oberflaeche: Oberflaeche::default(),
         online_bingo: false,
         online_schiffe: false,
+        uebersicht: UebersichtInfo::neu(),
     }
 }
 
@@ -289,6 +303,56 @@ pub fn massblatt_vorschau(
     Ok(MassblattAntwort { bild: data_url(&png), breite_mm: m.seite_w_mm, hoehe_mm: m.seite_h_mm })
 }
 
+/// Welche Seiten einer Uebersicht die Vorschau zeigt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UebersichtTeil {
+    Blaetter,
+    Beschriftungen,
+}
+
+/// Vorschau einer Seite der Uebersicht samt Hinweisen zu allen Seiten.
+#[derive(Serialize)]
+pub struct UebersichtVorschau {
+    /// PNG als Data-URL.
+    pub bild: String,
+    /// Anzahl Seiten des gewaehlten Teils.
+    pub seiten: usize,
+    pub breite_mm: f64,
+    pub hoehe_mm: f64,
+    pub hinweise: Vec<job::ZeichenHinweis>,
+}
+
+pub fn uebersicht_vorschau(
+    u: &Uebersicht,
+    suche: &Vorlagensuche,
+    teil: UebersichtTeil,
+    seite: usize,
+    dpi: f64,
+    fonts: &Fonts,
+    cache: &GrafikCache,
+) -> BefehlErgebnis<UebersichtVorschau> {
+    let aufbau = Aufbau::neu(u, suche, fonts, cache).map_err(fehler)?;
+    let seiten = match teil {
+        UebersichtTeil::Blaetter => &aufbau.blaetter,
+        UebersichtTeil::Beschriftungen => &aufbau.beschriftungen,
+    };
+    let s = seiten.get(seite).or(seiten.last()).ok_or("Die Übersicht hat keine Seiten")?;
+    let png = s.png(fonts, dpi.clamp(UEBERSICHT_DPI.0, UEBERSICHT_DPI.1)).map_err(fehler)?;
+    Ok(UebersichtVorschau {
+        bild: data_url(&png),
+        seiten: seiten.len(),
+        breite_mm: s.breite_mm,
+        hoehe_mm: s.hoehe_mm,
+        hinweise: aufbau.hinweise,
+    })
+}
+
+/// Sucht die Grafiken aller Zeichen einer Uebersicht (gefunden oder fehlend).
+pub fn uebersicht_pruefen(u: &Uebersicht, suche: &Vorlagensuche) -> Vec<GrafikStatus> {
+    uebersicht::pruefe_grafiken(u, suche)
+}
+
 /// Schriften-Check eines Vorlagenordners samt Text zum Speichern.
 #[derive(Serialize)]
 pub struct SchriftBerichtAntwort {
@@ -330,12 +394,17 @@ mod tests {
     fn einstellungen_ueberstehen_speichern_und_laden() {
         let dir = std::env::temp_dir().join(format!("tz-befehle-test-{}", std::process::id()));
         let pfad = dir.join(EINSTELLUNGEN_DATEI);
-        assert!(!einstellungen_laden(&pfad).tour_gesehen, "fehlende Datei = Werkseinstellungen");
-        let e = AppEinstellungen { tour_gesehen: true, ..Default::default() };
+        assert!(einstellungen_laden(&pfad).touren_gesehen.is_empty(), "fehlende Datei = Werkseinstellungen");
+        let e = AppEinstellungen { touren_gesehen: vec!["projekt".into()], ..Default::default() };
         einstellungen_speichern(&pfad, &e).unwrap();
-        assert!(einstellungen_laden(&pfad).tour_gesehen);
+        assert_eq!(einstellungen_laden(&pfad).touren_gesehen, ["projekt"]);
+        // Datei einer aelteren Version: unbekanntes Feld stoert nicht, alle Touren gelten als neu
+        std::fs::write(&pfad, r#"{"standard_modus":"ruf","tour_gesehen":true}"#).unwrap();
+        let alt = einstellungen_laden(&pfad);
+        assert_eq!(alt.standard_modus, Modus::Ruf);
+        assert!(alt.touren_gesehen.is_empty());
         std::fs::write(&pfad, "kein json").unwrap();
-        assert!(!einstellungen_laden(&pfad).tour_gesehen, "unlesbar = Werkseinstellungen");
+        assert!(einstellungen_laden(&pfad).touren_gesehen.is_empty(), "unlesbar = Werkseinstellungen");
         let _ = std::fs::remove_dir_all(dir);
     }
 
