@@ -29,6 +29,8 @@ function adresse(pfad, art) {
   if (BLEIBT.test(pfad)) return pfad;
   // README verlinkt GitHub-Seiten wie Issues relativ zur Dateiansicht
   if (pfad.startsWith("../../")) return `${REPOSITORY}/${pfad.slice("../../".length)}`;
+  // Ordner zeigt GitHub nur unter "tree" an
+  if (pfad.endsWith("/")) return `${REPOSITORY}/tree/${stand}/${pfad.slice(0, -1)}`;
   return `${REPOSITORY}/${art}/${stand}/${pfad}`;
 }
 
