@@ -244,7 +244,10 @@ Start den Haken „entwurf“ und veröffentlicht den Entwurf anschließend selb
 
 `app/scripts/lizenzen.mjs` erzeugt vor jedem `tauri build` die Datei `LIZENZEN-DRITTANBIETER.txt` mit
 den Lizenztexten aller in der Windows-Anwendung enthaltenen Komponenten (Rust-Abhängigkeiten laut
-`cargo metadata` + Laufzeit-Pakete der Oberfläche). Sie wird Installer und portabler ZIP beigelegt.
+`cargo metadata` + Laufzeit-Pakete der Oberfläche, Rust-Standardbibliothek, WebView2-Loader). Sie wird
+mit der `LICENSE` Installer und portabler ZIP beigelegt. Hat ein Paket keine eigene Lizenzdatei, muss der
+Text unter `app/lizenztexte/` liegen und im Skript unter `ERSATZTEXTE` stehen; sonst bricht der Bau ab
+(die CI prüft das bei jedem Push).
 Für die Docker-Images erzeugt das Dockerfile dieselbe Liste je Server
 (`--paket tz-web` bzw. `--paket tz-spiele`, `--plattform <Linux-Ziel> --ziel <Datei>`); sie liegt unter
 `/LIZENZEN-DRITTANBIETER.txt` und ist im „Über“-Dialog verlinkt.
@@ -259,6 +262,7 @@ Für die Docker-Images erzeugt das Dockerfile dieselbe Liste je Server
 | `fonts/` | zusätzliche Schriften (TTF/OTF), die nicht installiert sein müssen |
 | `settings.json` | Einstellungen |
 | `Logs/JJJJ-MM-TT.log` | Protokolle (die letzten 30 Tage) |
+| `LICENSE.txt` | Lizenz des Programms (GPL v3) |
 | `LIZENZEN-DRITTANBIETER.txt` | Lizenztexte aller Fremdkomponenten |
 
 Ist der Ordner der EXE schreibgeschützt (z.B. nach Installation unter `C:\Programme`), legt die App

@@ -1,10 +1,17 @@
 <script lang="ts">
   import logo from "../../src-tauri/icons/Logo.png";
-  import { api } from "../lib/api";
+  import { api, istSpieleServer, istWeb } from "../lib/api";
   import { store } from "../lib/store.svelte";
 
   let { schliessen }: { schliessen: () => void } = $props();
   const info = $derived(store.info);
+
+  /** Text der GPL; `null` = ausgeblendet. */
+  let lizenztext = $state<string | null>(null);
+
+  async function lizenzUmschalten(): Promise<void> {
+    lizenztext = lizenztext === null ? (await import("../../../LICENSE?raw")).default : null;
+  }
 </script>
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && schliessen()} />
@@ -14,14 +21,32 @@
     <img src={logo} alt="" />
     <h3 id="ueber-titel">{info?.programm}</h3>
     <p class="version">Version {info?.version}</p>
-    <p>Bereitet taktische Zeichen (SVG/PNG-Vorlagen) mit Beschriftung als Vektor-PDF, Schnittbogen oder PNG für den Druck auf.</p>
+    {#if istSpieleServer}
+      <p>Spiele mit taktischen Zeichen für die Ausbildung: Memory, Schiffe versenken und Bingo, gedruckt oder online.</p>
+    {:else}
+      <p>Bereitet taktische Zeichen (SVG/PNG-Vorlagen) mit Beschriftung als Vektor-PDF, Schnittbogen oder PNG für den Druck auf.</p>
+    {/if}
     <dl>
-      <dt>Autor</dt>
-      <dd>{info?.autoren}</dd>
+      <dt>Copyright</dt>
+      <dd>{info?.copyright}</dd>
       <dt>Lizenz</dt>
-      <dd>{info?.lizenz} – freie Software (GNU General Public License)</dd>
+      <dd>
+        Freie Software unter der GNU General Public License, Version 3 oder später ({info?.lizenz}). Du darfst sie
+        weitergeben und verändern. <strong>Ohne jede Gewährleistung</strong>, Einzelheiten stehen in der Lizenz.
+        <button class="link" onclick={lizenzUmschalten} aria-expanded={lizenztext !== null}>
+          {lizenztext === null ? "Lizenztext anzeigen" : "Lizenztext ausblenden"}
+        </button>
+      </dd>
+      <dt>Quellcode</dt>
+      <dd>
+        {#if istWeb}
+          <a href={info?.quellcode} target="_blank" rel="noopener">{info?.quellcode}</a>
+        {:else}
+          <span class="adresse">{info?.quellcode}</span>
+        {/if}
+      </dd>
       <dt>Technik</dt>
-      {#if info?.plattform === "web"}
+      {#if istWeb}
         <dd>
           Rust (resvg, svg2pdf, axum), Svelte – Lizenztexte aller Komponenten:
           <a href="/LIZENZEN-DRITTANBIETER.txt" target="_blank" rel="noopener">LIZENZEN-DRITTANBIETER.txt</a>
@@ -34,6 +59,10 @@
         </dd>
       {/if}
     </dl>
+    {#if lizenztext !== null}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex (scrollbarer Bereich, auch per Tastatur) -->
+      <pre class="lizenztext" tabindex="0">{lizenztext}</pre>
+    {/if}
     <div class="knoepfe"><button class="primary" onclick={schliessen}>Schließen</button></div>
   </div>
 </div>
@@ -52,6 +81,8 @@
     border-radius: 10px;
     box-shadow: var(--shadow);
     width: min(520px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
     padding: 20px 24px 16px;
     text-align: center;
   }
@@ -92,6 +123,21 @@
     white-space: normal;
     overflow-wrap: anywhere;
     max-width: 100%;
+  }
+  .adresse {
+    user-select: text;
+  }
+  .lizenztext {
+    max-height: 40vh;
+    overflow: auto;
+    margin: 12px 0 0;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 11px;
+    text-align: left;
+    white-space: pre-wrap;
+    user-select: text;
   }
   .knoepfe {
     display: flex;

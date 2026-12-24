@@ -93,12 +93,18 @@ impl Default for Oberflaeche {
     }
 }
 
+/// Jahre im Urheberrechtsvermerk (auch in README.md und tauri.conf.json).
+const COPYRIGHT_JAHRE: &str = "2025–2026";
+
 #[derive(Serialize)]
 pub struct AppInfo {
     pub version: &'static str,
     pub programm: &'static str,
-    pub autoren: &'static str,
+    /// Urheberrechtsvermerk (Jahre und Autor).
+    pub copyright: String,
     pub lizenz: &'static str,
+    /// Adresse des Quellcodes.
+    pub quellcode: &'static str,
     pub plattform: Plattform,
     pub modi: Vec<ModusInfo>,
     pub spiele: Vec<SpielInfo>,
@@ -129,8 +135,9 @@ pub fn app_info(plattform: Plattform, ordner: Ordner) -> AppInfo {
     AppInfo {
         version: job::VERSION,
         programm: job::PROGRAMM,
-        autoren: env!("CARGO_PKG_AUTHORS"),
+        copyright: format!("© {COPYRIGHT_JAHRE} {}", env!("CARGO_PKG_AUTHORS")),
         lizenz: env!("CARGO_PKG_LICENSE"),
+        quellcode: env!("CARGO_PKG_REPOSITORY"),
         plattform,
         modi: Modus::ALLE.iter().map(|m| m.info()).collect(),
         spiele: Spielart::ALLE.iter().map(|a| a.info()).collect(),

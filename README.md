@@ -75,10 +75,11 @@ Das Programm bringt **keine eigenen Zeichen** mit – du verwendest deine eigene
 Download ist der Vorlagenordner deshalb leer. Eine sehr umfangreiche, frei nutzbare Sammlung stellt
 **Jonas Köritz** bereit:
 [github.com/jonas-koeritz/Taktische-Zeichen](https://github.com/jonas-koeritz/Taktische-Zeichen)
-(die fertigen Zeichen sind gemeinfrei, CC0 1.0). Alle Beispielbilder auf dieser Seite sind damit
+(die fertigen Zeichen aus den [Releases](https://github.com/jonas-koeritz/Taktische-Zeichen/releases) sind
+gemeinfrei, CC0 1.0; für den übrigen Inhalt des Repositorys gilt CC BY 4.0). Alle Beispielbilder auf dieser Seite sind damit
 erstellt.
 
-**So kommen die Zeichen ins Programm:** Sammlung herunterladen und die Grafiken in den Ordner
+**So kommen die Zeichen ins Programm:** `release.zip` aus den [Releases](https://github.com/jonas-koeritz/Taktische-Zeichen/releases) herunterladen und die Grafiken in den Ordner
 **`Taktische_Zeichen_Grafikvorlagen`** neben der EXE legen (jeder Unterordner wird zu einer Kategorie) –
 oder in der App über **„Vorlagenordner…“** einen anderen Ordner wählen.
 
@@ -258,8 +259,12 @@ Das Programm ist nicht digital signiert (das kostet Geld). Über „Weitere Info
 
 ## Lizenz und Kontakt
 
+Copyright © 2025–2026 Ramon Hoffmann
+
 Der Taktische Zeichen Druckgenerator ist freie Software unter der
-**[GNU General Public License v3](LICENSE)** – kostenlos für alle Zwecke, auch kommerziell. Die
+**[GNU General Public License](LICENSE)**, Version 3 oder (nach deiner Wahl) jeder späteren Version –
+kostenlos für alle Zwecke, auch kommerziell. Das Programm wird **ohne jede Gewährleistung**
+bereitgestellt; Einzelheiten stehen in der Lizenz. Die
 Lizenzen der verwendeten Komponenten liegen dem Programm bei
 ([Übersicht](THIRD-PARTY-LICENSES.md)).
 
