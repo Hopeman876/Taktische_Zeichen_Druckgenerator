@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-GPLv3-blue.svg" alt="Lizenz: GPL v3"></a>
-  <a href="../../releases"><img src="https://img.shields.io/badge/Version-2.3.0-green.svg" alt="Version 2.3.0"></a>
+  <a href="../../releases"><img src="https://img.shields.io/badge/Version-2.4.12-green.svg" alt="Version 2.4.12"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-lightgrey.svg" alt="Windows 10 und 11">
 </p>
 
