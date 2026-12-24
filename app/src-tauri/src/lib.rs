@@ -4,6 +4,7 @@
 //! Oberflaeche nie blockiert.
 
 mod protokoll;
+mod umzug;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -376,6 +377,9 @@ fn basis_ordner() -> PathBuf {
 }
 
 pub fn run() {
+    let kontext = tauri::generate_context!();
+    // Vor dem Fenster und vor dem Protokoll: die Meldungen folgen, sobald es laeuft
+    let umzug = umzug::alte_daten_uebernehmen(&kontext.config().identifier, |name| std::env::var_os(name));
     let state = AppState {
         basis: basis_ordner(),
         daten: OnceLock::new(),
@@ -396,7 +400,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(state)
-        .setup(|app| {
+        .setup(move |app| {
             let state = app.state::<AppState>();
             let daten = protokoll::daten_ordner(&state.basis, app.path().app_config_dir().ok());
             match protokoll::starte(&daten) {
@@ -408,6 +412,9 @@ pub fn run() {
                     ordner.display()
                 ),
                 Err(e) => eprintln!("Log-Datei nicht anlegbar: {e}"),
+            }
+            for meldung in &umzug {
+                log::info!("{meldung}");
             }
             let _ = state.daten.set(daten);
             Ok(())
@@ -444,6 +451,6 @@ pub fn run() {
             json_laden,
             ordner_existiert,
         ])
-        .run(tauri::generate_context!())
+        .run(kontext)
         .expect("Fehler beim Start der Anwendung");
 }

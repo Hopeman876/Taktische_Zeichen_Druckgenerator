@@ -267,7 +267,9 @@ Vorschau prüfen, als PDF ausgeben. Die Bedienung ist dieselbe wie in der
 | `Logs/` | Protokolle der letzten 30 Tage |
 
 Ist der Ordner der EXE schreibgeschützt (z. B. unter `C:\Programme`), liegen `settings.json`
-und `Logs/` unter `%APPDATA%\de.thw.taktische-zeichen-druckgenerator\`.
+und `Logs/` unter `%APPDATA%\io.github.hopeman876.taktische-zeichen-druckgenerator\`.
+Beim ersten Start nach einem Update von v2.3.0 oder älter übernimmt die App vorhandene Daten aus dem
+bisherigen Ordner. Schließe die alte Version vorher.
 
 **Update:** neue ZIP entpacken und die oben genannten Ordner und Dateien aus der alten Version
 übernehmen.

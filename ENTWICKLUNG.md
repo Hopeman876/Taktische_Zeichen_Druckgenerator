@@ -266,4 +266,5 @@ Für die Docker-Images erzeugt das Dockerfile dieselbe Liste je Server
 | `LIZENZEN-DRITTANBIETER.txt` | Lizenztexte aller Fremdkomponenten |
 
 Ist der Ordner der EXE schreibgeschützt (z.B. nach Installation unter `C:\Programme`), legt die App
-`settings.json` und `Logs/` unter `%APPDATA%\de.thw.taktische-zeichen-druckgenerator\` ab.
+`settings.json` und `Logs/` unter `%APPDATA%\io.github.hopeman876.taktische-zeichen-druckgenerator\` ab. Daten
+unter der Kennung bis v2.3.0 übernimmt sie beim ersten Start (`app/src-tauri/src/umzug.rs`).
