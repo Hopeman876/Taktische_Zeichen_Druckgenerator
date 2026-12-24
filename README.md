@@ -268,6 +268,9 @@ bereitgestellt; Einzelheiten stehen in der Lizenz. Die
 Lizenzen der verwendeten Komponenten liegen dem Programm bei
 ([Übersicht](THIRD-PARTY-LICENSES.md)).
 
+Dies ist ein **unabhängiges, privates Projekt** und kein offizielles Angebot des THW, einer Feuerwehr oder einer
+anderen Behörde oder Organisation. Genannte Organisationen sind nur Beispiele für den Anwenderkreis.
+
 Fehler und Wünsche bitte als [Issue](../../issues)
 melden. Falls du das Programm kommerziell einsetzt, freuen wir uns über eine kurze Mitteilung
 (keine Pflicht), z.B. als [Issue](../../issues).
