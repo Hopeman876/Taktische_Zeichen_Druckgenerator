@@ -8,6 +8,7 @@
   import Rueckfrage from "../components/Rueckfrage.svelte";
   import SpielDialog from "../components/SpielDialog.svelte";
   import Tour from "../components/Tour.svelte";
+  import UeberDialog from "../components/UeberDialog.svelte";
   import { aufAbmeldung, fehlerText, zugang } from "../lib/api";
   import { store } from "../lib/store.svelte";
   import { spiel } from "../lib/spiel.svelte";
@@ -23,6 +24,7 @@
   let geladen = $state(false);
   let appName = $state(STANDARD_NAME);
   let einstellungenOffen = $state(false);
+  let ueberOffen = $state(false);
 
   /** Drucken oder Online-Start laeuft: solange nicht zur Startseite wechseln. */
   let beschaeftigt = $state(false);
@@ -44,7 +46,7 @@
 
   /** Bereich, in dem man gerade ist; `null` = keiner mit Tour (oder noch nicht bereit). */
   const bereich = $derived.by((): TourBereich | null => {
-    if (!angemeldet || !geladen || store.rueckfrage || sitzungenOffen) return null;
+    if (!angemeldet || !geladen || store.rueckfrage || sitzungenOffen || ueberOffen) return null;
     if (einstellungenOffen) return "einstellungen";
     if (store.startseite) return "startseite";
     if (onlineArt) return onlineArt === "bingo" ? "online-bingo" : "online-schiffe";
@@ -121,6 +123,7 @@
       online={(art) => spielOeffnen(art, true)}
       sitzungen={() => (sitzungenOffen = true)}
       einstellungen={() => (einstellungenOffen = true)}
+      ueberZeigen={() => (ueberOffen = true)}
       {abmelden}
     />
   {:else}
@@ -141,7 +144,7 @@
         <button onclick={() => store.katalogNeuLaden()} title="Vorlagen neu einlesen">Neu laden</button>
         <button onclick={() => (einstellungenOffen = true)} data-tour="spiele-einstellungen">Einstellungen</button>
         <button onclick={abmelden} title="Sitzung beenden">Abmelden</button>
-        <HilfeMenu />
+        <HilfeMenu ueberZeigen={() => (ueberOffen = true)} />
       </header>
       <div class="haupt"><SpielDialog alsSeite online={spielOnline} bind:beschaeftigt /></div>
     </div>
@@ -157,6 +160,9 @@
   {/if}
   {#if einstellungenOffen}
     <SpielEinstellungen schliessen={() => (einstellungenOffen = false)} />
+  {/if}
+  {#if ueberOffen}
+    <UeberDialog schliessen={() => (ueberOffen = false)} />
   {/if}
   {#if touren.aktiv}
     <Tour schritte={touren.schritte} ende={tourEnde} dialogSetzen={tourDialog} />

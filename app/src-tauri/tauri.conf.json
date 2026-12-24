@@ -38,7 +38,7 @@
     ],
     "shortDescription": "Druckvorbereitung taktischer Zeichen",
     "longDescription": "Bereitet taktische Zeichen (SVG/PNG) mit Beschriftung als Vektor-PDF, Schnittbogen oder PNG für den Druck auf.",
-    "copyright": "GPL-3.0-or-later",
+    "copyright": "Copyright © 2025–2026 Ramon Hoffmann, GPL-3.0-or-later",
     "windows": {
       "nsis": {
         "installMode": "currentUser",
@@ -47,8 +47,9 @@
         ]
       }
     },
-    "resources": [
-      "LIZENZEN-DRITTANBIETER.txt"
-    ]
+    "resources": {
+      "LIZENZEN-DRITTANBIETER.txt": "LIZENZEN-DRITTANBIETER.txt",
+      "../../LICENSE": "LICENSE.txt"
+    }
   }
 }

@@ -20,6 +20,8 @@ WORKDIR /src/app
 COPY app/package.json app/package-lock.json ./
 RUN npm ci
 COPY app/ ./
+# GPL-Text fuer den "Ueber"-Dialog
+COPY LICENSE /src/LICENSE
 RUN npm run build
 
 # --- 2. Server -----------------------------------------------------------------------------------
@@ -61,6 +63,7 @@ RUN groupadd --gid 1000 app && useradd --uid 1000 --gid 1000 --no-create-home --
 WORKDIR /app
 COPY --from=oberflaeche /src/app/dist /app/static
 COPY LICENSE /app/LICENSE
+COPY LICENSE /app/static/LICENSE.txt
 # Nur die Schreibordner gehoeren dem Dienst; der Code bleibt root (unveraenderlich fuer die App).
 RUN mkdir -p /app/data /app/vorlagen /app/schriften && chown app:app /app/data
 

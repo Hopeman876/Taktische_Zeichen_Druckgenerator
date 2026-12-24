@@ -20,6 +20,7 @@
     online,
     sitzungen,
     einstellungen,
+    ueberZeigen,
     abmelden,
   }: {
     appName: string;
@@ -27,6 +28,7 @@
     online: (art: Spielart) => void;
     sitzungen: () => void;
     einstellungen: () => void;
+    ueberZeigen: () => void;
     abmelden: () => void;
   } = $props();
 
@@ -87,7 +89,7 @@
 {#snippet knoepfe()}
   <button onclick={einstellungen}>Einstellungen</button>
   <button onclick={abmelden} title="Sitzung beenden">Abmelden</button>
-  <HilfeMenu />
+  <HilfeMenu {ueberZeigen} />
 {/snippet}
 
 <StartRahmen {appName} {knoepfe} {abschnitte} />

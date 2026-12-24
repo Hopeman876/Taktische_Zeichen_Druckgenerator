@@ -1,5 +1,6 @@
 <script lang="ts">
-  // ?-Menue: Touren der Bereiche, im Hauptmenue dazu Benutzerhandbuch (folgt), Schriften pruefen, Ueber.
+  // ?-Menue: Touren der Bereiche, im Hauptmenue dazu Ueber, im Druckgenerator auch
+  // Benutzerhandbuch (folgt) und Schriften pruefen.
   // In Dialogen (nur `bereiche`) startet ein Klick direkt, wenn es nur eine Tour gibt.
   import type { TourBereich } from "../lib/tour";
   import { touren } from "../lib/touren.svelte";
@@ -7,17 +8,20 @@
   let {
     bereiche,
     haupt,
+    ueberZeigen,
   }: {
     /** Touren im Menue (Standard: alle). */
     bereiche?: TourBereich[];
     /** Weitere Eintraege des Hauptmenues (nur Druckgenerator). */
-    haupt?: { ueberZeigen: () => void; schriftenPruefen: () => void };
+    haupt?: { schriftenPruefen: () => void };
+    /** Oeffnet den „Über“-Dialog (nur im Hauptmenue). */
+    ueberZeigen?: () => void;
   } = $props();
 
   const liste = $derived(touren.verfuegbar.filter((b) => !bereiche || bereiche.includes(b)));
 
   function klick(): void {
-    if (!haupt && liste.length === 1) touren.starten(liste[0]);
+    if (!haupt && !ueberZeigen && liste.length === 1) touren.starten(liste[0]);
     else {
       nachRechts = (wurzel?.getBoundingClientRect().right ?? MENUE_PLATZ_PX) < MENUE_PLATZ_PX;
       offen = !offen;
@@ -60,7 +64,10 @@
       {#if haupt}
         <div class="trenn"></div>
         <button role="menuitem" onclick={() => waehle(haupt.schriftenPruefen)}>Schriften prüfen …</button>
-        <button role="menuitem" onclick={() => waehle(haupt.ueberZeigen)}>Über …</button>
+      {/if}
+      {#if ueberZeigen}
+        {#if !haupt}<div class="trenn"></div>{/if}
+        <button role="menuitem" onclick={() => waehle(ueberZeigen)}>Über …</button>
       {/if}
     </div>
   {/if}

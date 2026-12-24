@@ -350,7 +350,8 @@
 
 {#snippet hilfe()}
   <HilfeMenu
-    haupt={{ ueberZeigen: () => (dialog = "ueber"), schriftenPruefen: () => (dialog = "schriften") }}
+    haupt={{ schriftenPruefen: () => (dialog = "schriften") }}
+    ueberZeigen={() => (dialog = "ueber")}
   />
 {/snippet}
 

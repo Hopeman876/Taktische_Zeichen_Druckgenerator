@@ -238,8 +238,11 @@ export interface ExportBericht {
 export interface AppInfo {
   version: string;
   programm: string;
-  autoren: string;
+  /** Urheberrechtsvermerk (Jahre und Autor). */
+  copyright: string;
   lizenz: string;
+  /** Adresse des Quellcodes. */
+  quellcode: string;
   /** Desktop-App oder Browser (Web-Server im Container). */
   plattform: "desktop" | "web";
   modi: ModusInfo[];

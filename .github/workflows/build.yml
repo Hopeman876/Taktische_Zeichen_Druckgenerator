@@ -73,9 +73,15 @@ jobs:
           node-version-file: app/.node-version
           cache: npm
           cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
       - run: npm run check
       - run: npm run build
+      - name: Lizenztexte vollstaendig? (Windows-App und Server)
+        run: |
+          node scripts/lizenzen.mjs --ziel "$RUNNER_TEMP/lizenzen-app.txt"
+          node scripts/lizenzen.mjs --paket tz-web --plattform x86_64-unknown-linux-gnu --ziel "$RUNNER_TEMP/lizenzen-web.txt"
+          node scripts/lizenzen.mjs --paket tz-spiele --plattform x86_64-unknown-linux-gnu --ziel "$RUNNER_TEMP/lizenzen-spiele.txt"
 
   windows:
     name: Windows-Build (Installer + portable EXE)
@@ -143,7 +149,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$ziel/Taktische_Zeichen_Grafikvorlagen" | Out-Null
           New-Item -ItemType Directory -Force -Path "$ziel/fonts" | Out-Null
           Copy-Item ../target/release/TaktischeZeichenDruckgenerator.exe $ziel/
-          Copy-Item ../README.md $ziel/LIESMICH.md
+          # Verweise auf Dateien des Repositorys als GitHub-Adressen (im ZIP gibt es sie nicht)
+          node scripts/liesmich.mjs --stand $(if ($env:VERSION) { "v$($env:VERSION)" } else { $env:GITHUB_SHA }) --ziel "$ziel/LIESMICH.md"
+          if ($LASTEXITCODE -ne 0) { throw "LIESMICH.md konnte nicht erstellt werden" }
           Copy-Item ../LICENSE $ziel/LICENSE.txt
           Copy-Item src-tauri/LIZENZEN-DRITTANBIETER.txt $ziel/
           Compress-Archive -Path "portable/TaktischeZeichenDruckgenerator" -DestinationPath "portable/TaktischeZeichenDruckgenerator_portable.zip" -Force

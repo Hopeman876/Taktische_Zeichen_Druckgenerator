@@ -1,6 +1,8 @@
 // Erzeugt app/src-tauri/LIZENZEN-DRITTANBIETER.txt mit den Lizenztexten aller Komponenten,
 // die in der Windows-Anwendung enthalten sind (Rust-Abhaengigkeiten der App + Laufzeit-Pakete
-// der Oberflaeche). MIT/Apache/BSD verlangen, dass diese Texte mitgeliefert werden.
+// der Oberflaeche), dazu die Rust-Standardbibliothek und (Windows) der WebView2-Loader.
+// MIT/Apache/BSD verlangen, dass diese Texte mitgeliefert werden. Fehlt einem Paket die Lizenzdatei,
+// muss der Text unter app/lizenztexte/ liegen (siehe ERSATZTEXTE), sonst bricht das Skript ab.
 //
 // Aufruf: node scripts/lizenzen.mjs   (laeuft automatisch vor jedem `tauri build`)
 // Web-Server (Docker-Image): node scripts/lizenzen.mjs --paket tz-web --plattform x86_64-unknown-linux-gnu --ziel <datei>
@@ -24,6 +26,21 @@ const APP_PAKET = option("paket", "tz-app");
 const EIGENE_PAKETE = new Set(["tz-app", "tz-core", "tz-cli", "tz-befehle", "tz-server", "tz-web", "tz-spiele"]);
 const LIZENZ_DATEI = /^(licen[cs]e|copying|notice)/i;
 const TRENNER = "=".repeat(78);
+const TEXTE = join(APP, "lizenztexte");
+/** Pakete ohne eigene Lizenzdatei -> Lizenztext des Projekts (bzw. der angegebenen Lizenz) in app/lizenztexte/. */
+const ERSATZTEXTE = {
+  "alloc-stdlib": "alloc-stdlib.txt",
+  "is-reference": "rich-harris-mit.txt",
+  "locate-character": "rich-harris-mit.txt",
+  selectors: "MPL-2.0.txt",
+  "webview2-com": "webview2-com.txt",
+  "webview2-com-macros": "webview2-com.txt",
+  "webview2-com-sys": "webview2-com.txt",
+  "zune-core": "zune-image.txt",
+  "zune-jpeg": "zune-image.txt",
+};
+/** Dieses Paket bindet den WebView2-Loader von Microsoft statisch ein (eigene Lizenz). */
+const WEBVIEW2_PAKET = "webview2-com-sys";
 
 /** Lizenzdateien eines Paketordners (LICENSE, LICENSE-MIT, COPYING, NOTICE ...). */
 function lizenzDateien(ordner) {
@@ -34,14 +51,41 @@ function lizenzDateien(ordner) {
     .map((f) => ({ name: f, text: readFileSync(join(ordner, f), "utf8").trim() }));
 }
 
+/** Eigene Lizenzdateien des Pakets, sonst der hinterlegte Ersatztext. */
+function texteFuer(name, ordner) {
+  const eigene = lizenzDateien(ordner);
+  if (eigene.length || !ERSATZTEXTE[name]) return eigene;
+  return [hinterlegt(ERSATZTEXTE[name])];
+}
+
+function hinterlegt(datei) {
+  return { name: datei, text: readFileSync(join(TEXTE, datei), "utf8").trim() };
+}
+
+/** Lizenzhinweise der Rust-Standardbibliothek aus der Toolchain (HTML -> Text). */
+function standardbibliothek() {
+  const wurzel = execFileSync("rustc", ["--print", "sysroot"], { cwd: APP }).toString().trim();
+  const html = readFileSync(join(wurzel, "share", "doc", "rust", "COPYRIGHT-library.html"), "utf8");
+  const text = html
+    .replace(/<head>[\s\S]*?<\/head>/, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/[ \t]+$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return { name: "COPYRIGHT-library", text };
+}
+
 function abschnitt(titel, lizenz, quelle, dateien) {
   const kopf = [TRENNER, titel, `Lizenz: ${lizenz || "siehe unten"}`];
   if (quelle) kopf.push(`Quelle: ${quelle}`);
   kopf.push(TRENNER);
-  const texte = dateien.length
-    ? dateien.map((d) => `--- ${d.name} ---\n${d.text}`).join("\n\n")
-    : `(Das Paket enthaelt keine eigene Lizenzdatei; es gilt die SPDX-Lizenz "${lizenz}", ` +
-      `Volltext: https://spdx.org/licenses/)`;
+  const texte = dateien.map((d) => `--- ${d.name} ---\n${d.text}`).join("\n\n");
   return `${kopf.join("\n")}\n\n${texte}\n`;
 }
 
@@ -88,22 +132,37 @@ while (offen.length) {
 }
 npm.sort((a, b) => a.name.localeCompare(b.name));
 
+const ohneText = [
+  ...rust.filter((p) => !texteFuer(p.name, dirname(p.manifest_path)).length),
+  ...npm.filter((p) => !texteFuer(p.name, p.ordner).length),
+].map((p) => p.name);
+if (ohneText.length) {
+  console.error(`Ohne Lizenztext: ${ohneText.join(", ")} - Text unter app/lizenztexte/ ablegen und in ERSATZTEXTE eintragen`);
+  process.exit(1);
+}
+
 // --- Ausgabe --------------------------------------------------------------------------------
 const teile = [
   "Taktische Zeichen Druckgenerator - Lizenzen der verwendeten Komponenten",
   "",
-  "Das Programm selbst steht unter der GNU General Public License v3.0 (oder spaeter), siehe LICENSE.",
+  "Das Programm selbst steht unter der GNU General Public License v3.0 (oder spaeter), siehe LICENSE bzw. LICENSE.txt.",
   "Im Folgenden die Lizenztexte aller enthaltenen Fremdkomponenten.",
   `Rust-Komponenten: ${rust.length}, Oberflaechen-Komponenten: ${npm.length}`,
   "",
 ];
+teile.push(abschnitt("Rust-Standardbibliothek", "MIT OR Apache-2.0", "https://github.com/rust-lang/rust", [standardbibliothek()]));
 for (const p of rust) {
-  teile.push(abschnitt(`${p.name} ${p.version} (Rust)`, p.license, p.repository, lizenzDateien(dirname(p.manifest_path))));
+  teile.push(abschnitt(`${p.name} ${p.version} (Rust)`, p.license, p.repository, texteFuer(p.name, dirname(p.manifest_path))));
+  if (p.name === WEBVIEW2_PAKET) {
+    teile.push(
+      abschnitt("Microsoft WebView2 Loader", "BSD-3-Clause", "https://www.nuget.org/packages/Microsoft.Web.WebView2", [
+        hinterlegt("webview2-loader.txt"),
+      ]),
+    );
+  }
 }
 for (const p of npm) {
-  teile.push(abschnitt(`${p.name} ${p.version} (JavaScript)`, p.lizenz, p.quelle, lizenzDateien(p.ordner)));
+  teile.push(abschnitt(`${p.name} ${p.version} (JavaScript)`, p.lizenz, p.quelle, texteFuer(p.name, p.ordner)));
 }
 writeFileSync(ZIEL, teile.join("\n"));
-const ohneText = [...rust.filter((p) => !lizenzDateien(dirname(p.manifest_path)).length).map((p) => p.name)];
 console.log(`${ZIEL}: ${rust.length} Rust- und ${npm.length} JS-Komponenten`);
-if (ohneText.length) console.log(`Ohne eigene Lizenzdatei (SPDX-Verweis): ${ohneText.join(", ")}`);
