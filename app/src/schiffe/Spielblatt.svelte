@@ -32,44 +32,46 @@
   const zeilen = $derived([...Array(runde.zeilen).keys()]);
 </script>
 
-<div class="blatt" style:grid-template-columns="auto repeat({runde.spalten}, minmax(0, 1fr))">
-  <span class="ecke"></span>
-  {#each spalten as s (s)}<span class="kopf">{spaltenname(s)}</span>{/each}
-  {#each zeilen as z (z)}
-    <span class="kopf zeile">{z + 1}</span>
-    {#each spalten as s (s)}
-      {@const feld = z * runde.spalten + s}
-      {@const schuss = gewaehlt.get(feld)}
-      {@const zeichen = runde.felder[feld]}
-      {@const lage = `${spaltenname(s)}${z + 1}`}
-      {#if schuss && schuss.treffer === null}
-        <div class="feld offen" title="{lage}: gewählt von {gewaehltVon(schuss)}">
-          {#if bilder[zeichen]}<img src={bilder[zeichen]} alt="" />{/if}
-        </div>
-      {:else if schuss}
-        {@const team = punktFuer(schuss)}
-        {@const art = schuss.treffer ? "Treffer" : "Abgewehrt"}
-        <div class="feld entschieden" style:--farbe={TEAM_FARBEN[team]} title="{lage}: {art} – Punkt für {teams[team]?.name} (gewählt von {gewaehltVon(schuss)})">
-          <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true">
-            {#if schuss.treffer}
-              <path
-                d="M50 2l9 25 24-14-9 25 26 2-22 14 18 19-26-4 2 26-17-20-17 20 2-26-26 4 18-19L-2 40l26-2-9-25 24 14z"
-              />
-            {:else}
-              <path d="M50 4l40 14v26c0 26-17 44-40 52C27 88 10 70 10 44V18z" />
-            {/if}
-          </svg>
-          <span class="nummer" aria-hidden="true">{team + 1}</span>
-          <span class="text"><strong>{art}</strong><span class="teamname">{teams[team]?.name}</span></span>
-          <span class="sr-only">{lage}: {art}, Punkt für {teams[team]?.name}</span>
-        </div>
-      {:else}
-        <button class="feld frei" disabled={!waehlbar} onclick={() => waehlen(feld)} aria-label="Feld {lage}">
-          {#if bilder[zeichen]}<img src={bilder[zeichen]} alt="" />{/if}
-        </button>
-      {/if}
+<div class="platz">
+  <div class="blatt" style:--spalten={runde.spalten} style:--zeilen={runde.zeilen}>
+    <span class="ecke"></span>
+    {#each spalten as s (s)}<span class="kopf">{spaltenname(s)}</span>{/each}
+    {#each zeilen as z (z)}
+      <span class="kopf zeile">{z + 1}</span>
+      {#each spalten as s (s)}
+        {@const feld = z * runde.spalten + s}
+        {@const schuss = gewaehlt.get(feld)}
+        {@const zeichen = runde.felder[feld]}
+        {@const lage = `${spaltenname(s)}${z + 1}`}
+        {#if schuss && schuss.treffer === null}
+          <div class="feld offen" title="{lage}: gewählt von {gewaehltVon(schuss)}">
+            {#if bilder[zeichen]}<img src={bilder[zeichen]} alt="" />{/if}
+          </div>
+        {:else if schuss}
+          {@const team = punktFuer(schuss)}
+          {@const art = schuss.treffer ? "Treffer" : "Abgewehrt"}
+          <div class="feld entschieden" style:--farbe={TEAM_FARBEN[team]} title="{lage}: {art} – Punkt für {teams[team]?.name} (gewählt von {gewaehltVon(schuss)})">
+            <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true">
+              {#if schuss.treffer}
+                <path
+                  d="M50 2l9 25 24-14-9 25 26 2-22 14 18 19-26-4 2 26-17-20-17 20 2-26-26 4 18-19L-2 40l26-2-9-25 24 14z"
+                />
+              {:else}
+                <path d="M50 4l40 14v26c0 26-17 44-40 52C27 88 10 70 10 44V18z" />
+              {/if}
+            </svg>
+            <span class="nummer" aria-hidden="true">{team + 1}</span>
+            <span class="text"><strong>{art}</strong><span class="teamname">{teams[team]?.name}</span></span>
+            <span class="sr-only">{lage}: {art}, Punkt für {teams[team]?.name}</span>
+          </div>
+        {:else}
+          <button class="feld frei" disabled={!waehlbar} onclick={() => waehlen(feld)} aria-label="Feld {lage}">
+            {#if bilder[zeichen]}<img src={bilder[zeichen]} alt="" />{/if}
+          </button>
+        {/if}
+      {/each}
     {/each}
-  {/each}
+  </div>
 </div>
 <p class="legende">
   {#each TEAMS as t (t)}<span><span class="probe" style:background={TEAM_FARBEN[t]}></span>Punkt für {teams[t]?.name}</span>{/each}
@@ -77,13 +79,30 @@
 </p>
 
 <style>
+  .platz {
+    container-type: inline-size;
+  }
+  /* `--blatt-rest` setzt die Seite: so viel Hoehe des Fensters brauchen alle anderen Teile */
   .blatt {
+    --luecke: 3px;
+    --kopf-breite: 24px;
+    --kopf-hoehe: 22px;
+    --feld: max(
+      22px,
+      min(
+        (100cqw - var(--kopf-breite) - (var(--spalten) + 2) * var(--luecke)) / var(--spalten),
+        (100dvh - var(--blatt-rest, 300px) - var(--kopf-hoehe) - (var(--zeilen) + 2) * var(--luecke)) / var(--zeilen)
+      )
+    );
     display: grid;
-    gap: 3px;
+    grid-template-columns: var(--kopf-breite) repeat(var(--spalten), var(--feld));
+    grid-template-rows: var(--kopf-hoehe) repeat(var(--zeilen), var(--feld));
+    gap: var(--luecke);
     background: var(--accent);
-    padding: 3px;
+    padding: var(--luecke);
     border-radius: 8px;
-    align-items: stretch;
+    width: fit-content;
+    margin: 0 auto;
   }
   .ecke,
   .kopf {
@@ -92,10 +111,8 @@
     font-size: 13px;
     display: grid;
     place-items: center;
-    padding: 2px 4px;
   }
   .feld {
-    aspect-ratio: 1;
     min-width: 0;
     background: #fff;
     border: none;

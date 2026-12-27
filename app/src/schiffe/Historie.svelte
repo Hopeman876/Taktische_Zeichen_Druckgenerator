@@ -159,8 +159,8 @@
     font-size: 18px;
   }
   .fenster img {
-    width: min(360px, 80vw);
-    height: min(360px, 80vw);
+    width: min(360px, 80vw, 100dvh - 230px);
+    height: min(360px, 80vw, 100dvh - 230px);
     object-fit: contain;
     background: #fff;
     border-radius: 8px;

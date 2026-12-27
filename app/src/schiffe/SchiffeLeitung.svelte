@@ -173,6 +173,14 @@
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && gross && (gross = false)} />
 
+{#snippet standText()}
+  {#if runde && rundeLaeuft}
+    <p class="am-zug" style:color={TEAM_FARBEN[runde.am_zug]}>{teams[runde.am_zug]?.name} wählt ein Feld …</p>
+  {:else if runde}
+    <p class="am-zug ende">{endeText(runde.ende, teams)}</p>
+  {/if}
+{/snippet}
+
 <!-- Immer gleich aufgebaut (ohne gewaehltes Feld mit gesperrten Knoepfen), damit die Seite beim
      Waehlen, Entscheiden und am Rundenende nicht springt -->
 {#snippet aktuellesZeichen()}
@@ -186,10 +194,8 @@
             <span class="von">(von {gewaehltVon(offen)})</span> –
             <strong style:color={TEAM_FARBEN[anderes(offen.team)]}>{teams[anderes(offen.team)]?.name}</strong> benennt das Zeichen.
           </p>
-        {:else if rundeLaeuft}
-          <p class="am-zug" style:color={TEAM_FARBEN[zugTeam]}>{teams[zugTeam]?.name} wählt ein Feld …</p>
         {:else}
-          <p class="am-zug ende">{endeText(runde.ende, teams)}</p>
+          {@render standText()}
         {/if}
       </div>
       {#if offenesZeichen}
@@ -212,7 +218,7 @@
         </button>
       </div>
       <button
-        class="ghost klein"
+        class="ghost klein zurueck"
         class:unsichtbar={!offen}
         onclick={() => aktion({ aktion: "zuruecknehmen" }, `Auswahl ${offen?.lage} zurücknehmen?`)}
         disabled={laeuft || !offen}
@@ -224,7 +230,7 @@
 {/snippet}
 
 <main class="seite">
-  <header>
+  <header class:nach={!!runde}>
     <h1>Schiffe versenken – Spielleitung</h1>
     {#if ansicht}
       <input
@@ -261,11 +267,11 @@
   {:else if !ansicht}
     <p class="muted">Lade …</p>
   {:else}
-    <p class="hinweis info">
+    <p class="hinweis info" class:nach={!!runde}>
       Diese Seite ist dein <strong>Leitungs-Link</strong> – als Lesezeichen speichern und nicht weitergeben. Wer ihn hat, leitet
       das Spiel.
     </p>
-    <div class="spalten">
+    <div class="spalten" class:nach={!!runde}>
       <section class="box teilnahme">
         {#if link}<TeilnahmeLink {link} {qr} aufgeklappt={!!beispiel || !runde} />{/if}
       </section>
@@ -330,27 +336,27 @@
           <button onclick={() => (gross = true)}>Groß anzeigen</button>
         </div>
         <Punktestand {runde} {teams} />
-        <div class="spiel">
+        <div class="spiel" class:offen={!!offen}>
           <div class="blatt-spalte">
+            <!-- Nur schmal: dort steht der Kasten daneben an derselben Stelle wie das Blatt -->
+            <div class="stand-schmal">{@render standText()}</div>
             <Spielblatt {runde} {bilder} {teams} waehlbar={rundeLaeuft && !offen && !laeuft} {waehlen} />
           </div>
-          <div class="aktuell">
-            {@render aktuellesZeichen()}
-            <div class="zeile">
-              <button
-                onclick={() => aktion({ aktion: "korrigieren" }, "Letzte Entscheidung umkehren (Treffer ↔ abgewehrt)?")}
-                disabled={laeuft || !korrigierbar}
-              >
-                Letzte Entscheidung ändern
-              </button>
-              <button
-                onclick={() => aktion({ aktion: "runde_beenden" }, "Runde vorzeitig beenden? Sie zählt für kein Team.")}
-                disabled={laeuft || !rundeLaeuft}
-              >
-                Runde beenden
-              </button>
-            </div>
-          </div>
+          <div class="aktuell">{@render aktuellesZeichen()}</div>
+        </div>
+        <div class="zeile">
+          <button
+            onclick={() => aktion({ aktion: "korrigieren" }, "Letzte Entscheidung umkehren (Treffer ↔ abgewehrt)?")}
+            disabled={laeuft || !korrigierbar}
+          >
+            Letzte Entscheidung ändern
+          </button>
+          <button
+            onclick={() => aktion({ aktion: "runde_beenden" }, "Runde vorzeitig beenden? Sie zählt für kein Team.")}
+            disabled={laeuft || !rundeLaeuft}
+          >
+            Runde beenden
+          </button>
         </div>
         <Historie schuesse={runde.schuesse} {teams} {bilder} offen={historieOffen} />
       </section>
@@ -390,7 +396,7 @@
 </main>
 
 {#if gross && runde}
-  <div class="beamer" role="dialog" aria-modal="true" aria-label="Beamer-Ansicht">
+  <div class="beamer" class:offen={!!offen} role="dialog" aria-modal="true" aria-label="Beamer-Ansicht">
     <div class="zeile">
       <strong>Schiffe versenken · Runde {runde.nr}</strong>
       <span class="spacer"></span>
@@ -400,11 +406,10 @@
     {#if offen}
       <div class="beamer-zeichen">{@render aktuellesZeichen()}</div>
     {:else}
-      {#if !rundeLaeuft}<div class="ergebnis">{endeText(runde.ende, teams)}</div>{/if}
+      {@render standText()}
       <div class="beamer-blatt">
         <Spielblatt {runde} {bilder} {teams} waehlbar={rundeLaeuft && !laeuft} {waehlen} />
       </div>
-      {#if rundeLaeuft}<p class="am-zug" style:color={TEAM_FARBEN[runde.am_zug]}>{teams[runde.am_zug]?.name} wählt ein Feld …</p>{/if}
     {/if}
   </div>
 {/if}
@@ -526,21 +531,31 @@
     flex-direction: column;
     gap: 10px;
   }
+  .stand-schmal {
+    display: none;
+    text-align: center;
+  }
+  .runde {
+    --blatt-rest: 285px;
+  }
+  /* `--bild`: Kantenlaenge des Zeichens, so gewaehlt, dass auch die Knoepfe ins Fenster passen */
   .gewaehlt {
+    --bild: clamp(110px, 100dvh - 550px, 340px);
     border: 3px solid var(--farbe);
     border-radius: 10px;
     padding: 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
+    display: grid;
+    grid-template: "frage" auto "bild" auto "name" auto "knoepfe" auto "zurueck" auto / minmax(0, 1fr);
+    justify-items: center;
+    gap: 8px;
     text-align: center;
   }
   .gewaehlt.wartet {
     border-color: var(--border);
   }
   .motiv {
-    width: min(260px, 100%);
+    grid-area: bild;
+    width: min(var(--bild), 100%);
     aspect-ratio: 1;
     object-fit: contain;
     background: #fff;
@@ -554,6 +569,7 @@
   }
   /* Platz fuer drei Zeilen, auch wenn der Text kuerzer ist */
   .frage {
+    grid-area: frage;
     min-height: 4.5em;
     display: grid;
     align-content: center;
@@ -568,7 +584,11 @@
     color: var(--muted);
     font-weight: normal;
   }
+  .zurueck {
+    grid-area: zurueck;
+  }
   details.name {
+    grid-area: name;
     /* Platz fuer den aufgeklappten Namen */
     min-height: 54px;
   }
@@ -582,14 +602,15 @@
     margin-top: 4px;
   }
   .entscheidung {
+    grid-area: knoepfe;
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
     width: 100%;
   }
   .entscheidung button {
-    font-size: 16px;
-    padding: 10px;
+    font-size: 15px;
+    padding: 8px;
     white-space: normal;
     font-weight: 600;
   }
@@ -608,14 +629,6 @@
   }
   .am-zug.ende {
     color: var(--ok);
-  }
-  .ergebnis {
-    background: color-mix(in srgb, var(--ok) 14%, var(--panel));
-    color: var(--ok);
-    border-radius: var(--radius);
-    padding: 10px 12px;
-    font-size: 18px;
-    font-weight: 700;
   }
   .gross-knopf {
     font-size: 18px;
@@ -636,26 +649,169 @@
     flex-direction: column;
     gap: 14px;
   }
+  .beamer .am-zug {
+    text-align: center;
+  }
   .beamer-blatt {
-    width: min(100%, calc((100dvh - 260px) * 2));
-    margin: 0 auto;
+    --blatt-rest: 230px;
   }
-  .beamer-zeichen {
-    width: min(720px, 100%);
-    margin: 0 auto;
-  }
-  .beamer-zeichen .motiv {
-    width: min(50vh, 80vw);
+  .beamer .gewaehlt {
+    --bild: min(100dvh - 168px, 56vw);
+    grid-template: "bild frage" auto "bild name" auto "bild knoepfe" auto "bild zurueck" 1fr / var(--bild) minmax(0, 1fr);
+    column-gap: 24px;
+    align-content: start;
+    padding: 12px;
   }
   .beamer .frage {
-    font-size: clamp(18px, 2.5vw, 28px);
+    font-size: clamp(17px, 2.2vw, 34px);
   }
-  @media (max-width: 900px) {
+  .beamer details.name {
+    font-size: 18px;
+    min-height: 72px;
+  }
+  .beamer .name strong {
+    font-size: clamp(20px, 2vw, 32px);
+  }
+  .beamer .entscheidung button {
+    font-size: clamp(15px, 1.4vw, 24px);
+    padding-block: clamp(8px, 1.4vh, 18px);
+  }
+  /* Seite passt nicht nebeneinander: Blatt und Kasten teilen sich denselben Platz, sichtbar ist,
+     was gerade gebraucht wird. So passt beides ins Fenster, und nichts verschiebt sich. */
+  @media ((max-width: 900px) and (orientation: portrait)) or (max-height: 500px) {
     .spiel {
       grid-template-columns: minmax(0, 1fr);
     }
+    .blatt-spalte,
+    .aktuell {
+      grid-area: 1 / 1;
+    }
+    .spiel.offen .blatt-spalte,
+    .spiel:not(.offen) .aktuell {
+      visibility: hidden;
+    }
+    .stand-schmal {
+      display: block;
+    }
+  }
+  @media (max-width: 900px) and (orientation: portrait) {
+    .runde {
+      --blatt-rest: 365px;
+    }
+    /* Platz fuer zwei Zeilen, damit das Blatt am Rundenende nicht springt */
+    .stand-schmal {
+      min-height: 2.6em;
+      display: grid;
+      align-content: center;
+      font-size: 17px;
+    }
+    .stand-schmal .am-zug {
+      font-size: inherit;
+    }
+    .gewaehlt {
+      --bild: clamp(90px, 100dvh - 520px, 260px);
+    }
+    .beamer-blatt {
+      --blatt-rest: 290px;
+    }
+    .beamer .gewaehlt {
+      --bild: min(100dvh - 470px, 100%);
+      grid-template: "frage" auto "bild" auto "name" auto "knoepfe" auto "zurueck" auto / minmax(0, 1fr);
+    }
+  }
+  /* Niedriges Fenster (Handy quer, kleiner Laptop): Zeichen neben dem Text */
+  @media (max-height: 700px) and (orientation: landscape) {
+    .runde .gewaehlt {
+      --bild: clamp(90px, 14vw, 170px);
+      grid-template: "bild frage" auto "bild name" auto "knoepfe knoepfe" auto "zurueck zurueck" auto / var(--bild) minmax(0, 1fr);
+      padding: 8px;
+      gap: 6px 10px;
+    }
+  }
+  /* Handy quer: jede Zeile zaehlt */
+  @media (max-height: 500px) {
+    header.nach {
+      order: 2;
+    }
+    .runde {
+      --blatt-rest: 165px;
+      padding: 8px;
+      gap: 6px;
+    }
+    .runde .am-zug,
+    .beamer .am-zug {
+      font-size: 16px;
+    }
+    .runde .gewaehlt,
+    .beamer .gewaehlt {
+      grid-template: "bild frage" auto "bild name" auto "bild knoepfe" auto "bild zurueck" 1fr / var(--bild) minmax(0, 1fr);
+      padding: 6px;
+      gap: 4px 12px;
+    }
+    .runde .gewaehlt {
+      --bild: min(100dvh - 150px, 40vw);
+    }
+    .frage {
+      min-height: 2.8em;
+    }
+    details.name {
+      font-size: 14px;
+      min-height: 46px;
+    }
+    .name strong {
+      font-size: 17px;
+      margin-top: 0;
+    }
+    .entscheidung button {
+      padding: 6px;
+    }
+    .beamer {
+      padding: 8px;
+      gap: 8px;
+    }
+    .beamer .gewaehlt {
+      --bild: min(100dvh - 86px, 40vw);
+    }
+    .beamer details.name {
+      font-size: 14px;
+      min-height: 46px;
+    }
+    /* Beim Benennen zaehlt das Zeichen, der Punktestand kommt danach wieder */
+    .beamer.offen > :global(.stand) {
+      display: none;
+    }
+    /* Beim Waehlen: Blatt links, Punktestand daneben */
+    .beamer:not(.offen) {
+      display: grid;
+      grid-template: "kopf kopf" auto "blatt stand" auto "blatt text" 1fr / minmax(0, 3fr) minmax(0, 2fr);
+    }
+    .beamer:not(.offen) > .zeile {
+      grid-area: kopf;
+    }
+    .beamer:not(.offen) > :global(.stand) {
+      grid-area: stand;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .beamer > .am-zug {
+      grid-area: text;
+    }
+    .beamer-blatt {
+      --blatt-rest: 72px;
+      grid-area: blatt;
+    }
+    .beamer-blatt :global(.legende) {
+      display: none;
+    }
+  }
+  /* Ab der ersten Runde steht das Spiel oben, alles andere darunter */
+  .info.nach,
+  .spalten.nach {
+    order: 1;
   }
   @media (max-width: 760px) {
+    header.nach {
+      order: 2;
+    }
     .spalten,
     .teams {
       grid-template-columns: minmax(0, 1fr);

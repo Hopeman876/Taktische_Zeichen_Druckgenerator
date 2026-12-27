@@ -115,7 +115,8 @@ und die Spalten von Schiffe versenken stellst du direkt im Spiel ein.
    - **Verteilt:** gezogene Zeichen erscheinen auch auf allen Handys.
 3. Den **Teilnahme-Link** weitergeben („Link kopieren“) oder den **QR-Code** zeigen.
    Mit Beginn der ersten Runde klappt der QR-Code ein, damit mehr Platz für das Spiel ist. Kommt noch
-   jemand dazu, holt **„QR-Code zeigen“** ihn zurück.
+   jemand dazu, holt **„QR-Code zeigen“** ihn zurück. Das Spiel steht dann oben, Link und
+   Teilnehmer darunter (gilt für alle drei Online-Spiele).
 
 <p align="center">
   <img src="../bilder/bingo_leitung_warten.png" alt="Leitungsseite mit QR-Code, Teilnehmern und Start der ersten Runde" width="800">
