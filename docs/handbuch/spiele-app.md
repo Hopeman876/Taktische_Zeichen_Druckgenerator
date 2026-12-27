@@ -256,7 +256,7 @@ es gewählt hat.
 
 1. Teilnahme-Link öffnen oder QR-Code scannen, **Namen** eingeben, **Team** wählen und
    **„Beitreten“**. Mehrere Geräte pro Team sind möglich.
-2. Seid ihr am Zug, tippt ein Feld an und bestätigt. Wer aus dem Team zuerst tippt, wählt. Alle
+2. Seid ihr am Zug, tippt ein Feld an, es gilt sofort. Wer aus dem Team zuerst tippt, wählt. Alle
    sehen, wer gewählt hat („Ihr habt C4 gewählt (von Carla)“), auch später in der Historie.
 3. Hat das andere Team gewählt, erscheint das Zeichen ohne Namen: Nennt der Spielleitung den
    Namen. **„Ausblenden“** schließt das Fenster, wenn ihr das Blatt sehen wollt.

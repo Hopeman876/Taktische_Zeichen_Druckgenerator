@@ -3,7 +3,7 @@
   // als Fenster sehen (ohne Namen), Historie. Fuer das Handy gebaut.
   import { onDestroy } from "svelte";
   import { fehlerText, folgen } from "../lib/bingo";
-  import { anderes, endeText, gewaehltVon, lage, TEAM_FARBEN, TEAMS, teamApi, type Team, type TeamAnsicht } from "../lib/schiffe";
+  import { anderes, endeText, gewaehltVon, TEAM_FARBEN, TEAMS, teamApi, type Team, type TeamAnsicht } from "../lib/schiffe";
   import Historie from "./Historie.svelte";
   import Punktestand from "./Punktestand.svelte";
   import Spielblatt from "./Spielblatt.svelte";
@@ -58,8 +58,7 @@
   }
 
   async function waehlen(feld: number): Promise<void> {
-    const r = ansicht?.runde;
-    if (!r || laeuft || !confirm(`Feld ${lage(feld, r.spalten)} wählen?`)) return;
+    if (!ansicht?.runde || laeuft) return;
     laeuft = true;
     hinweis = null;
     try {

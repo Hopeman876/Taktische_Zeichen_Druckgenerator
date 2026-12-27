@@ -16,7 +16,6 @@
     anderes,
     endeText,
     gewaehltVon,
-    lage,
     leitungApi,
     MAX_TEAMNAME,
     MIN_FELDER,
@@ -132,12 +131,7 @@
   }
 
   function waehlen(feld: number): void {
-    const r = ansicht?.runde;
-    if (!r) return;
-    void aktion(
-      { aktion: "schiessen", feld },
-      `Feld ${lage(feld, r.spalten)} für ${ansicht?.teams[r.am_zug].name} wählen?`,
-    );
+    void aktion({ aktion: "schiessen", feld });
   }
 
   const runde = $derived(ansicht?.runde ?? null);
