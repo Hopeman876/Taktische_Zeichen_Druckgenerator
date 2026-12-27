@@ -10,6 +10,9 @@
   --accent-soft: #e3edf7;
   --danger: #b42318;
   --danger-soft: #fdecea;
+  /* Online-Spiele: gerade aufgedeckte Karte, gerade gewaehltes Feld (in beiden Designs gleich) */
+  --aktuell: #ffd600;
+  --aktuell-kante: #1c2430;
   --warn: #8a5a00;
   --warn-soft: #fff4dc;
   --ok: #1d7a3a;

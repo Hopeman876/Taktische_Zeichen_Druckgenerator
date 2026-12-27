@@ -2,12 +2,11 @@
   // Spielleitung: Teilnahme-Link/QR-Code, Warteraum bestaetigen, Runden starten, ziehen,
   // Meldungen pruefen. Die gezogenen Zeichen lassen sich gross zeigen (Beamer).
   import { onDestroy } from "svelte";
+  import TeilnahmeLink from "../components/TeilnahmeLink.svelte";
   import {
     fehlerText,
     findeReihe,
     folgen,
-    istLokal,
-    kopieren,
     leitungApi,
     leitungMerken,
     leitungVergessen,
@@ -44,7 +43,6 @@
   let meldung = $state<string | null>(null);
   let laeuft = $state(false);
   let qr = $state<string | null>(null);
-  let kopiert = $state(false);
   let gross = $state(false);
 
   // Einstellungen der naechsten Runde
@@ -212,19 +210,6 @@
     await aktion({ aktion: "bezeichnung", bezeichnung: neu });
   }
 
-  /** Anzeigedauer von „Kopiert ✓“. */
-  const KOPIERT_MS = 2000;
-
-  async function linkKopieren(): Promise<void> {
-    if (!link) return;
-    if (await kopieren(link)) {
-      kopiert = true;
-      setTimeout(() => (kopiert = false), KOPIERT_MS);
-    } else {
-      meldung = "Kopieren nicht möglich – bitte den Link markieren und kopieren.";
-    }
-  }
-
 
 
   function umschalten(nr: number): void {
@@ -241,7 +226,6 @@
   const letzte = $derived(runde && runde.gezogen.length > 0 ? namen[runde.gezogen[runde.gezogen.length - 1]] : null);
   const rest = $derived(runde ? runde.zeichen.length - runde.gezogen.length : 0);
   const link = $derived(ansicht ? teilnahmeLink(ansicht.teilnahme, ansicht.app_url) : null);
-  const linkLokal = $derived(link !== null && istLokal(link));
   const wartende = $derived(ansicht?.teilnehmer.filter((t) => !t.karte).length ?? 0);
   const aktuelleMeldung = $derived(offen[0] ?? null);
   /** Teilnehmer, dessen Karte die Leitung ueber „Karte“ ansieht (ohne Meldung). */
@@ -330,25 +314,9 @@
       Diese Seite ist dein <strong>Leitungs-Link</strong> – als Lesezeichen speichern und nicht weitergeben. Wer ihn hat, leitet
       das Spiel.
     </p>
-    <div class="spalten" data-tour="bingo-teilnehmer">
+    <div class="spalten" class:nach={!!runde} data-tour="bingo-teilnehmer">
       <section class="box teilnahme">
-        <h2>Teilnahme-Link</h2>
-        {#if qr}<div class="qr" aria-label="QR-Code des Teilnahme-Links">{@html qr}</div>{/if}
-        <textarea
-          class="link"
-          readonly
-          rows="3"
-          value={link}
-          aria-label="Teilnahme-Link"
-          onfocus={(e) => e.currentTarget.select()}
-        ></textarea>
-        <button onclick={linkKopieren}>{kopiert ? "Kopiert ✓" : "Link kopieren"}</button>
-        {#if linkLokal}
-          <p class="hinweis">
-            Der Link enthält eine Adresse aus dem lokalen Netz und funktioniert nur im selben WLAN. Für Teilnehmer
-            von außen in der Konfiguration <code>APP_URL</code> auf die öffentliche Adresse setzen.
-          </p>
-        {/if}
+        {#if link}<TeilnahmeLink {link} {qr} aufgeklappt={!!beispiel || !runde} />{/if}
       </section>
 
       <section class="box">
@@ -433,7 +401,7 @@
             {/each}
           </ul>
         {/if}
-        {#if runde.gezogen.length > 1}
+        {#if runde.gezogen.length > 0}
           <details>
             <summary>Bisher gezogen ({runde.gezogen.length})</summary>
             <ol>
@@ -612,24 +580,6 @@
   .box p {
     margin: 0;
   }
-  .qr :global(svg) {
-    width: 100%;
-    max-width: 300px;
-    height: auto;
-    display: block;
-    margin: 0 auto;
-  }
-  .link {
-    width: 100%;
-    resize: none;
-    border: 1px solid var(--border);
-    font-family: ui-monospace, monospace;
-    overflow-wrap: anywhere;
-    font-size: 12px;
-    background: var(--panel-2);
-    padding: 6px;
-    border-radius: var(--radius);
-  }
   .liste {
     list-style: none;
     margin: 0;
@@ -698,6 +648,11 @@
     gap: 16px;
     min-height: 120px;
     font-size: 26px;
+  }
+  .aktuell strong {
+    min-width: 0;
+    hyphens: auto;
+    overflow-wrap: anywhere;
   }
   .aktuell img {
     width: 120px;
@@ -923,6 +878,14 @@
   @media (max-width: 760px) {
     .spalten {
       grid-template-columns: minmax(0, 1fr);
+    }
+    /* Ab der ersten Runde unter das Spiel: die Hinweise je Teilnehmer brechen am Handy um und
+       wuerden es sonst beim Ziehen verschieben */
+    .spalten.nach {
+      order: 1;
+    }
+    .ziehung:not(.gross) .aktuell {
+      font-size: 19px;
     }
   }
   /* Zeilenumbrueche im Quelltext nicht anzeigen (global: white-space: pre-line) */

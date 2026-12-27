@@ -26,7 +26,8 @@
         <span class="treffer" title="Treffer in dieser Runde">{runde.treffer[team]} / {runde.ziel}</span>
       {/if}
       <span class="siege muted" title="Gewonnene Runden">{teams[team]?.siege ?? 0} {teams[team]?.siege === 1 ? "Runde" : "Runden"} gewonnen</span>
-      {#if runde?.laeuft && runde.am_zug === team}<span class="zug">am Zug</span>{/if}
+      <!-- Unsichtbar statt weggelassen, damit der Punktestand am Rundenende nicht schrumpft -->
+      {#if runde}<span class="zug" class:unsichtbar={!runde.laeuft || runde.am_zug !== team}>am Zug</span>{/if}
     </div>
   {/each}
 </div>
@@ -67,6 +68,9 @@
   }
   .siege {
     font-size: 12px;
+  }
+  .unsichtbar {
+    visibility: hidden;
   }
   .zug {
     align-self: flex-start;

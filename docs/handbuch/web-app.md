@@ -34,7 +34,7 @@ seit dem ersten Fehlversuch vergangen sind.
 | Einstellungen | gelten für **alle**, die mit dem Zugangscode arbeiten |
 | Schriften | nur die Schriften im `SCHRIFTEN_DIR` des Servers |
 | Online-Bingo | auf der Startseite unter **„Online spielen“**, falls der Administrator es eingeschaltet hat |
-| Touren | zusätzlich **Online-Bingo**, **Schiffe versenken online** und **Online-Memory**, sie starten beim ersten „Online spielen“ auf der Startseite. Gesehene Touren merkt sich der **Browser**, jede Person sieht sie also auf ihrem Gerät |
+| Touren | zusätzlich **Online-Bingo**, **Online-Memory** und **Schiffe versenken online**, sie starten beim ersten „Online spielen“ auf der Startseite. Gesehene Touren merkt sich der **Browser**, jede Person sieht sie also auf ihrem Gerät |
 
 ## Projekte auf dem Server
 

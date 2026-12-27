@@ -117,20 +117,33 @@
     opacity: 1;
   }
   .frei:not(:disabled):hover {
-    outline: 3px solid var(--warn);
+    outline: 3px solid var(--aktuell);
     outline-offset: -3px;
   }
+  /* Gerade gewaehlt: dick gelb wie die aufgedeckten Karten im Memory */
   .offen {
-    outline: 4px solid var(--warn);
-    outline-offset: -4px;
+    container-type: inline-size;
     animation: blinken 1s ease-in-out infinite alternate;
+  }
+  .offen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: clamp(4px, 9cqw, 14px) solid var(--aktuell);
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--aktuell-kante);
+  }
+  .offen img {
+    inset: 13%;
+    width: 74%;
+    height: 74%;
   }
   @keyframes blinken {
     from {
       background: #fff;
     }
     to {
-      background: var(--warn-soft);
+      background: color-mix(in srgb, var(--aktuell) 35%, #fff);
     }
   }
   /* Entschiedenes Feld: ganz in der Farbe des Teams, das den Punkt bekommt */
@@ -213,7 +226,7 @@
   @media (prefers-reduced-motion: reduce) {
     .offen {
       animation: none;
-      background: var(--warn-soft);
+      background: color-mix(in srgb, var(--aktuell) 35%, #fff);
     }
   }
 </style>

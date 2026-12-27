@@ -39,6 +39,12 @@
       titel: "Spiele drucken",
       karten: [
         {
+          titel: "Bingo",
+          text: "Spielerkarten, Ziehkarten und Kontrollliste zum Drucken.",
+          bild: bildBingo,
+          aktion: () => drucken("bingo"),
+        },
+        {
           titel: "Memory",
           text: "Kartenpaare aus Zeichen und Namen zum Ausschneiden.",
           bild: bildMemory,
@@ -51,12 +57,6 @@
           bild: bildSchiffe,
           bildDunkel: bildSchiffeDunkel,
           aktion: () => drucken("quiz"),
-        },
-        {
-          titel: "Bingo",
-          text: "Spielerkarten, Ziehkarten und Kontrollliste zum Drucken.",
-          bild: bildBingo,
-          aktion: () => drucken("bingo"),
         },
       ],
     },
@@ -71,18 +71,18 @@
           aktion: () => online("bingo"),
         },
         {
-          titel: "Schiffe versenken online",
-          text: "Zwei Teams spielen gegeneinander, du leitest das Spiel.",
-          bild: bildSchiffeOnline,
-          bildDunkel: bildSchiffeOnlineDunkel,
-          aktion: () => online("quiz"),
-        },
-        {
           titel: "Online-Memory",
           text: "Alle decken reihum Karten auf, mit Namen oder eigenen Bildern.",
           bild: bildMemoryOnline,
           bildDunkel: bildMemoryOnlineDunkel,
           aktion: () => online("memory"),
+        },
+        {
+          titel: "Schiffe versenken online",
+          text: "Zwei Teams spielen gegeneinander, du leitest das Spiel.",
+          bild: bildSchiffeOnline,
+          bildDunkel: bildSchiffeOnlineDunkel,
+          aktion: () => online("quiz"),
         },
         {
           titel: "Spielsitzungen",

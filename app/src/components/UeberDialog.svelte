@@ -22,7 +22,7 @@
     <h3 id="ueber-titel">{info?.programm}</h3>
     <p class="version">Version {info?.version}</p>
     {#if istSpieleServer}
-      <p>Spiele mit taktischen Zeichen für die Ausbildung: Memory, Schiffe versenken und Bingo, gedruckt oder online.</p>
+      <p>Spiele mit taktischen Zeichen für die Ausbildung: Bingo, Memory und Schiffe versenken, gedruckt oder online.</p>
     {:else}
       <p>Bereitet taktische Zeichen (SVG/PNG-Vorlagen) mit Beschriftung als Vektor-PDF, Schnittbogen oder PNG für den Druck auf.</p>
     {/if}

@@ -243,7 +243,7 @@
             <Zahl label="Bogenrand oben/unten" einheit="mm" bind:wert={cfg.export.bogen_rand_vertikal_mm} onchange={geaendert} />
           </fieldset>
           <fieldset>
-            <legend>Spiele (Memory, Schiffe versenken, Bingo)</legend>
+            <legend>Spiele (Bingo, Memory, Schiffe versenken)</legend>
             <Zahl label="Memory: Kartengröße (quadratisch)" einheit="mm" bind:wert={cfg.spiel.karte_mm} onchange={geaendert} />
             <Zahl label="Memory: Seitenrand" einheit="mm" bind:wert={cfg.spiel.rand_mm} onchange={geaendert} />
             <p class="muted klein">{memoryRasterText}</p>

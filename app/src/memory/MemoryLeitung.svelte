@@ -2,11 +2,10 @@
   // Spielleitung: Teilnahme-Link/QR-Code, Mitspieler oder Teams, Runde starten. Die Leitung sieht
   // dasselbe Feld wie alle und kann Karten auf Zuruf aufdecken. „Groß anzeigen“ ist die Beamer-Ansicht.
   import { onDestroy } from "svelte";
+  import TeilnahmeLink from "../components/TeilnahmeLink.svelte";
   import {
     fehlerText,
     folgen,
-    istLokal,
-    kopieren,
     leitungMerken,
     leitungVergessen,
     MAX_BEZEICHNUNG,
@@ -57,7 +56,6 @@
   let meldung = $state<string | null>(null);
   let laeuft = $state(false);
   let qr = $state<string | null>(null);
-  let kopiert = $state(false);
   let gross = $state(false);
 
   // Einstellungen der naechsten Runde (vorbelegt aus der Sitzung)
@@ -141,19 +139,6 @@
     await aktion({ aktion: "teams", namen: neu });
   }
 
-  /** Anzeigedauer von „Kopiert ✓“. */
-  const KOPIERT_MS = 2000;
-
-  async function linkKopieren(): Promise<void> {
-    if (!link) return;
-    if (await kopieren(link)) {
-      kopiert = true;
-      setTimeout(() => (kopiert = false), KOPIERT_MS);
-    } else {
-      meldung = "Kopieren nicht möglich – bitte den Link markieren und kopieren.";
-    }
-  }
-
   const starten = (): void => void aktion({ aktion: "starten", paare, sekunden, bilder });
   const aufdecken = (karte: number): void => void aktion({ aktion: "aufdecken", karte });
 
@@ -162,7 +147,6 @@
   const waehlbar = $derived(rundeLaeuft && !runde?.wartet && !laeuft);
   const mitTeams = $derived(ansicht?.modus === "teams");
   const link = $derived(ansicht ? teilnahmeLink(ansicht.teilnahme, ansicht.app_url, "memory") : null);
-  const linkLokal = $derived(link !== null && istLokal(link));
   const maxPaare = $derived(Math.min(PAARE_MAX, ansicht?.anzahl_zeichen ?? PAARE_MAX));
   const startFehler = $derived.by(() => {
     if (!ansicht) return null;
@@ -241,16 +225,7 @@
     </p>
     <div class="spalten">
       <section class="box" data-tour="memory-teilnahme">
-        <h2>Teilnahme-Link</h2>
-        {#if qr}<div class="qr" aria-label="QR-Code des Teilnahme-Links">{@html qr}</div>{/if}
-        <textarea class="link" readonly rows="3" value={link} aria-label="Teilnahme-Link" onfocus={(e) => e.currentTarget.select()}></textarea>
-        <button onclick={linkKopieren}>{kopiert ? "Kopiert ✓" : "Link kopieren"}</button>
-        {#if linkLokal}
-          <p class="hinweis">
-            Der Link enthält eine Adresse aus dem lokalen Netz und funktioniert nur im selben WLAN. Für Teilnehmer
-            von außen in der Konfiguration <code>APP_URL</code> auf die öffentliche Adresse setzen.
-          </p>
-        {/if}
+        {#if link}<TeilnahmeLink {link} {qr} aufgeklappt={!!beispiel || !runde} />{/if}
       </section>
 
       <section class="box">
@@ -462,24 +437,6 @@
   }
   .box p {
     margin: 0;
-  }
-  .qr :global(svg) {
-    width: 100%;
-    max-width: 300px;
-    height: auto;
-    display: block;
-    margin: 0 auto;
-  }
-  .link {
-    width: 100%;
-    resize: none;
-    border: 1px solid var(--border);
-    font-family: ui-monospace, monospace;
-    overflow-wrap: anywhere;
-    font-size: 12px;
-    background: var(--panel-2);
-    padding: 6px;
-    border-radius: var(--radius);
   }
   .bezeichnung {
     width: min(260px, 100%);
