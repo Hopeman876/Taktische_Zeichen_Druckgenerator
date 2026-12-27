@@ -341,8 +341,8 @@
   async function startOnline(): Promise<void> {
     const spiele: { id: Spielart; label: string }[] = [];
     if (store.info?.online_bingo) spiele.push({ id: "bingo", label: "Bingo" });
-    if (store.info?.online_schiffe) spiele.push({ id: "quiz", label: "Schiffe versenken" });
     if (store.info?.online_memory) spiele.push({ id: "memory", label: "Memory" });
+    if (store.info?.online_schiffe) spiele.push({ id: "quiz", label: "Schiffe versenken" });
     let art: Spielart | undefined = spiele[0]?.id;
     if (spiele.length > 1) {
       const antwort = await store.fragen("Online spielen", "Welches Spiel möchtest du leiten? Danach wählst du die Zeichen aus und klickst unten auf „Online spielen…“.", [

@@ -512,8 +512,8 @@ export const TOUREN: Touren = {
   export: { name: "Export", schritte: EXPORT_SCHRITTE },
   spiele: { name: "Spiele drucken", schritte: SPIELE_SCHRITTE },
   "online-bingo": { name: "Online-Bingo", schritte: onlineTour("bingo", BINGO_ONLINE) },
-  "online-schiffe": { name: "Schiffe versenken online", schritte: onlineTour("quiz", SCHIFFE_ONLINE) },
   "online-memory": { name: "Online-Memory", schritte: onlineTour("memory", MEMORY_ONLINE) },
+  "online-schiffe": { name: "Schiffe versenken online", schritte: onlineTour("quiz", SCHIFFE_ONLINE) },
 };
 
 // Spiele-Server: Der Spiele-Dialog ist dort die ganze Seite ----------------------------------
@@ -532,7 +532,7 @@ const SERVER_STARTSEITE_SCHRITTE: TourSchritt[] = [
     startseite: true,
     titel: "Was möchtest du machen?",
     text:
-      "Oben druckst du Memory, Schiffe versenken und Bingo. Darunter startest du Online-Spiele. Unter " +
+      "Oben druckst du Bingo, Memory und Schiffe versenken. Darunter startest du Online-Spiele. Unter " +
       "„Spielsitzungen“ findest du laufende Online-Spiele wieder.",
   },
   HILFE_SCHRITT,
@@ -587,7 +587,7 @@ export const SPIELE_SERVER_TOUREN: Touren = {
   startseite: { name: "Startseite", schritte: SERVER_STARTSEITE_SCHRITTE },
   spiele: { name: "Spiele drucken", schritte: SERVER_SPIELE_SCHRITTE },
   "online-bingo": { name: "Online-Bingo", schritte: serverOnlineTour("bingo", BINGO_ONLINE) },
-  "online-schiffe": { name: "Schiffe versenken online", schritte: serverOnlineTour("quiz", SCHIFFE_ONLINE) },
   "online-memory": { name: "Online-Memory", schritte: serverOnlineTour("memory", MEMORY_ONLINE) },
+  "online-schiffe": { name: "Schiffe versenken online", schritte: serverOnlineTour("quiz", SCHIFFE_ONLINE) },
   einstellungen: { name: "Einstellungen", schritte: SERVER_EINSTELLUNGEN_SCHRITTE },
 };

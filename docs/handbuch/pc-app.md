@@ -41,7 +41,7 @@ Nach dem Start fragt die App: **„Was möchtest du machen?“**
 - **Projekt öffnen** lädt eine gespeicherte Projektdatei.
 - **Sortierkoffer beschriften** erstellt Übersichtsblätter und seitliche Beschriftungen für deine
   Koffer, siehe [Sortierkoffer beschriften](#sortierkoffer-beschriften).
-- **Memory**, **Schiffe versenken** und **Bingo** öffnen direkt das gewählte Spiel.
+- **Bingo**, **Memory** und **Schiffe versenken** öffnen direkt das gewählte Spiel.
 
 Das Bild zeigt die Web-App. Dort gibt es zusätzlich **Online spielen**, in der PC-App dafür
 „Vorlagenordner…“ und „Ausgabeordner“. Aus der Arbeitsansicht führt der Knopf **„Startseite“** oben
@@ -239,7 +239,7 @@ alles zurück.
 
 ## Spiele für die Ausbildung
 
-Auf der Startseite **Memory**, **Schiffe versenken** oder **Bingo** wählen, um Druckbögen zu
+Auf der Startseite **Bingo**, **Memory** oder **Schiffe versenken** wählen, um Druckbögen zu
 erstellen. Ein anderes Spiel wählst du nach dem Schließen wieder auf der Startseite. Zeichen auswählen
 (auch zufällig aus angekreuzten Ordnern), Namen auf den Karten korrigieren, Bögen in der
 Vorschau prüfen, als PDF ausgeben. Die Bedienung ist dieselbe wie in der

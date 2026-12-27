@@ -3,6 +3,7 @@
 // (lib/bingo.ts). Tokens stehen nur im URL-Fragment (#l=... Leitung, #t=... Teilnahme).
 
 import { anfrage, leitungMerken, LEITUNG_HEADER, TEILNAHME_HEADER } from "./bingo";
+import { TEAM_BLAU, TEAM_ORANGE } from "./farben";
 import type { SpielZeichen } from "./types";
 
 export type MemoryModus = "einzeln" | "teams";
@@ -35,10 +36,10 @@ export const SEKUNDEN_MAX = 20;
 export const VIELE_MITSPIELER = 8;
 
 /**
- * Farben der Parteien in Zugreihenfolge (Teams: die ersten beiden). Gelb und Rot fehlen bewusst: Gelb
+ * Farben der Parteien in Zugreihenfolge (Teams: die ersten beiden, wie bei Schiffe versenken). Gelb und Rot fehlen bewusst: Gelb
  * steht fuer gerade aufgedeckte Karten, Rot waere von Orange kaum zu unterscheiden.
  */
-const FARBEN = ["#1d6ff2", "#e8590c", "#15803d", "#7e22ce", "#be185d", "#0f766e", "#7c4a1e", "#475569"];
+const FARBEN = [TEAM_BLAU, TEAM_ORANGE, "#15803d", "#7e22ce", "#be185d", "#0f766e", "#7c4a1e", "#475569"];
 
 export type Seite = "zeichen" | "gegenstueck";
 

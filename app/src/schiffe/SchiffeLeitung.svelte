@@ -2,11 +2,10 @@
   // Spielleitung: Teilnahme-Link/QR-Code, Teams, Runde starten, gewaehltes Zeichen zeigen (Name
   // eingeklappt), Treffer/Abgewehrt entscheiden. „Groß anzeigen“ ist die Beamer-Ansicht.
   import { onDestroy } from "svelte";
+  import TeilnahmeLink from "../components/TeilnahmeLink.svelte";
   import {
     fehlerText,
     folgen,
-    istLokal,
-    kopieren,
     leitungMerken,
     leitungVergessen,
     MAX_BEZEICHNUNG,
@@ -55,7 +54,6 @@
   let meldung = $state<string | null>(null);
   let laeuft = $state(false);
   let qr = $state<string | null>(null);
-  let kopiert = $state(false);
   let gross = $state(false);
 
   // Einstellungen der naechsten Runde (vorbelegt aus der Sitzung)
@@ -133,19 +131,6 @@
     await aktion({ aktion: "teams", namen: neu });
   }
 
-  /** Anzeigedauer von „Kopiert ✓“. */
-  const KOPIERT_MS = 2000;
-
-  async function linkKopieren(): Promise<void> {
-    if (!link) return;
-    if (await kopieren(link)) {
-      kopiert = true;
-      setTimeout(() => (kopiert = false), KOPIERT_MS);
-    } else {
-      meldung = "Kopieren nicht möglich – bitte den Link markieren und kopieren.";
-    }
-  }
-
   function waehlen(feld: number): void {
     const r = ansicht?.runde;
     if (!r) return;
@@ -160,7 +145,6 @@
   const offen = $derived(rundeLaeuft ? (runde?.offen ?? null) : null);
   const bilder = $derived(Object.fromEntries(zeichen.map((z) => [z.nr, z.bild])));
   const link = $derived(ansicht ? teilnahmeLink(ansicht.teilnahme, ansicht.app_url, "schiffe") : null);
-  const linkLokal = $derived(link !== null && istLokal(link));
   const teams = $derived(ansicht?.teams ?? []);
   const felder = $derived(spalten * zeilen);
   const maxZiel = $derived(Math.floor(felder / 2));
@@ -189,36 +173,53 @@
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && gross && (gross = false)} />
 
+<!-- Immer gleich aufgebaut (ohne gewaehltes Feld mit gesperrten Knoepfen), damit die Seite beim
+     Waehlen, Entscheiden und am Rundenende nicht springt -->
 {#snippet aktuellesZeichen()}
-  {#if offen}
-    <div class="gewaehlt" style:--farbe={TEAM_FARBEN[offen.team]} data-tour="schiffe-zug">
-      <p class="frage">
-        <strong style:color={TEAM_FARBEN[offen.team]}>{teams[offen.team]?.name}</strong> hat <strong>{offen.lage}</strong> gewählt
-        <span class="von">(von {gewaehltVon(offen)})</span> –
-        <strong style:color={TEAM_FARBEN[anderes(offen.team)]}>{teams[anderes(offen.team)]?.name}</strong> benennt das Zeichen.
-      </p>
-      {#if offenesZeichen}<img src={offenesZeichen.bild} alt="Gewähltes Zeichen" />{/if}
-      <details class="name" bind:open={nameOffen}>
+  {#if runde}
+    {@const zugTeam = offen?.team ?? runde.am_zug}
+    <div class="gewaehlt" class:wartet={!offen} style:--farbe={TEAM_FARBEN[zugTeam]} data-tour="schiffe-zug">
+      <div class="frage">
+        {#if offen}
+          <p>
+            <strong style:color={TEAM_FARBEN[offen.team]}>{teams[offen.team]?.name}</strong> hat <strong>{offen.lage}</strong> gewählt
+            <span class="von">(von {gewaehltVon(offen)})</span> –
+            <strong style:color={TEAM_FARBEN[anderes(offen.team)]}>{teams[anderes(offen.team)]?.name}</strong> benennt das Zeichen.
+          </p>
+        {:else if rundeLaeuft}
+          <p class="am-zug" style:color={TEAM_FARBEN[zugTeam]}>{teams[zugTeam]?.name} wählt ein Feld …</p>
+        {:else}
+          <p class="am-zug ende">{endeText(runde.ende, teams)}</p>
+        {/if}
+      </div>
+      {#if offenesZeichen}
+        <img class="motiv" src={offenesZeichen.bild} alt="Gewähltes Zeichen" />
+      {:else}
+        <div class="motiv leer muted klein">
+          {#if rundeLaeuft}Hat das Team kein Gerät, kannst du das Feld auf dem Blatt für es anklicken.{/if}
+        </div>
+      {/if}
+      <details class="name" class:unsichtbar={!offen} bind:open={nameOffen}>
         <summary>Name anzeigen</summary>
-        <strong>{offen.name ?? offenesZeichen?.name ?? ""}</strong>
+        <strong>{offen?.name ?? offenesZeichen?.name ?? ""}</strong>
       </details>
       <div class="entscheidung" data-tour="schiffe-entscheiden">
-        <button class="abwehr" onclick={() => aktion({ aktion: "entscheiden", treffer: false })} disabled={laeuft}>
+        <button class="abwehr" onclick={() => aktion({ aktion: "entscheiden", treffer: false })} disabled={laeuft || !offen}>
           Richtig benannt – abgewehrt
         </button>
-        <button class="treffer" onclick={() => aktion({ aktion: "entscheiden", treffer: true })} disabled={laeuft}>
-          Nicht benannt – Treffer für {teams[offen.team]?.name}
+        <button class="treffer" onclick={() => aktion({ aktion: "entscheiden", treffer: true })} disabled={laeuft || !offen}>
+          Nicht benannt – Treffer für {teams[zugTeam]?.name}
         </button>
       </div>
-      <button class="ghost klein" onclick={() => aktion({ aktion: "zuruecknehmen" }, `Auswahl ${offen?.lage} zurücknehmen?`)} disabled={laeuft}>
+      <button
+        class="ghost klein"
+        class:unsichtbar={!offen}
+        onclick={() => aktion({ aktion: "zuruecknehmen" }, `Auswahl ${offen?.lage} zurücknehmen?`)}
+        disabled={laeuft || !offen}
+      >
         Auswahl zurücknehmen (verklickt)
       </button>
     </div>
-  {:else if runde && rundeLaeuft}
-    <p class="am-zug" style:color={TEAM_FARBEN[runde.am_zug]}>
-      {teams[runde.am_zug]?.name} wählt ein Feld …
-    </p>
-    <p class="muted klein">Hat das Team kein Gerät, kannst du das Feld auf dem Blatt für es anklicken.</p>
   {/if}
 {/snippet}
 
@@ -266,16 +267,7 @@
     </p>
     <div class="spalten">
       <section class="box teilnahme">
-        <h2>Teilnahme-Link</h2>
-        {#if qr}<div class="qr" aria-label="QR-Code des Teilnahme-Links">{@html qr}</div>{/if}
-        <textarea class="link" readonly rows="3" value={link} aria-label="Teilnahme-Link" onfocus={(e) => e.currentTarget.select()}></textarea>
-        <button onclick={linkKopieren}>{kopiert ? "Kopiert ✓" : "Link kopieren"}</button>
-        {#if linkLokal}
-          <p class="hinweis">
-            Der Link enthält eine Adresse aus dem lokalen Netz und funktioniert nur im selben WLAN. Für Teilnehmer
-            von außen in der Konfiguration <code>APP_URL</code> auf die öffentliche Adresse setzen.
-          </p>
-        {/if}
+        {#if link}<TeilnahmeLink {link} {qr} aufgeklappt={!!beispiel || !runde} />{/if}
       </section>
 
       <section class="box">
@@ -338,9 +330,6 @@
           <button onclick={() => (gross = true)}>Groß anzeigen</button>
         </div>
         <Punktestand {runde} {teams} />
-        {#if !rundeLaeuft}
-          <div class="ergebnis">{endeText(runde.ende, teams)}</div>
-        {/if}
         <div class="spiel">
           <div class="blatt-spalte">
             <Spielblatt {runde} {bilder} {teams} waehlbar={rundeLaeuft && !offen && !laeuft} {waehlen} />
@@ -348,19 +337,18 @@
           <div class="aktuell">
             {@render aktuellesZeichen()}
             <div class="zeile">
-              {#if korrigierbar}
-                <button
-                  onclick={() => aktion({ aktion: "korrigieren" }, "Letzte Entscheidung umkehren (Treffer ↔ abgewehrt)?")}
-                  disabled={laeuft}
-                >
-                  Letzte Entscheidung ändern
-                </button>
-              {/if}
-              {#if rundeLaeuft}
-                <button onclick={() => aktion({ aktion: "runde_beenden" }, "Runde vorzeitig beenden? Sie zählt für kein Team.")} disabled={laeuft}>
-                  Runde beenden
-                </button>
-              {/if}
+              <button
+                onclick={() => aktion({ aktion: "korrigieren" }, "Letzte Entscheidung umkehren (Treffer ↔ abgewehrt)?")}
+                disabled={laeuft || !korrigierbar}
+              >
+                Letzte Entscheidung ändern
+              </button>
+              <button
+                onclick={() => aktion({ aktion: "runde_beenden" }, "Runde vorzeitig beenden? Sie zählt für kein Team.")}
+                disabled={laeuft || !rundeLaeuft}
+              >
+                Runde beenden
+              </button>
             </div>
           </div>
         </div>
@@ -464,24 +452,6 @@
   .box p {
     margin: 0;
   }
-  .qr :global(svg) {
-    width: 100%;
-    max-width: 300px;
-    height: auto;
-    display: block;
-    margin: 0 auto;
-  }
-  .link {
-    width: 100%;
-    resize: none;
-    border: 1px solid var(--border);
-    font-family: ui-monospace, monospace;
-    overflow-wrap: anywhere;
-    font-size: 12px;
-    background: var(--panel-2);
-    padding: 6px;
-    border-radius: var(--radius);
-  }
   .bezeichnung {
     width: min(260px, 100%);
   }
@@ -566,19 +536,41 @@
     gap: 10px;
     text-align: center;
   }
-  .gewaehlt img {
+  .gewaehlt.wartet {
+    border-color: var(--border);
+  }
+  .motiv {
     width: min(260px, 100%);
     aspect-ratio: 1;
     object-fit: contain;
     background: #fff;
     border-radius: 8px;
   }
+  .motiv.leer {
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: var(--panel-2);
+  }
+  /* Platz fuer drei Zeilen, auch wenn der Text kuerzer ist */
   .frage {
+    min-height: 4.5em;
+    display: grid;
+    align-content: center;
+  }
+  .frage p {
     margin: 0;
+  }
+  .unsichtbar {
+    visibility: hidden;
   }
   .von {
     color: var(--muted);
     font-weight: normal;
+  }
+  details.name {
+    /* Platz fuer den aufgeklappten Namen */
+    min-height: 54px;
   }
   .name summary {
     cursor: pointer;
@@ -613,6 +605,9 @@
     font-size: 20px;
     font-weight: 700;
     margin: 0;
+  }
+  .am-zug.ende {
+    color: var(--ok);
   }
   .ergebnis {
     background: color-mix(in srgb, var(--ok) 14%, var(--panel));
@@ -649,8 +644,7 @@
     width: min(720px, 100%);
     margin: 0 auto;
   }
-  .beamer-zeichen .gewaehlt img,
-  .beamer :global(.gewaehlt img) {
+  .beamer-zeichen .motiv {
     width: min(50vh, 80vw);
   }
   .beamer .frage {

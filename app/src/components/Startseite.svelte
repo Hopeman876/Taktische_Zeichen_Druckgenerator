@@ -83,10 +83,16 @@
 
   /** Online-Spiele gibt es nur in der Web-Version und je Spiel abschaltbar. */
   const onlineSpiele = $derived(
-    [store.info?.online_bingo ? "Bingo" : "", store.info?.online_schiffe ? "Schiffe versenken" : "", store.info?.online_memory ? "Memory" : ""].filter(Boolean),
+    [store.info?.online_bingo ? "Bingo" : "", store.info?.online_memory ? "Memory" : "", store.info?.online_schiffe ? "Schiffe versenken" : ""].filter(Boolean),
   );
 
   const spielKarten: StartKarte[] = $derived([
+    {
+      titel: "Bingo",
+      text: "Spielerkarten, Ziehkarten und Kontrollliste zum Drucken.",
+      bild: bildBingo,
+      aktion: () => spielOeffnen("bingo"),
+    },
     {
       titel: "Memory",
       text: "Kartenpaare aus Zeichen und Namen zum Ausschneiden.",
@@ -100,12 +106,6 @@
       bild: bildSchiffe,
       bildDunkel: bildSchiffeDunkel,
       aktion: () => spielOeffnen("quiz"),
-    },
-    {
-      titel: "Bingo",
-      text: "Spielerkarten, Ziehkarten und Kontrollliste zum Drucken.",
-      bild: bildBingo,
-      aktion: () => spielOeffnen("bingo"),
     },
     ...(onlineSpiele.length > 0
       ? [

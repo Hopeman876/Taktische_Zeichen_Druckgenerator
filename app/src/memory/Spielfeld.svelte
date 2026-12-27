@@ -145,7 +145,7 @@
   }
   .auf {
     background: #fff;
-    border: clamp(2px, calc(var(--k) * 0.05), 9px) solid var(--farbe, #ffd600);
+    border: clamp(2px, calc(var(--k) * 0.05), 9px) solid var(--farbe, var(--aktuell));
     animation: aufdecken 0.22s ease-out;
   }
   /* Nur den Inhalt abschwaechen, der Rahmen zeigt kraeftig, wem das Paar gehoert */
@@ -156,7 +156,7 @@
   /* Dunkle Kante, damit sich Gelb auch von der weissen Karte und vom hellen Grund abhebt */
   .aktuell {
     border-width: clamp(4px, calc(var(--k) * 0.09), 18px);
-    box-shadow: 0 0 0 2px #1c2430;
+    box-shadow: 0 0 0 2px var(--aktuell-kante);
     z-index: 1;
   }
   @keyframes aufdecken {

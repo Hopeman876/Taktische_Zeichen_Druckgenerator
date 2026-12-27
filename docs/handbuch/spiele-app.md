@@ -26,8 +26,8 @@ sich die Startseite und fragt: **„Was möchtest du machen?“**
   <img src="../bilder/spiele_startseite.png" alt="Startseite der Spiele-App mit Kacheln zum Drucken und zum Online-Spielen" width="900">
 </p>
 
-- **Memory**, **Schiffe versenken** und **Bingo** öffnen die Spieleseite zum Drucken.
-- **Online-Bingo**, **Schiffe versenken online** und **Online-Memory** öffnen sie für ein Spiel am Handy: Zeichen
+- **Bingo**, **Memory** und **Schiffe versenken** öffnen die Spieleseite zum Drucken.
+- **Online-Bingo**, **Online-Memory** und **Schiffe versenken online** öffnen sie für ein Spiel am Handy: Zeichen
   wählen, dann unten auf **„Online spielen…“** klicken.
 - **Spielsitzungen** zeigt alle Online-Spiele zum Öffnen und Löschen.
 
@@ -37,7 +37,7 @@ Kurze **Touren** erklären die Seite. Sie starten von selbst, wenn du etwas zum 
 
 - **Startseite** nach dem ersten Anmelden
 - **Spiele drucken** (Spiel, Auswahl, Zeichen-Sets, Vorschau, Drucken)
-- **Online-Bingo**, **Schiffe versenken online** und **Online-Memory** über die jeweilige Kachel
+- **Online-Bingo**, **Online-Memory** und **Schiffe versenken online** über die jeweilige Kachel
 - **Einstellungen** beim ersten Öffnen der Einstellungen
 
 Über das **?** startest du jede Tour einzeln noch einmal. Mit „Tour beenden“ oder Escape
@@ -57,7 +57,7 @@ Vorlagenordner (bei leerem Ordner mit einfachen geometrischen Formen). Danach is
   <img src="../bilder/spiele_auswahl.png" alt="Spiele-App: Zeichen auswählen, Namen korrigieren, Vorschau der Druckbögen" width="900">
 </p>
 
-1. **Spiel wählen:** auf der Startseite Memory, Schiffe versenken oder Bingo anklicken. Zum Wechseln
+1. **Spiel wählen:** auf der Startseite Bingo, Memory oder Schiffe versenken anklicken. Zum Wechseln
    gehst du über **„Startseite“** zurück; deine Auswahl bleibt erhalten.
 2. **Zeichen auswählen:** links Ordner öffnen oder suchen und Zeichen anklicken. Oder
    **„Zufällig auswählen“**: Ordner ankreuzen, Anzahl vorgeben, rein zufällig oder gleichmäßig
@@ -114,6 +114,8 @@ und die Spalten von Schiffe versenken stellst du direkt im Spiel ein.
    - **Vor Ort:** gezogene Zeichen sieht nur die Spielleitung, z. B. am Beamer.
    - **Verteilt:** gezogene Zeichen erscheinen auch auf allen Handys.
 3. Den **Teilnahme-Link** weitergeben („Link kopieren“) oder den **QR-Code** zeigen.
+   Mit Beginn der ersten Runde klappt der QR-Code ein, damit mehr Platz für das Spiel ist. Kommt noch
+   jemand dazu, holt **„QR-Code zeigen“** ihn zurück.
 
 <p align="center">
   <img src="../bilder/bingo_leitung_warten.png" alt="Leitungsseite mit QR-Code, Teilnehmern und Start der ersten Runde" width="800">
@@ -199,7 +201,8 @@ Schritte zur Spielleitung (Teilnehmer, Runde, Bingo-Meldung, Spielfeld, Entschei
      <img src="../bilder/schiffe_online_leiste.png" alt="Leiste unten in der Spiele-App: Bezeichnung, Treffer zum Sieg, 64 Zeichen für mehrere Runden, Online spielen und Sitzungen" width="900">
    </p>
 
-3. **Teilnahme-Link** oder **QR-Code** weitergeben. Jeder tritt mit Namen einem Team bei. Die
+3. **Teilnahme-Link** oder **QR-Code** weitergeben (klappt ab der ersten Runde ein, **„QR-Code
+   zeigen“** öffnet ihn wieder). Jeder tritt mit Namen einem Team bei. Die
    Teamnamen lassen sich ändern, mit ← / → setzt du jemanden ins andere Team, mit ✕ entfernst
    du jemanden.
 
@@ -293,7 +296,8 @@ zweite Karte mit dem Namen oder einem **hinterlegten Bild**, z. B. einem Foto de
    Es öffnet sich die Seite der Spielleitung (dein **Leitungs-Link**).
    - **Jeder für sich:** alle decken reihum auf, in der Reihenfolge des Beitretens.
    - **Zwei Teams:** die Teams wechseln sich ab, jeder im Team darf aufdecken.
-2. **Teilnahme-Link** oder **QR-Code** weitergeben.
+2. **Teilnahme-Link** oder **QR-Code** weitergeben. Ab der ersten Runde klappt der QR-Code ein,
+   **„QR-Code zeigen“** öffnet ihn wieder.
 3. **Paare** (2 bis 32) und **„Karten offen“** festlegen: so viele Sekunden bleiben zwei nicht passende
    Karten sichtbar. **„Hinterlegte Bilder statt der Namen zeigen“** schaltest du je Runde an oder aus.
 4. Runde starten. Wer beginnt, wird in der ersten Runde ausgelost.

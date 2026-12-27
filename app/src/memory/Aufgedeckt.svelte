@@ -116,8 +116,8 @@
   /* Wie auf dem Feld: gelb = gerade aufgedeckt, Farbe der Partei = gefunden */
   .voll {
     background: #fff;
-    border: 5px solid #ffd600;
-    box-shadow: 0 0 0 2px #1c2430;
+    border: 5px solid var(--aktuell);
+    box-shadow: 0 0 0 2px var(--aktuell-kante);
   }
   .voll.paar {
     border-color: var(--besitzer);

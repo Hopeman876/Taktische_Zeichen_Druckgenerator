@@ -3,6 +3,7 @@
 // (lib/bingo.ts). Tokens stehen nur im URL-Fragment (#l=... Leitung, #t=... Teilnahme).
 
 import { anfrage, leitungMerken, LEITUNG_HEADER, TEILNAHME_HEADER, type BingoZeichen } from "./bingo";
+import { TEAM_BLAU, TEAM_ORANGE } from "./farben";
 import type { SpielZeichen } from "./types";
 
 /** Team-Nummer: 0 oder 1. */
@@ -11,7 +12,7 @@ export type Team = 0 | 1;
 export const TEAMS: Team[] = [0, 1];
 
 /** Farbe je Team auf Blatt, Punktestand und Historie. */
-export const TEAM_FARBEN: Record<Team, string> = { 0: "#1d5fbf", 1: "#c2410c" };
+export const TEAM_FARBEN: Record<Team, string> = { 0: TEAM_BLAU, 1: TEAM_ORANGE };
 
 /** Grenzen wie im Server (schiffe.rs, tz-core grenzen::QUIZ_SPALTEN). */
 export const SPALTEN_MAX = 12;
