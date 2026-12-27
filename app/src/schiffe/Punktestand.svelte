@@ -24,10 +24,10 @@
       <span class="name">{teams[team]?.name}{meinTeam === team ? " (ihr)" : ""}</span>
       {#if runde}
         <span class="treffer" title="Treffer in dieser Runde">{runde.treffer[team]} / {runde.ziel}</span>
+        <!-- Unsichtbar statt weggelassen, damit der Punktestand am Rundenende nicht schrumpft -->
+        <span class="zug" class:unsichtbar={!runde.laeuft || runde.am_zug !== team}>am Zug</span>
       {/if}
       <span class="siege muted" title="Gewonnene Runden">{teams[team]?.siege ?? 0} {teams[team]?.siege === 1 ? "Runde" : "Runden"} gewonnen</span>
-      <!-- Unsichtbar statt weggelassen, damit der Punktestand am Rundenende nicht schrumpft -->
-      {#if runde}<span class="zug" class:unsichtbar={!runde.laeuft || runde.am_zug !== team}>am Zug</span>{/if}
     </div>
   {/each}
 </div>
@@ -42,11 +42,12 @@
     border: 2px solid var(--border);
     border-left: 8px solid var(--farbe);
     border-radius: 8px;
-    padding: 8px 10px;
+    padding: 5px 10px;
     background: var(--panel);
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
     min-width: 0;
   }
   .team.am-zug {
@@ -61,9 +62,11 @@
     font-weight: 700;
     color: var(--farbe);
     overflow-wrap: anywhere;
+    flex: 1 1 100%;
   }
   .treffer {
-    font-size: 24px;
+    font-size: 22px;
+    line-height: 1.25;
     font-weight: 800;
   }
   .siege {
@@ -73,12 +76,20 @@
     visibility: hidden;
   }
   .zug {
-    align-self: flex-start;
     font-size: 12px;
     font-weight: 700;
     color: #fff;
     background: var(--farbe);
     border-radius: 10px;
     padding: 1px 8px;
+  }
+  /* Genug Platz: alles in einer Zeile, damit mehr Hoehe fuer das Blatt bleibt */
+  @media (min-width: 700px) {
+    .name {
+      flex: 0 1 auto;
+    }
+    .siege {
+      margin-left: auto;
+    }
   }
 </style>

@@ -81,7 +81,7 @@
   const teams = $derived(ansicht?.teams ?? []);
 </script>
 
-<main class="seite">
+<main class="seite" class:spielt={!!runde && ansicht?.ich?.status === "aktiv"}>
   <header>
     <h1>Schiffe versenken</h1>
     {#if ansicht?.ich}
@@ -137,19 +137,21 @@
   {:else}
     <Punktestand {runde} {teams} {meinTeam} />
     <div class="status" aria-live="polite">
-      {#if !runde.laeuft}
-        <strong>Runde {runde.nr} ist vorbei: {endeText(runde.ende, teams)}</strong>
-      {:else if offen && !gefragt}
-        Ihr habt <strong>{offen.lage}</strong> gewählt (von {gewaehltVon(offen)}) – {teams[anderes(offen.team)]?.name} benennt das Zeichen.
-      {:else if offen}
-        {teams[offen.team]?.name} hat <strong>{offen.lage}</strong> gewählt (von {gewaehltVon(offen)}) – benennt das Zeichen!
-      {:else if wirDran}
-        <strong>Ihr seid dran:</strong> Wählt ein Feld.
-      {:else}
-        {teams[runde.am_zug]?.name} wählt ein Feld …
-      {/if}
+      <span>
+        {#if !runde.laeuft}
+          <strong>Runde {runde.nr} ist vorbei: {endeText(runde.ende, teams)}</strong>
+        {:else if offen && !gefragt}
+          Ihr habt <strong>{offen.lage}</strong> gewählt (von {gewaehltVon(offen)}) – {teams[anderes(offen.team)]?.name} benennt das Zeichen.
+        {:else if offen}
+          {teams[offen.team]?.name} hat <strong>{offen.lage}</strong> gewählt (von {gewaehltVon(offen)}) – benennt das Zeichen!
+        {:else if wirDran}
+          <strong>Ihr seid dran:</strong> Wählt ein Feld.
+        {:else}
+          {teams[runde.am_zug]?.name} wählt ein Feld …
+        {/if}
+      </span>
     </div>
-    <Spielblatt {runde} {bilder} {teams} waehlbar={wirDran && !laeuft} {waehlen} />
+    <div class="blatt-platz"><Spielblatt {runde} {bilder} {teams} waehlbar={wirDran && !laeuft} {waehlen} /></div>
     {#if hinweis}<div class="hinweis fehler">{hinweis}</div>{/if}
     <Historie schuesse={runde.schuesse} {teams} {bilder} />
     {#if !runde.laeuft}<p class="muted">Die Namen stehen jetzt in der Historie. Warte auf die nächste Runde.</p>{/if}
@@ -250,8 +252,20 @@
   .status {
     background: var(--accent-soft);
     border-radius: var(--radius);
-    padding: 10px 12px;
+    padding: 8px 12px;
     font-size: 16px;
+    line-height: 1.35;
+    /* Platz fuer zwei Zeilen, damit das Blatt beim Zugwechsel nicht springt */
+    min-height: calc(2.7em + 16px);
+    display: grid;
+    align-content: center;
+  }
+  .status > span {
+    display: block;
+  }
+  .blatt-platz {
+    --blatt-rest: 340px;
+    min-width: 0;
   }
   .hinweis {
     white-space: normal;
@@ -266,6 +280,7 @@
     padding: 12px;
   }
   .fenster {
+    --bild: min(420px, 75vw, 100dvh - 250px);
     background: var(--panel);
     border: 4px solid var(--farbe);
     border-radius: 12px;
@@ -283,10 +298,41 @@
     margin: 0;
   }
   .fenster img {
-    width: min(320px, 75vw);
-    height: min(320px, 75vw);
+    width: var(--bild);
+    height: var(--bild);
     object-fit: contain;
     background: #fff;
     border-radius: 8px;
+  }
+  /* Handy quer: Blatt links, alles andere daneben */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .seite.spielt {
+      max-width: none;
+      display: grid;
+      grid-template: repeat(9, auto) 1fr / minmax(0, 3fr) minmax(0, 2fr);
+      gap: 0 12px;
+    }
+    .seite.spielt > :global(*) {
+      grid-column: 2;
+      margin-bottom: 8px;
+    }
+    .seite.spielt > .blatt-platz {
+      --blatt-rest: 30px;
+      grid-column: 1;
+      grid-row: 1 / -1;
+    }
+    .fenster {
+      --bild: min(100dvh - 60px, 45vw);
+      width: min(760px, 100%);
+      padding: 10px;
+      display: grid;
+      grid-template: "bild titel" auto "bild wer" auto "bild bitte" auto "bild knopf" 1fr / auto minmax(0, 1fr);
+      justify-items: center;
+      align-items: start;
+    }
+    .fenster img {
+      grid-row: 1 / -1;
+      grid-column: 1;
+    }
   }
 </style>

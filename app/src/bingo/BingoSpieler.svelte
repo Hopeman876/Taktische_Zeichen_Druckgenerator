@@ -98,7 +98,7 @@
   const aktuellerHinweis = $derived(hinweis && hinweis.runde === (runde?.nr ?? null) ? hinweis.text : null);
 </script>
 
-<main class="seite">
+<main class="seite" class:spielt={!!runde}>
   <header>
     <h1>Bingo</h1>
     {#if ansicht?.ich}<span class="muted">{ansicht.ich.name}</span>{/if}
@@ -144,8 +144,10 @@
       <span class="muted">{runde.anzahl_gezogen} gezogen · {runde.markiert.length} markiert</span>
       {#if !runde.laeuft}<strong>Runde beendet</strong>{/if}
     </div>
-    {#if letzte}
-      <div class="letzte" aria-live="polite">Gezogen: <strong>{letzte.name}</strong></div>
+    {#if runde.gezogen}
+      <div class="letzte" aria-live="polite">
+        <span>{#if letzte}Gezogen: <strong>{letzte.name}</strong>{:else}Noch nichts gezogen.{/if}</span>
+      </div>
     {/if}
     <div class="raster" style:grid-template-columns="repeat({runde.groesse}, minmax(0, 1fr))">
       {#each runde.felder as f, i (i)}
@@ -165,18 +167,17 @@
         {/if}
       {/each}
     </div>
+    <button class="primary gross bingo" onclick={bingo} disabled={laeuft || !runde.laeuft}>Bingo!</button>
+    <!-- Hinweise nach dem Knopf und am unteren Rand haftend: sichtbar, ohne etwas zu verschieben -->
     {#if runde.meldung === true}
-      <div class="hinweis ok">BINGO! Die Spielleitung sieht deine Meldung.</div>
+      <div class="hinweis ok melden">BINGO! Die Spielleitung sieht deine Meldung.</div>
     {:else if runde.meldung === false}
-      <div class="hinweis">
+      <div class="hinweis melden">
         Leider kein gültiges Bingo: Eine Reihe, Spalte oder Diagonale muss vollständig markiert sein, und alle
         markierten Zeichen darin müssen gezogen sein.
       </div>
     {/if}
-    {#if aktuellerHinweis}<div class="hinweis fehler">{aktuellerHinweis}</div>{/if}
-    {#if runde.laeuft}
-      <button class="primary gross bingo" onclick={bingo} disabled={laeuft}>Bingo!</button>
-    {/if}
+    {#if aktuellerHinweis}<div class="hinweis fehler melden">{aktuellerHinweis}</div>{/if}
     {#if runde.gezogen && runde.gezogen.length > 1}
       <details>
         <summary>Bisher gezogen ({runde.gezogen.length})</summary>
@@ -248,10 +249,19 @@
   .letzte {
     background: var(--accent-soft);
     border-radius: var(--radius);
-    padding: 10px 12px;
-    font-size: 18px;
+    padding: 6px 12px;
+    font-size: 17px;
+    line-height: 1.25;
+    /* Platz fuer zwei Zeilen, damit die Karte bei langen Namen nicht springt */
+    min-height: calc(2.5em + 12px);
+    display: grid;
+    align-content: center;
   }
   .raster {
+    /* Karte und Bingo-Knopf passen zusammen ins Fenster */
+    --rest: 260px;
+    width: min(100%, max(200px, 100dvh - var(--rest)));
+    margin: 0 auto;
     display: grid;
     gap: 4px;
     background: var(--accent);
@@ -312,5 +322,30 @@
   /* Zeilenumbrueche im Quelltext nicht anzeigen (global: white-space: pre-line) */
   .hinweis {
     white-space: normal;
+  }
+  .melden {
+    position: sticky;
+    bottom: 8px;
+    z-index: 1;
+    box-shadow: var(--shadow);
+  }
+  /* Handy quer: Karte links, alles andere daneben */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .seite.spielt {
+      max-width: none;
+      display: grid;
+      grid-template: repeat(9, auto) 1fr / auto minmax(0, 1fr);
+      gap: 0 12px;
+    }
+    .seite.spielt > * {
+      grid-column: 2;
+      margin-bottom: 8px;
+    }
+    .seite.spielt > .raster {
+      grid-column: 1;
+      grid-row: 1 / -1;
+      width: calc(100dvh - 24px);
+      align-self: start;
+    }
   }
 </style>

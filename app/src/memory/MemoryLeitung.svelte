@@ -182,7 +182,7 @@
 {/snippet}
 
 <main class="seite">
-  <header>
+  <header class:nach={!!runde}>
     <h1>Memory – Spielleitung</h1>
     {#if ansicht}
       <input
@@ -219,11 +219,11 @@
   {:else if !ansicht}
     <p class="muted">Lade …</p>
   {:else}
-    <p class="hinweis info">
+    <p class="hinweis info" class:nach={!!runde}>
       Diese Seite ist dein <strong>Leitungs-Link</strong> – als Lesezeichen speichern und nicht weitergeben. Wer ihn hat, leitet
       das Spiel.
     </p>
-    <div class="spalten">
+    <div class="spalten" class:nach={!!runde}>
       <section class="box" data-tour="memory-teilnahme">
         {#if link}<TeilnahmeLink {link} {qr} aufgeklappt={!!beispiel || !runde} />{/if}
       </section>
@@ -327,7 +327,7 @@
         </div>
         <Rangliste {runde} />
         <div class="spiel">
-          <Spielfeld {runde} {motive} {waehlbar} {aufdecken} fenster />
+          <Spielfeld {runde} {motive} {waehlbar} {aufdecken} />
           <div class="neben">
             <Aufgedeckt {runde} {motive} />
             <p class="muted klein">Ohne Handy sagt ihr die Nummer an, und die Spielleitung klickt die Karte hier an.</p>
@@ -440,6 +440,11 @@
   }
   .bezeichnung {
     width: min(260px, 100%);
+  }
+  /* Ab der ersten Runde steht das Spiel oben, alles andere darunter */
+  .info.nach,
+  .spalten.nach {
+    order: 1;
   }
   .gefahr {
     color: var(--danger);
@@ -592,6 +597,9 @@
     .beamer-spiel,
     .beamer-neben {
       gap: 10px;
+    }
+    header.nach {
+      order: 2;
     }
     .spalten,
     .teams {

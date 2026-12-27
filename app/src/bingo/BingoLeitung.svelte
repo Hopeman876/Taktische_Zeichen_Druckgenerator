@@ -262,7 +262,7 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && ansichtOffen && (angesehen = null)} />
 
 <main class="seite">
-  <header>
+  <header class:nach={!!runde}>
     <h1>Bingo – Spielleitung</h1>
     {#if ansicht}
       <input
@@ -310,7 +310,7 @@
   {:else if !ansicht}
     <p class="muted">Lade …</p>
   {:else}
-    <p class="hinweis info">
+    <p class="hinweis info" class:nach={!!runde}>
       Diese Seite ist dein <strong>Leitungs-Link</strong> – als Lesezeichen speichern und nicht weitergeben. Wer ihn hat, leitet
       das Spiel.
     </p>
@@ -639,6 +639,12 @@
     color: var(--accent-text);
     border-color: var(--accent);
   }
+  /* Ab der ersten Runde steht das Spiel oben: die Hinweise je Teilnehmer aendern ihre Hoehe und
+     wuerden es sonst beim Ziehen verschieben */
+  .info.nach,
+  .spalten.nach {
+    order: 1;
+  }
   .gefahr {
     color: var(--danger);
   }
@@ -667,16 +673,33 @@
     border-radius: 0;
     overflow: auto;
   }
+  /* Bild und Name teilen sich die Hoehe, die Knoepfe und Listen uebrig lassen */
   .ziehung.gross .aktuell {
+    flex: 1 1 0;
+    min-height: 130px;
     flex-direction: column;
     justify-content: center;
-    font-size: clamp(32px, 6vw, 72px);
-    min-height: 50vh;
+    gap: 8px;
+    font-size: clamp(22px, min(6vw, 8dvh), 72px);
+    line-height: 1.15;
     text-align: center;
   }
   .ziehung.gross .aktuell img {
-    width: min(40vh, 60vw);
-    height: min(40vh, 60vw);
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    height: auto;
+  }
+  /* Platz fuer zwei Zeilen, damit das Bild bei jedem Namen gleich gross ist */
+  .ziehung.gross .aktuell strong {
+    min-height: 2.3em;
+    display: grid;
+    align-content: center;
+  }
+  .ziehung.gross .liste,
+  .ziehung.gross ol {
+    max-height: 18dvh;
+    overflow: auto;
   }
   .ziehen,
   .gross-knopf {
@@ -770,6 +793,9 @@
     color: var(--ok);
   }
   .kontrolle {
+    /* Karte samt Text und Knoepfen passt ins Fenster */
+    width: min(100%, max(200px, 100dvh - 380px));
+    margin: 0 auto;
     display: grid;
     grid-auto-rows: auto;
     gap: 3px;
@@ -879,10 +905,8 @@
     .spalten {
       grid-template-columns: minmax(0, 1fr);
     }
-    /* Ab der ersten Runde unter das Spiel: die Hinweise je Teilnehmer brechen am Handy um und
-       wuerden es sonst beim Ziehen verschieben */
-    .spalten.nach {
-      order: 1;
+    header.nach {
+      order: 2;
     }
     .ziehung:not(.gross) .aktuell {
       font-size: 19px;
@@ -891,5 +915,34 @@
   /* Zeilenumbrueche im Quelltext nicht anzeigen (global: white-space: pre-line) */
   .hinweis {
     white-space: normal;
+  }
+  @media (max-width: 760px) and (orientation: portrait) {
+    .kontrolle {
+      width: min(100%, max(200px, 100dvh - 450px));
+    }
+  }
+  /* Handy quer: Karte links, Urteil und Knoepfe daneben */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .meldung-fenster:has(.kontrolle) {
+      width: min(860px, 100%);
+      padding: 8px;
+      display: grid;
+      grid-template: repeat(6, auto) 1fr / auto minmax(0, 1fr);
+      gap: 0 12px;
+      font-size: 13px;
+    }
+    .meldung-fenster:has(.kontrolle) > * {
+      grid-column: 2;
+      margin: 0 0 6px;
+    }
+    .meldung-fenster:has(.kontrolle) > .kontrolle {
+      grid-column: 1;
+      grid-row: 1 / -1;
+      width: calc(100dvh - 56px);
+      align-self: start;
+    }
+    .meldung-fenster h2 {
+      font-size: 22px;
+    }
   }
 </style>

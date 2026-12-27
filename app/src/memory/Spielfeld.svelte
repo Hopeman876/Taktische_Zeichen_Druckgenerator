@@ -11,7 +11,6 @@
     waehlbar,
     aufdecken,
     darunter = 0,
-    fenster = false,
   }: {
     runde: RundeZeile;
     motive: Motive;
@@ -20,15 +19,13 @@
     aufdecken: (karte: number) => void;
     /** So viel Platz (px) bleibt unter dem Feld frei, z. B. fuer die Rangliste. */
     darunter?: number;
-    /** Hoechstens so hoch wie das Fenster, egal wie weit unten das Feld steht (lange Seite der Leitung). */
-    fenster?: boolean;
   } = $props();
 
   const paar = $derived(gezeigtesPaar(runde));
 
   const LUECKE_PX = 6;
   /** Abstand zum unteren Rand. */
-  const RAND_PX = 14;
+  const RAND_PX = 24;
   /** Kleiner wird keine Karte, sonst trifft man sie nicht mehr. */
   const KARTE_MIN_PX = 30;
   const KARTE_MAX_PX = 340;
@@ -41,17 +38,25 @@
   function messen(): void {
     if (!rahmen) return;
     const sichtbar = document.documentElement.clientHeight;
-    const gescrollt = rahmen.closest("[role=dialog]")?.scrollTop ?? window.scrollY;
-    const oben = fenster ? 0 : rahmen.getBoundingClientRect().top + gescrollt;
+    const rollend = rollenderBereich(rahmen);
+    const oben = rahmen.getBoundingClientRect().top + (rollend?.scrollTop ?? window.scrollY);
     hoehe = sichtbar - oben - darunter - RAND_PX;
   }
+  /** Bereich, in dem das Feld scrollt (die Seiten scrollen selbst, nicht das Fenster). */
+  function rollenderBereich(el: HTMLElement): HTMLElement | null {
+    for (let e = el.parentElement; e; e = e.parentElement) {
+      if (/auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
+    }
+    return null;
+  }
   $effect(() => {
-    void [breite, darunter, fenster];
+    void [breite, darunter];
     messen();
     // Aendert sich etwas ueber dem Feld (Schrift geladen, Hinweis), verschiebt sich sein Anfang
     const beobachter = new ResizeObserver(messen);
     if (rahmen?.parentElement) for (const e of rahmen.parentElement.children) if (e !== rahmen) beobachter.observe(e);
-    beobachter.observe(document.body);
+    const seite = rahmen?.closest("main, [role=dialog]");
+    if (seite) for (const e of [seite, ...seite.children]) beobachter.observe(e);
     return () => beobachter.disconnect();
   });
 
