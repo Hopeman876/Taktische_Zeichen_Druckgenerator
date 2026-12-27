@@ -106,8 +106,7 @@ Windows-Schriftenordners):
    kopieren. Bitte die Lizenz der jeweiligen Schrift beachten.
 3. Container **neu starten**, Schriften werden beim Start geladen. Im Log steht dann z. B.
    „412 Schriftfamilien geladen“.
-4. Auf dem Server prüfen: Web-App **?-Menü → „Schriften prüfen …“**, Spiele-App
-   **Einstellungen → „Schriften prüfen…“**.
+4. Auf dem Server prüfen: in Web-App und Spiele-App über **?-Menü → „Schriften prüfen …“**.
 
 Ohne PC-App: Unter Windows liegen Schriften an zwei Stellen, beide kopieren:
 `C:\Windows\Fonts` und `%LOCALAPPDATA%\Microsoft\Windows\Fonts` (nur für den Benutzer

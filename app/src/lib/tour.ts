@@ -5,7 +5,7 @@ import type { BeispielSeite } from "./tourBeispielSeiten";
 import type { Spielart } from "./types";
 
 /** Dialog, den die Tour fuer einen Schritt oeffnet (und danach wieder schliesst). */
-export type TourDialog = "spiel" | "einstellungen" | "export" | "massblatt" | "spiele-einstellungen";
+export type TourDialog = "spiel" | "einstellungen" | "export" | "massblatt";
 
 /** Reiter des Spiele-Dialogs im Telefon-Layout. */
 export type SpielBereich = "waehlen" | "auswahl" | "vorschau";
@@ -540,7 +540,13 @@ const SERVER_STARTSEITE_SCHRITTE: TourSchritt[] = [
 
 const SERVER_SPIELE_SCHRITTE: TourSchritt[] = ([
   { ...SPIEL_ART, titel: "1. Dein Spiel" },
-  { ...SPIEL_ANZAHL, titel: "2. Anzahl Zeichen" },
+  {
+    ...SPIEL_ANZAHL,
+    titel: "2. Anzahl und Druckoptionen",
+    text:
+      `${SPIEL_ANZAHL.text} Bei Memory stellst du hier auch Kartengröße und Seitenrand ein, bei allen Spielen die ` +
+      "Schrift der Namen. „Standardwerte“ setzt die Werte dieses Spiels zurück.",
+  },
   { ...SPIEL_WAEHLEN, titel: "3. Zeichen wählen" },
   { ...SPIEL_AUSWAHL, titel: "4. Auswahl und Reihenfolge" },
   {
@@ -566,18 +572,6 @@ const SERVER_SPIELE_SCHRITTE: TourSchritt[] = ([
   },
 ] satisfies TourSchritt[]).map((s) => ({ ...s, startseite: false }));
 
-const SERVER_EINSTELLUNGEN_SCHRITTE: TourSchritt[] = [
-  {
-    ziel: "spiele-einstellungen-dialog",
-    dialog: "spiele-einstellungen",
-    titel: "Einstellungen der Spiele",
-    text:
-      "Kartengröße und Seitenrand für Memory, die Schrift der Namen und „Schriften prüfen…“. Mit „Auf " +
-      "Standardeinstellungen setzen“ stehen alle Spiel-Einstellungen nach einer Rückfrage wieder auf den " +
-      "Standardwerten.",
-  },
-];
-
 /** Online-Tour fuer die Spieleseite: wie `onlineTour`, aber ohne Dialog. */
 function serverOnlineTour(spielart: Spielart, schritte: OnlineSchritt[]): TourSchritt[] {
   return onlineTour(spielart, schritte).map((s) => ({ ...s, dialog: undefined, startseite: false }));
@@ -589,5 +583,4 @@ export const SPIELE_SERVER_TOUREN: Touren = {
   "online-bingo": { name: "Online-Bingo", schritte: serverOnlineTour("bingo", BINGO_ONLINE) },
   "online-memory": { name: "Online-Memory", schritte: serverOnlineTour("memory", MEMORY_ONLINE) },
   "online-schiffe": { name: "Schiffe versenken online", schritte: serverOnlineTour("quiz", SCHIFFE_ONLINE) },
-  einstellungen: { name: "Einstellungen", schritte: SERVER_EINSTELLUNGEN_SCHRITTE },
 };
