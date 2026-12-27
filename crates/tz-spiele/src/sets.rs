@@ -3,8 +3,6 @@
 //! Gespeichert werden Pfade **relativ** zum Vorlagenordner und die (korrigierten) Namen auf den
 //! Karten. Fehlt eine Datei beim Laden, wird sie gemeldet und uebersprungen.
 
-use std::path::{Component, Path, PathBuf};
-
 use axum::extract::{Path as UrlPfad, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -13,7 +11,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use tz_core::katalog::VorlageRef;
 use tz_core::spiel::SpielZeichen;
-use tz_server::befehle::im_ordner;
+use tz_server::befehle::{vorlage_absolut, vorlage_relativ};
 use tz_server::db::{Db, DbErgebnis};
 use tz_server::zugang::jetzt;
 
@@ -83,23 +81,6 @@ fn name_pruefen(name: &str) -> Result<String, String> {
     }
 }
 
-/// Absoluten Vorlagenpfad in einen relativen umwandeln (nur innerhalb des Vorlagenordners).
-fn relativ(vorlagen: &Path, pfad: &Path) -> Result<String, String> {
-    let echt = im_ordner(vorlagen, pfad)?;
-    let basis = vorlagen.canonicalize().map_err(|e| e.to_string())?;
-    let rel = echt.strip_prefix(&basis).map_err(|e| e.to_string())?;
-    Ok(rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"))
-}
-
-/// Relativen Pfad wieder aufloesen; `None`, wenn er nicht (mehr) im Vorlagenordner liegt.
-fn absolut(vorlagen: &Path, rel: &str) -> Option<PathBuf> {
-    let teil = Path::new(rel);
-    if teil.components().any(|c| !matches!(c, Component::Normal(_))) {
-        return None;
-    }
-    im_ordner(vorlagen, &vorlagen.join(teil)).ok()
-}
-
 fn liste(db: &Db) -> DbErgebnis<Vec<SetZeile>> {
     db.mit(|c| {
         let mut st = c.prepare("SELECT id, name, zeichen, geaendert FROM zeichen_set ORDER BY name")?;
@@ -160,7 +141,7 @@ pub async fn laden(State(z): State<Geteilt>, UrlPfad(id): UrlPfad<i64>) -> Respo
     let mut zeichen = Vec::new();
     let mut fehlend = Vec::new();
     for e in eintraege {
-        match absolut(&z.konfig.vorlagen, &e.pfad) {
+        match vorlage_absolut(&z.konfig.vorlagen, &e.pfad) {
             Some(pfad) => zeichen.push(SpielZeichen { vorlage: VorlageRef::Datei { pfad }, name: e.name }),
             None => fehlend.push(e.pfad),
         }
@@ -182,7 +163,7 @@ pub async fn neu(State(z): State<Geteilt>, Json(a): Json<SetSpeichern>) -> Respo
         let VorlageRef::Datei { pfad } = &s.vorlage else {
             return fehler(StatusCode::BAD_REQUEST, "Blanko-Vorlagen lassen sich nicht speichern.");
         };
-        match relativ(&z.konfig.vorlagen, pfad) {
+        match vorlage_relativ(&z.konfig.vorlagen, pfad) {
             Ok(rel) => eintraege.push(Eintrag {
                 pfad: rel,
                 name: s.name.clone().map(|n| n.trim().to_string()).filter(|n| !n.is_empty()),
@@ -246,12 +227,12 @@ mod tests {
         std::fs::create_dir_all(vorlagen.join("THW")).unwrap();
         std::fs::write(vorlagen.join("THW/GKW.svg"), "x").unwrap();
         std::fs::write(dir.path().join("geheim.svg"), "x").unwrap();
-        assert_eq!(relativ(&vorlagen, &vorlagen.join("THW/GKW.svg")).unwrap(), "THW/GKW.svg");
-        assert!(relativ(&vorlagen, &dir.path().join("geheim.svg")).is_err());
-        assert!(absolut(&vorlagen, "THW/GKW.svg").is_some());
-        assert!(absolut(&vorlagen, "../geheim.svg").is_none(), "kein Ausbruch mit ..");
-        assert!(absolut(&vorlagen, "/etc/passwd").is_none());
-        assert!(absolut(&vorlagen, "THW/fehlt.svg").is_none());
+        assert_eq!(vorlage_relativ(&vorlagen, &vorlagen.join("THW/GKW.svg")).unwrap(), "THW/GKW.svg");
+        assert!(vorlage_relativ(&vorlagen, &dir.path().join("geheim.svg")).is_err());
+        assert!(vorlage_absolut(&vorlagen, "THW/GKW.svg").is_some());
+        assert!(vorlage_absolut(&vorlagen, "../geheim.svg").is_none(), "kein Ausbruch mit ..");
+        assert!(vorlage_absolut(&vorlagen, "/etc/passwd").is_none());
+        assert!(vorlage_absolut(&vorlagen, "THW/fehlt.svg").is_none());
     }
 
     #[test]

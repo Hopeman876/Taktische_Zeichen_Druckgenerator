@@ -34,7 +34,7 @@ seit dem ersten Fehlversuch vergangen sind.
 | Einstellungen | gelten für **alle**, die mit dem Zugangscode arbeiten |
 | Schriften | nur die Schriften im `SCHRIFTEN_DIR` des Servers |
 | Online-Bingo | auf der Startseite unter **„Online spielen“**, falls der Administrator es eingeschaltet hat |
-| Touren | zusätzlich **Online-Bingo** und **Schiffe versenken online**, sie starten beim ersten „Online spielen“ auf der Startseite. Gesehene Touren merkt sich der **Browser**, jede Person sieht sie also auf ihrem Gerät |
+| Touren | zusätzlich **Online-Bingo**, **Schiffe versenken online** und **Online-Memory**, sie starten beim ersten „Online spielen“ auf der Startseite. Gesehene Touren merkt sich der **Browser**, jede Person sieht sie also auf ihrem Gerät |
 
 ## Projekte auf dem Server
 
@@ -94,3 +94,9 @@ der Web-App ab.
 
 Ist es eingeschaltet (`ONLINE_SCHIFFE=true`, Standard), startest du es genauso über
 **„Online spielen“** auf der Startseite. Ablauf: [Online-Schiffe-versenken](spiele-app.md#online-schiffe-versenken).
+
+## Online-Memory
+
+Ist es eingeschaltet (`ONLINE_MEMORY=true`, Standard), startest du es ebenfalls über
+**„Online spielen“** auf der Startseite. Ablauf und Bilder statt Namen: [Online-Memory](spiele-app.md#online-memory).
+Web-App und Spiele-App speichern ihre hinterlegten Bilder getrennt.

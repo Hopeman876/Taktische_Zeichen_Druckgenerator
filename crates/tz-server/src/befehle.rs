@@ -9,7 +9,7 @@
 //!   Oberflaeche laedt sie ueber `/api/download` herunter.
 //! - Dateien oeffnen oder Ordner im Explorer zeigen gibt es nicht.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -80,6 +80,24 @@ pub fn im_ordner(basis: &Path, pfad: &Path) -> BefehlErgebnis<PathBuf> {
     } else {
         Err(format!("Zugriff verweigert: {}", pfad.display()))
     }
+}
+
+/// Absoluten Vorlagenpfad in einen relativen (mit `/` getrennt) umwandeln, nur innerhalb des
+/// Vorlagenordners. So bleiben gespeicherte Verweise gueltig, wenn der Ordner umzieht.
+pub fn vorlage_relativ(vorlagen: &Path, pfad: &Path) -> BefehlErgebnis<String> {
+    let echt = im_ordner(vorlagen, pfad)?;
+    let basis = vorlagen.canonicalize().map_err(|e| e.to_string())?;
+    let rel = echt.strip_prefix(&basis).map_err(|e| e.to_string())?;
+    Ok(rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"))
+}
+
+/// Relativen Pfad wieder aufloesen; `None`, wenn er nicht (mehr) im Vorlagenordner liegt.
+pub fn vorlage_absolut(vorlagen: &Path, rel: &str) -> Option<PathBuf> {
+    let teil = Path::new(rel);
+    if teil.components().any(|c| !matches!(c, Component::Normal(_))) {
+        return None;
+    }
+    im_ordner(vorlagen, &vorlagen.join(teil)).ok()
 }
 
 /// Pfad einer Vorlage: im Vorlagenordner oder bei den Beispielzeichen der Tour
@@ -257,6 +275,7 @@ pub async fn ausfuehren(z: Geteilt, name: &str, a: Value) -> BefehlErgebnis<Valu
             );
             info.online_bingo = z.konfig.online_bingo;
             info.online_schiffe = z.konfig.online_schiffe;
+            info.online_memory = z.konfig.online_memory;
             json(info)
         }
         "einstellungen_laden" => {

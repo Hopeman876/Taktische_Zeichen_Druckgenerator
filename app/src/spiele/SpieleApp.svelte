@@ -1,6 +1,6 @@
 <script lang="ts">
   // Spiele-Server: Anmeldung der Spielleitung, danach die Startseite und der Spiele-Dialog als ganze Seite
-  // (Memory, Schiffe versenken, Bingo als PDF; Online-Bingo und Online-Schiffe-versenken), dazu die Einstellungen der Spiele.
+  // (Memory, Schiffe versenken, Bingo als PDF; Online-Bingo, Online-Schiffe-versenken und Online-Memory), dazu die Einstellungen der Spiele.
   import logo from "../../src-tauri/icons/Logo.png";
   import Anmeldung from "../components/Anmeldung.svelte";
   import BingoSitzungen from "../components/BingoSitzungen.svelte";
@@ -44,12 +44,18 @@
     store.startseite = true;
   }
 
+  const ONLINE_BEREICHE: Record<Spielart, TourBereich> = {
+    bingo: "online-bingo",
+    quiz: "online-schiffe",
+    memory: "online-memory",
+  };
+
   /** Bereich, in dem man gerade ist; `null` = keiner mit Tour (oder noch nicht bereit). */
   const bereich = $derived.by((): TourBereich | null => {
     if (!angemeldet || !geladen || store.rueckfrage || sitzungenOffen || ueberOffen) return null;
     if (einstellungenOffen) return "einstellungen";
     if (store.startseite) return "startseite";
-    if (onlineArt) return onlineArt === "bingo" ? "online-bingo" : "online-schiffe";
+    if (onlineArt) return ONLINE_BEREICHE[onlineArt];
     return "spiele";
   });
   $effect(() => {
@@ -58,7 +64,7 @@
 
   /** Spiele-Dialog fuer ein Online-Spiel (eine laufende Tour bestimmt es selbst). */
   const spielOnline = $derived(
-    touren.aktiv ? touren.aktiv === "online-bingo" || touren.aktiv === "online-schiffe" : onlineArt !== null,
+    touren.aktiv ? Object.values(ONLINE_BEREICHE).includes(touren.aktiv) : onlineArt !== null,
   );
 
   /** Waren die Einstellungen vor der Tour offen? `null` = keine Tour laeuft. */

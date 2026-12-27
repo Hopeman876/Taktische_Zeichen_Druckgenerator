@@ -4,7 +4,7 @@ Zurück zur [Übersicht](README.md). Einrichtung des Containers: [Betrieb mit Do
 
 Die Spiele-App läuft **eigenständig**: eigener Container, eigener kleiner Vorlagenordner, eigener
 Zugangscode. PC-App oder Web-App werden dafür nicht gebraucht. Sie bietet **Memory**, **Schiffe versenken** und
-**Bingo** als Druckbögen, dazu **Online-Bingo** und **Online-Schiffe-versenken** am Handy.
+**Bingo** als Druckbögen, dazu **Online-Bingo**, **Online-Schiffe-versenken** und **Online-Memory** am Handy.
 
 > Die Bilder in diesem Kapitel zeigen schlichte Beispielzeichen, keine echten taktischen Zeichen.
 
@@ -12,9 +12,10 @@ Wer was braucht:
 
 | Rolle | braucht | Kapitel |
 |---|---|---|
-| Ausbilder / Spielleitung | Adresse und Zugangscode | [Spiele drucken](#spiele-drucken), [Online-Bingo](#online-bingo), [Online-Schiffe-versenken](#online-schiffe-versenken) |
+| Ausbilder / Spielleitung | Adresse und Zugangscode | [Spiele drucken](#spiele-drucken), [Online-Bingo](#online-bingo), [Online-Schiffe-versenken](#online-schiffe-versenken), [Online-Memory](#online-memory) |
 | Teilnehmer beim Online-Bingo | nur den Teilnahme-Link oder QR-Code | [Für Teilnehmer](#für-teilnehmer) |
 | Teams bei Schiffe versenken | nur den Teilnahme-Link oder QR-Code | [Für die Teams](#für-die-teams) |
+| Mitspieler beim Online-Memory | nur den Teilnahme-Link oder QR-Code | [Für die Mitspieler](#für-die-mitspieler) |
 
 ## Anmelden
 
@@ -26,7 +27,7 @@ sich die Startseite und fragt: **„Was möchtest du machen?“**
 </p>
 
 - **Memory**, **Schiffe versenken** und **Bingo** öffnen die Spieleseite zum Drucken.
-- **Online-Bingo** und **Schiffe versenken online** öffnen sie für ein Spiel am Handy: Zeichen
+- **Online-Bingo**, **Schiffe versenken online** und **Online-Memory** öffnen sie für ein Spiel am Handy: Zeichen
   wählen, dann unten auf **„Online spielen…“** klicken.
 - **Spielsitzungen** zeigt alle Online-Spiele zum Öffnen und Löschen.
 
@@ -36,7 +37,7 @@ Kurze **Touren** erklären die Seite. Sie starten von selbst, wenn du etwas zum 
 
 - **Startseite** nach dem ersten Anmelden
 - **Spiele drucken** (Spiel, Auswahl, Zeichen-Sets, Vorschau, Drucken)
-- **Online-Bingo** und **Schiffe versenken online** über die jeweilige Kachel
+- **Online-Bingo**, **Schiffe versenken online** und **Online-Memory** über die jeweilige Kachel
 - **Einstellungen** beim ersten Öffnen der Einstellungen
 
 Über das **?** startest du jede Tour einzeln noch einmal. Mit „Tour beenden“ oder Escape
@@ -136,8 +137,8 @@ und die Spalten von Schiffe versenken stellst du direkt im Spiel ein.
 8. **„Spielsitzung beenden“** löscht alle Teilnehmer, Karten und Runden; der Link wird ungültig.
    Ohne Aktivität wird eine Spielsitzung nach 7 Tagen automatisch gelöscht.
 
-**Übersicht der Spielsitzungen:** Bei Bingo und Schiffe versenken zeigt **„Sitzungen…“** alle Spielsitzungen
-beider Online-Spiele mit Bezeichnung, Spiel und Modus, Teilnehmern, Runden, letzter Aktivität und dem Datum des automatischen
+**Übersicht der Spielsitzungen:** Bei allen Online-Spielen zeigt **„Sitzungen…“** die Spielsitzungen
+aller drei Spiele mit Bezeichnung, Spiel und Modus, Teilnehmern, Runden, letzter Aktivität und dem Datum des automatischen
 Löschens. Hier lässt sich jede Spielsitzung gezielt **löschen** oder mit **„Öffnen“** als
 Leitung in einem neuen Tab öffnen, auch auf einem anderen Gerät als dem, auf dem sie angelegt
 wurde. Fehlt „Öffnen“, stammt die Spielsitzung aus einer älteren Version: Einmal über den
@@ -174,7 +175,7 @@ Wer während einer laufenden Runde beitritt, spielt ab der nächsten Runde mit.
 Zwei Teams spielen gegeneinander, die Spielleitung entscheidet. Beide Teams haben **dasselbe
 Blatt** (Standard 8 × 4 = 32 Zeichen, wie beim gedruckten Spiel).
 
-Die Touren **Online-Bingo** und **Schiffe versenken online** (über das **?**) erklären beide Spiele in je
+Die Touren **Online-Bingo** und **Schiffe versenken online** (über das **?**) erklären diese beiden Spiele in je
 acht kurzen Schritten: Zeichen wählen, Einstellungen, Starten, Teilnehmer, Ablauf einer Runde,
 Auswertung und Spielsitzungen. Die
 Schritte zur Spielleitung (Teilnehmer, Runde, Bingo-Meldung, Spielfeld, Entscheidung, Historie)
@@ -262,3 +263,70 @@ es gewählt hat.
   <img src="../bilder/schiffe_team_frage.png" alt="Fenster am Handy: Wie heißt dieses Zeichen? mit dem gewählten Zeichen ohne Namen" width="240">
   <img src="../bilder/schiffe_team_historie.png" alt="Spielblatt am Handy mit farbigen Feldern, Legende und Historie mit wer gewählt hat" width="240">
 </p>
+
+## Online-Memory
+
+Alle spielen auf **einem gemeinsamen Feld**. Zu jedem Paar gehören die Karte mit dem Zeichen und eine
+zweite Karte mit dem Namen oder einem **hinterlegten Bild**, z. B. einem Foto des echten Fahrzeugs.
+
+### Bilder statt Namen
+
+1. Auf der Startseite **Online-Memory** wählen und Zeichen auswählen.
+2. Neben dem Zeichen auf **„＋ Bild“** klicken und ein Bild wählen (am Handy geht auch die Kamera).
+3. Das Bild ist sofort **dauerhaft gespeichert** und bei jedem weiteren Spiel wieder da.
+
+<p align="center">
+  <img src="../bilder/memory_auswahl.png" alt="Auswahl für Online-Memory: neben jedem Zeichen das hinterlegte Bild oder der Knopf zum Hinzufügen" width="900">
+</p>
+
+- Zeichen ohne Bild zeigen weiter den Namen, beides lässt sich mischen.
+- Ein Klick auf das kleine Bild ersetzt oder entfernt es. **„Bilder verwalten…“** zeigt alle.
+- Die Bilder gelten für alle, die den Zugangscode haben, und sind in der Datensicherung enthalten.
+- Das Bild gehört zur Datei der Vorlage. Wird sie umbenannt oder verschoben, hinterlegst du es neu;
+  das alte steht dann unter „Bilder verwalten…“ mit einem Hinweis.
+- Gespeichert wird eine verkleinerte Kopie ohne Aufnahmeort und andere Zusatzdaten.
+- Die gedruckten Memory-Karten zeigen weiterhin den Namen.
+
+### Für die Spielleitung
+
+1. Optional eine **Bezeichnung** eintragen, die Spielweise wählen und **„Online spielen…“** klicken.
+   Es öffnet sich die Seite der Spielleitung (dein **Leitungs-Link**).
+   - **Jeder für sich:** alle decken reihum auf, in der Reihenfolge des Beitretens.
+   - **Zwei Teams:** die Teams wechseln sich ab, jeder im Team darf aufdecken.
+2. **Teilnahme-Link** oder **QR-Code** weitergeben.
+3. **Paare** (2 bis 32) und **„Karten offen“** festlegen: so viele Sekunden bleiben zwei nicht passende
+   Karten sichtbar. **„Hinterlegte Bilder statt der Namen zeigen“** schaltest du je Runde an oder aus.
+4. Runde starten. Wer beginnt, wird in der ersten Runde ausgelost.
+
+- **„Groß anzeigen“** ist die Beamer-Ansicht.
+- Hat jemand kein Gerät, sagt er die Nummer der Karte an und du klickst sie an.
+- **„Überspringen“** gibt den Zug weiter, **„Jetzt verdecken“** wartet die Sekunden nicht ab.
+- Unter demselben Link sind beliebig viele Runden möglich. Zeichen, die noch nicht dran waren, kommen zuerst.
+
+<p align="center">
+  <img src="../bilder/memory_beamer.png" alt="Beamer-Ansicht mit dem gemeinsamen Kartenfeld, der Partei am Zug und dem Punktestand" width="800">
+</p>
+
+### Vor Ort am Beamer oder großen Touchbildschirm
+
+Dafür braucht niemand ein Handy:
+
+1. Spielweise **„Zwei Teams“** wählen und starten. Es muss niemand beitreten, die Teamnamen änderst du auf der Leitungsseite.
+2. **„Runde starten“** und **„Groß anzeigen“**. Für das volle Bild blendest du den Browser aus (am PC mit F11).
+3. Am Touchbildschirm tippen die Teams die Karten selbst an. Am Beamer sagen sie die Nummer an und du klickst.
+4. **„Nächste Runde“** startet mit denselben Einstellungen weiter, ohne die große Ansicht zu verlassen.
+
+„Jeder für sich“ braucht die Namen der Mitspieler. Dafür tritt jeder einmal am Handy bei.
+
+### Für die Mitspieler
+
+<p align="center">
+  <img src="../bilder/memory_mitspieler.png" alt="Memory am Handy: gefundenes Paar aus Zeichen und Bild, darunter das Kartenfeld" width="300">
+</p>
+
+1. Teilnahme-Link öffnen oder QR-Code scannen, **Namen** eingeben, bei zwei Teams das Team wählen und **„Beitreten“**.
+2. Bist du dran, tippst du zwei Karten an. Passen sie zusammen, zählt das Paar für dich und du bist noch einmal dran.
+3. Passen sie nicht, merken sich alle die Karten. Danach ist der Nächste dran.
+4. Wer am Ende die meisten Paare hat, gewinnt.
+
+Wer während einer laufenden Runde beitritt, spielt bei „Jeder für sich“ ab der nächsten Runde mit.

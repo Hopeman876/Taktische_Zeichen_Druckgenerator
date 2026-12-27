@@ -1,4 +1,4 @@
-// Beispieldaten fuer die Leitungsseiten von Online-Bingo und Schiffe versenken in der
+// Beispieldaten fuer die Leitungsseiten von Online-Bingo, Schiffe versenken und Memory in der
 // Einfuehrungstour. Die echten Seiten bekommen statt der Server-Schnittstelle eine, die nur diese
 // Daten liefert und nichts speichert. So zeigt die Tour jede Stelle dort, wo sie wirklich ist.
 
@@ -11,6 +11,7 @@ import type {
   TeilnehmerZeile,
 } from "./bingo";
 import { lage, type LeitungAnsicht as SchiffeAnsicht, type SchiffeLeitungApi, type SchussZeile, type Team } from "./schiffe";
+import type { LeitungAnsicht as MemoryAnsicht, MemoryLeitungApi } from "./memory";
 import { zeichenName } from "./tourBeispiele";
 import type { VorlageInfo } from "./types";
 
@@ -21,6 +22,7 @@ export type BeispielSeite =
   | "bingo-meldung"
   | "schiffe-runde"
   | "schiffe-historie"
+  | "memory-runde"
   | "sitzungen";
 
 /** Anzahl Zeichen der Beispiele (Bingo 3 × 3 mit Joker, Schiffe versenken 4 × 3). */
@@ -206,6 +208,59 @@ function schiffeAnsicht(zeichen: BingoZeichen[]): SchiffeAnsicht {
 
 export function schiffeBeispiel(zeichen: BingoZeichen[]): SchiffeLeitungApi {
   return { lesen: lesenEinmal(schiffeAnsicht(zeichen)), zeichen: () => Promise.resolve(zeichen), aktion: OK, qr: QR };
+}
+
+// Memory -----------------------------------------------------------------------------------------
+
+const MEMORY_PAARE = 6;
+/** Lage der Karten: Zahl = Zeichen; die erste Karte einer Zahl zeigt das Zeichen, die zweite den Namen. */
+const MEMORY_KARTEN = [0, 3, 1, 4, 2, 0, 5, 1, 3, 5, 4, 2];
+/** Anna hat das erste Paar gefunden, Ben hat gerade eine Karte aufgedeckt. */
+const MEMORY_GEFUNDEN = 0;
+const MEMORY_OFFEN = 2;
+
+function memoryAnsicht(): MemoryAnsicht {
+  const offen = (i: number): boolean => i === MEMORY_OFFEN || MEMORY_KARTEN[i] === MEMORY_GEFUNDEN;
+  return {
+    stand: 1,
+    id: ID,
+    modus: "einzeln",
+    bezeichnung: "Ausbildungsabend (Beispiel)",
+    teilnahme: TEILNAHME,
+    teams: [
+      { name: "Team 1", siege: 0, mitglieder: 0 },
+      { name: "Team 2", siege: 0, mitglieder: 0 },
+    ],
+    teilnehmer: ["Anna", "Ben", "Carla"].map((name, i) => ({ id: i + 1, name, team: 0, uebernahme: false, siege: 0 })),
+    runde: {
+      nr: 1,
+      laeuft: true,
+      teams: false,
+      karten: MEMORY_KARTEN.map((zeichen, i) => ({
+        zeichen: offen(i) ? zeichen : null,
+        seite: offen(i) ? (MEMORY_KARTEN.indexOf(zeichen) === i ? "zeichen" : "gegenstueck") : null,
+        partei: zeichen === MEMORY_GEFUNDEN ? 1 : null,
+      })),
+      parteien: ["Anna", "Ben", "Carla"].map((name, i) => ({ id: i + 1, name, paare: i === 0 ? 1 : 0, weg: false })),
+      am_zug: 2,
+      offen: [MEMORY_OFFEN],
+      wartet: false,
+      gefunden: [{ zeichen: MEMORY_GEFUNDEN, partei: 1, von: "Anna" }],
+      zuege: 2,
+      fertig: false,
+      sieger: [],
+    },
+    einstellungen: { paare: MEMORY_PAARE, sekunden: 4, bilder: true },
+    anzahl_zeichen: ANZAHL,
+    anzahl_bilder: 0,
+    max_teilnehmer: MAX_TEILNEHMER,
+    app_url: null,
+  };
+}
+
+export function memoryBeispiel(zeichen: BingoZeichen[]): MemoryLeitungApi {
+  const motive = zeichen.map((z) => ({ zeichen: z.nr, name: z.name ?? "", bild: z.bild, paarbild: null }));
+  return { lesen: lesenEinmal(memoryAnsicht()), motive: () => Promise.resolve(motive), aktion: OK, qr: QR };
 }
 
 // Spielsitzungen ---------------------------------------------------------------------------------

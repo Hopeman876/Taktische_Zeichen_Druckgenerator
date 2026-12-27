@@ -31,7 +31,8 @@ class TourenStore {
     return (Object.keys(LISTE) as TourBereich[]).filter(
       (b) =>
         (b !== "online-bingo" || !!store.info?.online_bingo) &&
-        (b !== "online-schiffe" || !!store.info?.online_schiffe),
+        (b !== "online-schiffe" || !!store.info?.online_schiffe) &&
+        (b !== "online-memory" || !!store.info?.online_memory),
     );
   }
 

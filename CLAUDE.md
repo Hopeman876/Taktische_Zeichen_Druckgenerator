@@ -25,13 +25,16 @@ crates/tz-server/ shared server parts: config, access code + sessions, SQLite (m
                   `/api/befehl` commands, downloads, security headers, `health`/`selbsttest`,
                   DB backup (`sicherung.rs`: `DATA_DIR/sicherung/`, restore from `DATA_DIR/wiederherstellen/`)
 crates/tz-web/    Druckgenerator in the browser (Docker image `...-druckgenerator-web`, port 18946),
-                  Online-Bingo / Online-Schiffe-versenken optional via `ONLINE_BINGO` / `ONLINE_SCHIFFE` (default on)
+                  Online-Bingo / Online-Schiffe-versenken / Online-Memory optional via
+                  `ONLINE_BINGO` / `ONLINE_SCHIFFE` / `ONLINE_MEMORY` (default on)
 crates/tz-spiele/ standalone games server (image `taktische-zeichen-spiele`, port 18947): games as PDF,
                   character sets (`sets.rs`), Online-Bingo always (code in tz-server `bingo.rs`, `db_bingo.rs`);
                   only an allowlist of `/api/befehl` commands; UI `app/spiele.html` -> `src/spiele/`,
                   Bingo pages `app/src/bingo/` (route `/bingo#l=`/`#t=`, no access code);
                   Online-Schiffe-versenken (`schiffe.rs`, `db_schiffe.rs`, pages `app/src/schiffe/`, route `/schiffe`)
-                  shares sessions/participants/overview with Bingo (`spielart` column)
+                  shares sessions/participants/overview with Bingo (`spielart` column);
+                  Online-Memory (`partie.rs` rules, `memory.rs`, `db_memory.rs`, pages `app/src/memory/`, route `/memory`)
+                  too; permanent pictures per sign in `paarbilder.rs` / `lib/paarbilder.svelte.ts`
 app/src/          UI (Svelte 5 runes): lib/store.svelte.ts (state), lib/api.ts, lib/types.ts
                   runs in Tauri AND in the browser: lib/api.ts switches invoke/fetch (`istWeb`,
                   `istSpieleServer`), lib/plattform.ts wraps file dialogs vs. download/upload;

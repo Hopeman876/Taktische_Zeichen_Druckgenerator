@@ -11,7 +11,7 @@ use crate::db::{Db, DbErgebnis};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sitzung {
     pub id: String,
-    /// `bingo` oder `schiffe` (gemeinsame Sitzungstabelle aller Online-Spiele).
+    /// `bingo`, `schiffe` oder `memory` (gemeinsame Sitzungstabelle aller Online-Spiele).
     pub spielart: String,
     pub modus: String,
     /// Frei waehlbare Bezeichnung fuer die Uebersicht (leer = keine).
@@ -45,7 +45,7 @@ pub struct Teilnehmer {
     pub aktiv: bool,
     /// Ein anderes Geraet moechte diesen Namen uebernehmen (wartet auf die Leitung).
     pub uebernahme: bool,
-    /// Schiffe versenken: Team 0 oder 1 (Bingo: immer 0).
+    /// Schiffe versenken und Memory: Team 0 oder 1 (Bingo: immer 0).
     pub team: u8,
 }
 
@@ -262,9 +262,11 @@ pub trait BingoDb {
                 "SELECT s.id, s.bezeichnung, s.modus, s.angelegt, s.aktiv,
                     (SELECT COUNT(*) FROM bingo_teilnehmer t WHERE t.sitzung_id = s.id),
                     (SELECT COALESCE(MAX(r.nr), 0) FROM bingo_runde r WHERE r.sitzung_id = s.id)
-                        + (SELECT COALESCE(MAX(r.nr), 0) FROM schiffe_runde r WHERE r.sitzung_id = s.id),
+                        + (SELECT COALESCE(MAX(r.nr), 0) FROM schiffe_runde r WHERE r.sitzung_id = s.id)
+                        + (SELECT COALESCE(MAX(r.nr), 0) FROM memory_runde r WHERE r.sitzung_id = s.id),
                     EXISTS (SELECT 1 FROM bingo_runde r WHERE r.sitzung_id = s.id AND r.laeuft = 1)
-                        OR EXISTS (SELECT 1 FROM schiffe_runde r WHERE r.sitzung_id = s.id AND r.laeuft = 1),
+                        OR EXISTS (SELECT 1 FROM schiffe_runde r WHERE r.sitzung_id = s.id AND r.laeuft = 1)
+                        OR EXISTS (SELECT 1 FROM memory_runde r WHERE r.sitzung_id = s.id AND r.laeuft = 1),
                     s.leitung_token IS NOT NULL, s.spielart
                  FROM bingo_sitzung s ORDER BY s.aktiv DESC, s.angelegt DESC",
             )?
@@ -533,6 +535,7 @@ pub(crate) mod tests {
         LEITUNG_SCHEMA,
         crate::schiffe::SCHEMA,
         crate::schiffe::SCHUETZE_SCHEMA,
+        crate::memory::SCHEMA,
     ];
 
     fn sitzung(db: &Db) -> Sitzung {

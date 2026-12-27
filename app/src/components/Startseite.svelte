@@ -83,7 +83,7 @@
 
   /** Online-Spiele gibt es nur in der Web-Version und je Spiel abschaltbar. */
   const onlineSpiele = $derived(
-    [store.info?.online_bingo ? "Bingo" : "", store.info?.online_schiffe ? "Schiffe versenken" : ""].filter(Boolean),
+    [store.info?.online_bingo ? "Bingo" : "", store.info?.online_schiffe ? "Schiffe versenken" : "", store.info?.online_memory ? "Memory" : ""].filter(Boolean),
   );
 
   const spielKarten: StartKarte[] = $derived([
@@ -111,7 +111,7 @@
       ? [
           {
             titel: "Online spielen",
-            text: `${onlineSpiele.join(" oder ")} am Handy, du leitest das Spiel.`,
+            text: `${new Intl.ListFormat("de", { type: "disjunction" }).format(onlineSpiele)} am Handy, du leitest das Spiel.`,
             bild: bildOnline,
             bildDunkel: bildOnlineDunkel,
             aktion: onlineSpielen,
