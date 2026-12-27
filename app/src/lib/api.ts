@@ -56,7 +56,10 @@ interface FehlerAntwort {
   fehler?: string;
 }
 
-async function webAnfrage<T>(methode: "GET" | "POST" | "DELETE", pfad: string, body?: unknown): Promise<T> {
+/** 401 unter diesen Pfaden heisst: Die Anmeldung ist abgelaufen. */
+const ABMELDE_PFADE = ["/api/befehl/", "/api/spiele/", "/api/memory/"];
+
+export async function webAnfrage<T>(methode: "GET" | "POST" | "DELETE", pfad: string, body?: unknown): Promise<T> {
   const antwort = await fetch(pfad, {
     method: methode,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
@@ -66,7 +69,7 @@ async function webAnfrage<T>(methode: "GET" | "POST" | "DELETE", pfad: string, b
   const text = await antwort.text();
   const daten: unknown = text ? JSON.parse(text) : null;
   if (!antwort.ok) {
-    if (antwort.status === 401 && (pfad.startsWith("/api/befehl/") || pfad.startsWith("/api/spiele/"))) beiAbmeldung();
+    if (antwort.status === 401 && ABMELDE_PFADE.some((p) => pfad.startsWith(p))) beiAbmeldung();
     throw (daten as FehlerAntwort | null)?.fehler ?? `Fehler ${antwort.status}`;
   }
   return daten as T;

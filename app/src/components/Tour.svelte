@@ -7,9 +7,10 @@
   import { tourBeispiele } from "../lib/tourBeispiele";
   import { beispieleEinsetzen } from "../lib/tourVorbereitung";
   import BingoSitzungen from "./BingoSitzungen.svelte";
-  import { beispielZeichen, bingoBeispiel, schiffeBeispiel, sitzungenBeispiel } from "../lib/tourBeispielSeiten";
+  import { beispielZeichen, bingoBeispiel, memoryBeispiel, schiffeBeispiel, sitzungenBeispiel } from "../lib/tourBeispielSeiten";
   import type { BingoZeichen } from "../lib/bingo";
   import BingoLeitung from "../bingo/BingoLeitung.svelte";
+  import MemoryLeitung from "../memory/MemoryLeitung.svelte";
   import SchiffeLeitung from "../schiffe/SchiffeLeitung.svelte";
 
   let {
@@ -30,13 +31,15 @@
   const startSchmal = window.innerWidth <= SCHMAL_PX;
   const onlineBingo = store.info?.online_bingo ?? false;
   const onlineSchiffe = store.info?.online_schiffe ?? false;
+  const onlineMemory = store.info?.online_memory ?? false;
   const liste = $derived(
     alleSchritte.filter(
       (s) =>
         (!s.nur || (s.nur === "telefon") === startSchmal) &&
         (!s.nurOnlineBingo || onlineBingo) &&
         (!s.nurOnlineSchiffe || onlineSchiffe) &&
-        (!s.nurOnlineSpiel || onlineBingo || onlineSchiffe),
+        (!s.nurOnlineMemory || onlineMemory) &&
+        (!s.nurOnlineSpiel || onlineBingo || onlineSchiffe || onlineMemory),
     ),
   );
 
@@ -113,7 +116,7 @@
     startseite: store.startseite,
     bingoFeld: store.config.spiel.bingo_feld,
   };
-  /** Zeichen mit Bildern fuer die Beispielseiten von Online-Bingo und Schiffe versenken. */
+  /** Zeichen mit Bildern fuer die Beispielseiten der Online-Spiele. */
   let seitenZeichen = $state.raw<BingoZeichen[]>([]);
   let gefuellt = false;
   let vorbei = false;
@@ -198,6 +201,8 @@
     {#key schritt.seite}
       {#if schritt.seite.startsWith("bingo")}
         <BingoLeitung token="" beispiel={bingoBeispiel(schritt.seite, seitenZeichen)} />
+      {:else if schritt.seite === "memory-runde"}
+        <MemoryLeitung token="" beispiel={memoryBeispiel(seitenZeichen)} />
       {:else}
         <SchiffeLeitung
           token=""

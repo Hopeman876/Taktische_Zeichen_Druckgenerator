@@ -49,7 +49,7 @@ pub const MIN_FELDER: usize = 4;
 /// Treffer zum Sieg, wenn beim Anlegen nichts angegeben ist.
 pub const STANDARD_ZIEL: usize = 5;
 const MAX_TEAMNAME: usize = 30;
-const STANDARD_TEAMS: [&str; 2] = ["Team 1", "Team 2"];
+pub(crate) const STANDARD_TEAMS: [&str; 2] = ["Team 1", "Team 2"];
 const ANZAHL_TEAMS: u8 = 2;
 
 /// Einstellungen, Runden und Schuesse; Teams als Spalte der gemeinsamen Teilnehmer-Tabelle.
@@ -212,7 +212,7 @@ fn einstellungen(z: &Geteilt, s: &Sitzung) -> Ergebnis<Einstellungen> {
     z.db.schiffe_einstellungen(&s.id).map_err(intern)?.ok_or_else(nicht_gefunden)
 }
 
-fn team_pruefen(team: u8) -> Ergebnis<u8> {
+pub(crate) fn team_pruefen(team: u8) -> Ergebnis<u8> {
     if team < ANZAHL_TEAMS {
         Ok(team)
     } else {
@@ -220,7 +220,7 @@ fn team_pruefen(team: u8) -> Ergebnis<u8> {
     }
 }
 
-fn teamname_pruefen(name: &str) -> Ergebnis<String> {
+pub(crate) fn teamname_pruefen(name: &str) -> Ergebnis<String> {
     let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
     let laenge = name.chars().count();
     if laenge == 0 {

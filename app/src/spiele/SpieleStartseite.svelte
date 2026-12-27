@@ -5,6 +5,8 @@
   import bildBingoOnlineDunkel from "../assets/start/bingo_online_dunkel.webp";
   import bildMemory from "../assets/start/memory.webp";
   import bildMemoryDunkel from "../assets/start/memory_dunkel.webp";
+  import bildMemoryOnline from "../assets/start/memory_online.webp";
+  import bildMemoryOnlineDunkel from "../assets/start/memory_online_dunkel.webp";
   import bildSchiffe from "../assets/start/schiffe.webp";
   import bildSchiffeDunkel from "../assets/start/schiffe_dunkel.webp";
   import bildSchiffeOnline from "../assets/start/schiffe_online.webp";
@@ -74,6 +76,13 @@
           bild: bildSchiffeOnline,
           bildDunkel: bildSchiffeOnlineDunkel,
           aktion: () => online("quiz"),
+        },
+        {
+          titel: "Online-Memory",
+          text: "Alle decken reihum Karten auf, mit Namen oder eigenen Bildern.",
+          bild: bildMemoryOnline,
+          bildDunkel: bildMemoryOnlineDunkel,
+          aktion: () => online("memory"),
         },
         {
           titel: "Spielsitzungen",

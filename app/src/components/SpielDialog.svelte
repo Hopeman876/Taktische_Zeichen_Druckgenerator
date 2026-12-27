@@ -3,11 +3,15 @@
   import { api, fehlerText, istSpieleServer, istWeb, zeichenSets, type ZeichenSet } from "../lib/api";
   import { leitungsLink, MAX_BEZEICHNUNG, MODI as BINGO_MODI, sitzungAnlegen, type BingoModus } from "../lib/bingo";
   import * as schiffe from "../lib/schiffe";
+  import * as memory from "../lib/memory";
+  import { paarbildAdresse, paarbilder } from "../lib/paarbilder.svelte";
   import HilfeMenu from "./HilfeMenu.svelte";
   import BingoSitzungen from "./BingoSitzungen.svelte";
+  import PaarbildDialog from "./PaarbildDialog.svelte";
+  import PaarbilderVerwalten from "./PaarbilderVerwalten.svelte";
   import ZeichenSetsVerwalten from "./ZeichenSetsVerwalten.svelte";
   import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
-  import { spiel, vorlagenSchluessel } from "../lib/spiel.svelte";
+  import { spiel, vorlagenSchluessel, type GewaehltesZeichen } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
   import { filtereVorlagen, SUCHE_VERZOEGERUNG_MS } from "../lib/suche";
   import type { SpielBereich, TourBereich } from "../lib/tour";
@@ -263,11 +267,16 @@
   const spielInfo = $derived(store.info?.spiele.find((s) => s.id === spiel.art));
 
   /** Touren im ?-Menue: nur, was zum geoeffneten Spiel gehoert. */
-  const ONLINE_TOUR: Partial<Record<Spielart, TourBereich>> = { bingo: "online-bingo", quiz: "online-schiffe" };
+  const ONLINE_TOUR: Partial<Record<Spielart, TourBereich>> = {
+    bingo: "online-bingo",
+    quiz: "online-schiffe",
+    memory: "online-memory",
+  };
   const hilfeBereiche = $derived<TourBereich[]>([(online ? ONLINE_TOUR[spiel.art] : undefined) ?? "spiele"]);
   const ONLINE_BESCHREIBUNG: Partial<Record<Spielart, string>> = {
     bingo: "Zeichen wählen und unten starten. Feldgröße und Joker legst du danach auf der Seite der Spielleitung fest.",
     quiz: "Zeichen wählen und unten starten. Danach treten zwei Teams am Handy gegeneinander an.",
+    memory: "Zeichen wählen, bei Bedarf Bilder hinterlegen und unten starten. Wie viele Paare ausliegen, legst du danach je Runde fest.",
   };
   const beschreibung = $derived((online ? ONLINE_BESCHREIBUNG[spiel.art] : undefined) ?? spielInfo?.beschreibung);
   const titel = $derived(`${spielInfo?.label ?? "Spiele"}${online ? " online" : ""}`);
@@ -279,11 +288,17 @@
   /** Obergrenze der Quiz-Spalten (A4 quer); der Kern prueft sie ebenfalls. */
   const QUIZ_SPALTEN_MAX = 12;
   const QUIZ_SPALTEN_STANDARD = 8;
+  /** Online-Memory: Vorschlag fuer zwei Runden mit je 8 Paaren. */
+  const MEMORY_ONLINE_ANZAHL = 16;
 
   $effect(() => {
     // Standard der Spielart (Memory: mind. 2 volle Seitenbloecke, Quiz: 1 volle Seite, Bingo: 2 x Felder) folgt den Einstellungen
     const art = spiel.art;
     const config = $state.snapshot(store.config) as DruckConfig;
+    if (online && art === "memory") {
+      if (!spiel.anzahlManuell) spiel.anzahl = MEMORY_ONLINE_ANZAHL;
+      return;
+    }
     api
       .spielRaster(art, config, 0)
       .then((r) => {
@@ -463,12 +478,17 @@
   }
 
   // ---------------------------------------------------------------------------------------------
-  // Online-Bingo und Online-Schiffe-versenken (nur Web-Version): Spielsitzung mit der Auswahl
+  // Online-Bingo, Schiffe versenken und Memory (nur Web-Version): Spielsitzung mit der Auswahl
   // anlegen, Leitung im neuen Tab
   // ---------------------------------------------------------------------------------------------
 
   /** Kleinste Karte (3 x 3 mit Joker) braucht so viele Zeichen. */
   const ONLINE_MIN_ZEICHEN = 8;
+  const ONLINE_MINDESTENS: Record<Spielart, [string, number]> = {
+    bingo: ["Online-Bingo", ONLINE_MIN_ZEICHEN],
+    quiz: ["Schiffe versenken", schiffe.MIN_FELDER],
+    memory: ["Online-Memory", memory.PAARE_MIN],
+  };
   let onlineModus = $state<BingoModus>("vor_ort");
   let onlineBezeichnung = $state("");
   let onlineLaeuft = $state(false);
@@ -480,6 +500,16 @@
   let schiffeZiel = $state(schiffe.STANDARD_ZIEL);
   const onlineBingo = $derived(online && (istSpieleServer || !!store.info?.online_bingo) && spiel.art === "bingo");
   const onlineSchiffe = $derived(online && (istSpieleServer || !!store.info?.online_schiffe) && spiel.art === "quiz");
+  const onlineMemory = $derived(online && (istSpieleServer || !!store.info?.online_memory) && spiel.art === "memory");
+  let memoryModus = $state<memory.MemoryModus>("einzeln");
+  /** Zeichen, dessen hinterlegtes Bild gerade bearbeitet wird. */
+  let bildFuer = $state<GewaehltesZeichen | null>(null);
+  let bilderOffen = $state(false);
+  const mitBild = $derived(spiel.auswahl.filter((z) => paarbilder.fuer(z.info)).length);
+  $effect(() => {
+    if (onlineMemory) paarbilder.laden().catch((e) => (exportFehler = fehlerText(e)));
+  });
+
   /** Schiffe versenken: Felder eines Blatts (Spalten x Standard-Zeilen). */
   const schiffeFelder = $derived(store.config.spiel.quiz_spalten * schiffe.STANDARD_ZEILEN);
   /** Vorschlag fuer mehrere Runden mit neu gemischten Zeichen: doppelt so viele wie Felder. */
@@ -490,12 +520,27 @@
     spiel.anzahlManuell = true;
   }
 
+  /** Legt die Spielsitzung an und liefert den Leitungslink. */
+  async function onlineAnlegen(art: Spielart, bezeichnung: string): Promise<string> {
+    const zeichen = spiel.zeichen();
+    switch (art) {
+      case "quiz":
+        return leitungsLink(
+          await schiffe.sitzungAnlegen(zeichen, bezeichnung, schiffeZiel, store.config.spiel.quiz_spalten),
+          "schiffe",
+        );
+      case "memory":
+        return leitungsLink(await memory.sitzungAnlegen(zeichen, bezeichnung, memoryModus), "memory");
+      case "bingo":
+        return leitungsLink(await sitzungAnlegen(zeichen, onlineModus, bezeichnung));
+    }
+  }
+
   async function onlineStarten(): Promise<void> {
     if (onlineLaeuft) return;
-    const istSchiffe = spiel.art === "quiz";
-    const minimum = istSchiffe ? schiffe.MIN_FELDER : ONLINE_MIN_ZEICHEN;
+    const art = spiel.art;
+    const [name, minimum] = ONLINE_MINDESTENS[art];
     if (spiel.auswahl.length < minimum) {
-      const name = istSchiffe ? "Schiffe versenken" : "Online-Bingo";
       exportFehler = `Für ${name} bitte mindestens ${minimum} Zeichen auswählen.`;
       return;
     }
@@ -504,12 +549,7 @@
     onlineLaeuft = true;
     exportFehler = null;
     try {
-      const link = istSchiffe
-        ? leitungsLink(
-            await schiffe.sitzungAnlegen(spiel.zeichen(), onlineBezeichnung.trim(), schiffeZiel, store.config.spiel.quiz_spalten),
-            "schiffe",
-          )
-        : leitungsLink(await sitzungAnlegen(spiel.zeichen(), onlineModus, onlineBezeichnung.trim()));
+      const link = await onlineAnlegen(art, onlineBezeichnung.trim());
       onlineBezeichnung = "";
       if (tab) tab.location.href = link;
       else location.href = link;
@@ -532,12 +572,16 @@
   });
 
   const aktuelleSeite = $derived(vorschau?.seiten[seite] ?? "");
+  /** Online-Memory kommt mit weniger Zeichen aus als vorgeschlagen, dann fehlt nichts. */
+  const genugOnline = $derived(onlineMemory && spiel.auswahl.length >= memory.PAARE_MIN);
   const statusText = $derived(
-    spiel.status === "zu_wenig"
-      ? `${spiel.auswahl.length} von ${spiel.anzahl} gewählt – es fehlen noch ${spiel.anzahl - spiel.auswahl.length}`
-      : spiel.status === "zu_viel"
-        ? `${spiel.auswahl.length} von ${spiel.anzahl} gewählt – ${spiel.auswahl.length - spiel.anzahl} mehr als angegeben`
-        : `${spiel.auswahl.length} von ${spiel.anzahl} gewählt`,
+    genugOnline
+      ? `${spiel.auswahl.length} gewählt`
+      : spiel.status === "zu_wenig"
+        ? `${spiel.auswahl.length} von ${spiel.anzahl} gewählt – es fehlen noch ${spiel.anzahl - spiel.auswahl.length}`
+        : spiel.status === "zu_viel"
+          ? `${spiel.auswahl.length} von ${spiel.anzahl} gewählt – ${spiel.auswahl.length - spiel.anzahl} mehr als angegeben`
+          : `${spiel.auswahl.length} von ${spiel.anzahl} gewählt`,
   );
 </script>
 
@@ -627,7 +671,7 @@
         </label>
         <button onclick={neuWuerfeln} disabled={exportLaeuft} title="Neuen Startwert auslosen (andere Karten)">Neu würfeln</button>
       {/if}
-      <span class="status" class:warn={spiel.status !== "passt"}>{statusText}</span>
+      <span class="status" class:warn={spiel.status !== "passt" && !genugOnline}>{statusText}</span>
     </div>
 
     <nav class="reiter" style:grid-template-columns="repeat({bereiche.length}, 1fr)" aria-label="Bereich">
@@ -749,6 +793,15 @@
             Bitte umbenennen.
           </div>
         {/if}
+        {#if onlineMemory}
+          <div class="leiste sets" data-tour="spiel-paarbilder">
+            <span class="muted">{mitBild} von {spiel.auswahl.length} mit Bild, sonst steht der Name auf der Karte</span>
+            <span class="spacer"></span>
+            <button class="ghost" onclick={() => (bilderOffen = true)} title="Alle dauerhaft hinterlegten Bilder ansehen und entfernen">
+              Bilder verwalten…
+            </button>
+          </div>
+        {/if}
         <div class="liste" bind:this={auswahlListe}>
           {#if spiel.auswahl.length === 0}
             <p class="muted leer">Wähle links die Zeichen aus. Der Name auf der Karte lässt sich hier korrigieren.</p>
@@ -780,6 +833,19 @@
                   disabled={exportLaeuft}
                   onkeydown={(e) => tasteZeile(e, i)}
                 />
+                {#if onlineMemory}
+                  {@const bild = paarbilder.fuer(z.info)}
+                  <button
+                    class="paarbild"
+                    class:leer={!bild}
+                    onclick={() => (bildFuer = z)}
+                    disabled={onlineLaeuft}
+                    title={bild ? "Hinterlegtes Bild ändern oder entfernen" : "Bild statt des Namens hinterlegen"}
+                    aria-label="Bild zu {z.info.name} {bild ? 'ändern' : 'hinterlegen'}"
+                  >
+                    {#if bild}<img src={paarbildAdresse(bild)} alt="" />{:else}＋ Bild{/if}
+                  </button>
+                {/if}
                 <span class="pfeile">
                   <button
                     class="ghost icon"
@@ -912,6 +978,38 @@
           </button>
         </span>
       {/if}
+      {#if onlineMemory}
+        <span class="online" data-tour="spiel-online-memory" title="Memory am Handy: ein gemeinsames Feld, alle decken reihum auf">
+          <input
+            class="online-bezeichnung"
+            type="text"
+            maxlength={MAX_BEZEICHNUNG}
+            placeholder="Bezeichnung (optional)"
+            title="Erscheint in der Übersicht der Spielsitzungen, z. B. „Ausbildungsabend 12.01.“"
+            aria-label="Bezeichnung der Spielsitzung"
+            bind:value={onlineBezeichnung}
+            disabled={onlineLaeuft}
+          />
+          <select bind:value={memoryModus} aria-label="Spielweise für Online-Memory" disabled={onlineLaeuft}>
+            {#each memory.MODI as m (m.id)}<option value={m.id} title={m.text}>{m.label}</option>{/each}
+          </select>
+          <button
+            class="primary"
+            onclick={onlineStarten}
+            disabled={exportLaeuft || onlineLaeuft || spiel.auswahl.length === 0}
+            data-tour="spiel-memory-start"
+          >
+            Online spielen…
+          </button>
+          <button
+            onclick={() => (sitzungenOffen = true)}
+            title="Alle Spielsitzungen anzeigen, öffnen und löschen"
+            data-tour="spiel-sitzungen"
+          >
+            Sitzungen…
+          </button>
+        </span>
+      {/if}
       {#if onlineBingo}
         <span class="online" data-tour="spiel-online" title="Bingo am Handy: ein Link für alle, Karten nach Bestätigung der Spielleitung">
           <input
@@ -965,6 +1063,16 @@
 
 {#if setsVerwaltenOffen}
   <ZeichenSetsVerwalten schliessen={() => (setsVerwaltenOffen = false)} geaendert={setsGeaendert} />
+{/if}
+{#if bildFuer}
+  <PaarbildDialog
+    info={bildFuer.info}
+    name={bildFuer.name.trim() || bildFuer.info.name.replace(/_/g, " ")}
+    schliessen={() => (bildFuer = null)}
+  />
+{/if}
+{#if bilderOffen}
+  <PaarbilderVerwalten schliessen={() => (bilderOffen = false)} />
 {/if}
 {#if sitzungenOffen}
   <BingoSitzungen schliessen={() => (sitzungenOffen = false)} />
@@ -1185,6 +1293,24 @@
     font-size: 9px;
     line-height: 1;
     padding: 1px 4px;
+  }
+  .paarbild {
+    flex: none;
+    width: 64px;
+    height: 40px;
+    padding: 2px;
+    font-size: 12px;
+    background: #fff;
+  }
+  .paarbild.leer {
+    background: none;
+    border-style: dashed;
+  }
+  .paarbild img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
   }
   .mini-klein {
     flex: none;

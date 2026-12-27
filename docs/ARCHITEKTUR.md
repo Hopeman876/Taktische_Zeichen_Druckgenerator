@@ -317,3 +317,14 @@ werden nacheinander **Runden** gespielt.
   „Öffnen“ einzeln. Die Bezeichnung (Schema `BEZEICHNUNG_SCHEMA`) setzt die Leitung per Aktion
   `bezeichnung`. Der Browser merkt sich geöffnete Leitungs-Tokens zusätzlich in `localStorage`
   (`tzdg-bingo-leitung`, je Sitzungs-Kennung).
+
+### Online-Memory (`crates/tz-server/src/partie.rs`, `memory.rs`, `db_memory.rs`, `paarbilder.rs`, `app/src/memory/`)
+
+- **Regeln** ohne Datenbank und Netz in `partie.rs`. Sitzungen, Teilnehmer, Links und Übersicht sind die
+  des Online-Bingos (`spielart = 'memory'`).
+- **Verdeckte Karten:** Der Server liefert zu ihnen nur „verdeckt“, nie den Inhalt, auch nicht an die Leitung.
+- **Hinterlegte Bilder** (`paarbilder.rs`): Schlüssel ist der Pfad der Vorlage relativ zum Vorlagenordner,
+  gespeichert in der Datenbank (damit in der Sicherung). Neu als JPEG kodiert (ohne Metadaten) in zwei
+  Größen: 1200 px (rund 100 mm bei 300 DPI, Reserve für den Druck) und 512 px für das Spiel.
+  Verwalten nur mit Zugangscode; Mitspieler erhalten nur die Bilder ihrer Runde.
+- **Runde:** kopiert ihre Bilder beim Start. Spätere Änderungen wirken erst ab der nächsten Runde.

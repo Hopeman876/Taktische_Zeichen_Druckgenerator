@@ -153,11 +153,11 @@ export function tokenAusAdresse(): { art: "leitung" | "teilnahme"; token: string
 }
 
 /** Online-Spiele mit Spielsitzung (gemeinsame Uebersicht). */
-export type OnlineSpiel = "bingo" | "schiffe";
+export type OnlineSpiel = "bingo" | "schiffe" | "memory";
 
-/** Seite des Online-Spiels (`/bingo` bzw. `/schiffe`). */
+/** Seite des Online-Spiels (`/bingo`, `/schiffe` oder `/memory`). */
 export function spielPfad(spiel: OnlineSpiel): string {
-  return spiel === "schiffe" ? "/schiffe" : "/bingo";
+  return `/${spiel}`;
 }
 
 export function leitungsLink(token: string, spiel: OnlineSpiel = "bingo"): string {
@@ -254,8 +254,8 @@ export interface SitzungInfo {
   id: string;
   spielart: OnlineSpiel;
   bezeichnung: string;
-  /** Nur Bingo (Schiffe versenken: leer). */
-  modus: BingoModus | "";
+  /** Bingo und Memory (Schiffe versenken: leer). */
+  modus: string;
   angelegt: number;
   /** Letzte Aktivitaet. */
   aktiv: number;

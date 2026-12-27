@@ -120,6 +120,8 @@ pub struct AppInfo {
     pub online_bingo: bool,
     /// Bietet der Server Online-Schiffe-versenken an? (Desktop-App: nie)
     pub online_schiffe: bool,
+    /// Bietet der Server Online-Memory an? (Desktop-App: nie)
+    pub online_memory: bool,
     /// Vorgaben und Grenzen der Uebersichtsblaetter fuer Sortierkoffer.
     pub uebersicht: UebersichtInfo,
 }
@@ -149,6 +151,7 @@ pub fn app_info(plattform: Plattform, ordner: Ordner) -> AppInfo {
         standard_oberflaeche: Oberflaeche::default(),
         online_bingo: false,
         online_schiffe: false,
+        online_memory: false,
         uebersicht: UebersichtInfo::neu(),
     }
 }

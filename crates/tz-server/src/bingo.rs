@@ -68,7 +68,7 @@ impl Staende {
         Some(map.entry(id.to_string()).or_insert_with(|| watch::channel(start).0).subscribe())
     }
 
-    fn melden(&self, id: &str) {
+    pub(crate) fn melden(&self, id: &str) {
         if let Ok(map) = self.0.lock() {
             if let Some(s) = map.get(id) {
                 s.send_modify(|n| *n += 1);

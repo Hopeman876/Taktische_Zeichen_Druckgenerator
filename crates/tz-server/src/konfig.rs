@@ -37,6 +37,8 @@ pub struct Konfig {
     /// Online-Schiffe-versenken anbieten (`ONLINE_SCHIFFE`, Standard an). Der Spiele-Server bietet
     /// es immer an.
     pub online_schiffe: bool,
+    /// Online-Memory anbieten (`ONLINE_MEMORY`, Standard an). Der Spiele-Server bietet es immer an.
+    pub online_memory: bool,
     /// Abstand der Datenbank-Sicherungen in Stunden (`SICHERUNG_STUNDEN`, 0 = aus).
     pub sicherung_stunden: u64,
 }
@@ -109,6 +111,7 @@ impl Konfig {
             app_url: app_url()?,
             online_bingo: schalter("ONLINE_BINGO", true)?,
             online_schiffe: schalter("ONLINE_SCHIFFE", true)?,
+            online_memory: schalter("ONLINE_MEMORY", true)?,
             sicherung_stunden: zahl("SICHERUNG_STUNDEN", STANDARD_SICHERUNG_STUNDEN)?,
         })
     }

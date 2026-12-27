@@ -128,12 +128,18 @@
   /** Online-Spiel, fuer das der Spiele-Dialog ueber „Online spielen“ geoeffnet wurde. */
   let onlineArt = $state<Spielart | null>(null);
 
+  const ONLINE_BEREICHE: Record<Spielart, TourBereich> = {
+    bingo: "online-bingo",
+    quiz: "online-schiffe",
+    memory: "online-memory",
+  };
+
   /** Bereich, in dem man gerade ist; `null` = keiner mit Tour (oder noch nicht bereit). */
   const bereich = $derived.by((): TourBereich | null => {
     if (!angemeldet || splash || !store.einstellungen || store.rueckfrage) return null;
     if (dialog === "einstellungen" || dialog === "export") return dialog;
     if (dialog === "spiel") {
-      if (onlineArt) return onlineArt === "bingo" ? "online-bingo" : "online-schiffe";
+      if (onlineArt) return ONLINE_BEREICHE[onlineArt];
       return "spiele";
     }
     if (dialog) return null;
@@ -146,7 +152,7 @@
 
   /** Spiele-Dialog fuer ein Online-Spiel (eine laufende Tour bestimmt es selbst). */
   const spielOnline = $derived(
-    touren.aktiv ? touren.aktiv === "online-bingo" || touren.aktiv === "online-schiffe" : onlineArt !== null,
+    touren.aktiv ? Object.values(ONLINE_BEREICHE).includes(touren.aktiv) : onlineArt !== null,
   );
 
   /** Eine laufende Tour bestimmt, ob der Bereich „Sortierkoffer beschriften“ zu sehen ist. */
@@ -333,16 +339,19 @@
   }
 
   async function startOnline(): Promise<void> {
-    let art: Spielart = store.info?.online_bingo ? "bingo" : "quiz";
-    if (store.info?.online_bingo && store.info.online_schiffe) {
+    const spiele: { id: Spielart; label: string }[] = [];
+    if (store.info?.online_bingo) spiele.push({ id: "bingo", label: "Bingo" });
+    if (store.info?.online_schiffe) spiele.push({ id: "quiz", label: "Schiffe versenken" });
+    if (store.info?.online_memory) spiele.push({ id: "memory", label: "Memory" });
+    let art: Spielart | undefined = spiele[0]?.id;
+    if (spiele.length > 1) {
       const antwort = await store.fragen("Online spielen", "Welches Spiel möchtest du leiten? Danach wählst du die Zeichen aus und klickst unten auf „Online spielen…“.", [
         { id: "abbrechen", label: "Abbrechen" },
-        { id: "bingo", label: "Bingo" },
-        { id: "quiz", label: "Schiffe versenken" },
+        ...spiele,
       ]);
-      if (antwort !== "bingo" && antwort !== "quiz") return;
-      art = antwort;
+      art = spiele.find((s) => s.id === antwort)?.id;
     }
+    if (art === undefined) return;
     onlineArt = art;
     startSpiel(art);
   }

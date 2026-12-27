@@ -1,7 +1,7 @@
 //! Web-Server des Taktische Zeichen Druckgenerators: dieselbe Oberflaeche wie die Desktop-App,
 //! im Browser, fuer den Betrieb in einem Container (Docker, Dockhand auf der Synology).
-//! Online-Bingo und Online-Schiffe-versenken lassen sich mit `ONLINE_BINGO=false` bzw.
-//! `ONLINE_SCHIFFE=false` abschalten (z. B. wenn dafuer der eigenstaendige Spiele-Server
+//! Online-Bingo, Online-Schiffe-versenken und Online-Memory lassen sich mit `ONLINE_BINGO=false`,
+//! `ONLINE_SCHIFFE=false` bzw. `ONLINE_MEMORY=false` abschalten (z. B. wenn dafuer der eigenstaendige Spiele-Server
 //! `tz-spiele` laeuft).
 //!
 //! ```text
@@ -16,7 +16,7 @@ use axum::Router;
 use tz_server::db::SITZUNG_SCHEMA;
 use tz_server::server::{self, Programm};
 use tz_server::Geteilt;
-use tz_server::{bingo, schiffe};
+use tz_server::{bingo, memory, paarbilder, schiffe};
 
 /// Schema 2 enthielt bis Dezember 2026 Online-Bingo (jetzt im Spiele-Server): leerer Schritt,
 /// damit bestehende Datenbanken ihren Stand behalten.
@@ -41,6 +41,7 @@ const MIGRATIONEN: &[&str] = &[
     bingo::LEITUNG_SCHEMA,
     schiffe::SCHEMA,
     schiffe::SCHUETZE_SCHEMA,
+    memory::SCHEMA,
 ];
 
 fn router(z: Arc<tz_server::Basis>) -> Router {
@@ -56,8 +57,13 @@ fn router(z: Arc<tz_server::Basis>) -> Router {
         geschuetzt = geschuetzt.merge(g);
         oeffentlich = oeffentlich.merge(o);
     }
+    if z.konfig.online_memory {
+        let (g, o) = memory::routen(z.clone());
+        geschuetzt = geschuetzt.merge(g).merge(paarbilder::routen(z.clone()));
+        oeffentlich = oeffentlich.merge(o);
+    }
     // Gemeinsame Sitzungs-Uebersicht, sobald eines der Online-Spiele angeboten wird
-    if z.konfig.online_bingo || z.konfig.online_schiffe {
+    if z.konfig.online_bingo || z.konfig.online_schiffe || z.konfig.online_memory {
         geschuetzt = geschuetzt.merge(bingo::sitzungen_routen(z.clone()));
     }
     server::router(z, None, geschuetzt, oeffentlich, "index.html")
@@ -104,6 +110,15 @@ mod tests {
     }
 
     fn testserver_spiele(dir: &std::path::Path, online_bingo: bool, online_schiffe: bool) -> Router {
+        testserver_alle(dir, online_bingo, online_schiffe, false)
+    }
+
+    fn testserver_alle(
+        dir: &std::path::Path,
+        online_bingo: bool,
+        online_schiffe: bool,
+        online_memory: bool,
+    ) -> Router {
         let vorlagen = dir.join("vorlagen");
         std::fs::create_dir_all(&vorlagen).unwrap();
         std::fs::write(
@@ -125,6 +140,7 @@ mod tests {
             app_url: None,
             online_bingo,
             online_schiffe,
+            online_memory,
             sicherung_stunden: 0,
         };
         std::fs::create_dir_all(konfig.exporte()).unwrap();
@@ -192,6 +208,23 @@ mod tests {
         let ohne = testserver_spiele(&dir.path().join("ohne"), true, false);
         let r = anfrage(&ohne, "GET", "/api/schiffe/leitung", None, "").await;
         assert!(text(r).await.contains("Unbekannte Adresse"), "ONLINE_SCHIFFE=false: keine Schiffe-Routen");
+    }
+
+    #[tokio::test]
+    async fn online_memory_per_schalter() {
+        let dir = tempfile::tempdir().unwrap();
+        let nur = testserver_alle(&dir.path().join("nur"), false, false, true);
+        let r = anfrage(&nur, "GET", "/api/memory/leitung", None, "").await;
+        assert!(text(r).await.contains("Spielsitzung"), "Memory-Route vorhanden, nur ohne gueltiges Token");
+        for pfad in ["/api/memory/bilder", "/api/bingo/sitzungen"] {
+            let r = anfrage(&nur, "GET", pfad, None, "").await;
+            assert_eq!(r.status(), StatusCode::UNAUTHORIZED, "{pfad} braucht die Anmeldung");
+        }
+        let ohne = testserver_spiele(&dir.path().join("ohne"), true, true);
+        for pfad in ["/api/memory/leitung", "/api/memory/bilder"] {
+            let r = anfrage(&ohne, "GET", pfad, None, "").await;
+            assert!(text(r).await.contains("Unbekannte Adresse"), "ONLINE_MEMORY=false: {pfad} fehlt");
+        }
     }
 
     #[test]

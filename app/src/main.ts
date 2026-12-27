@@ -2,6 +2,7 @@ import { mount } from "svelte";
 import "./app.css";
 import App from "./App.svelte";
 import BingoSeite from "./bingo/BingoSeite.svelte";
+import MemorySeite from "./memory/MemorySeite.svelte";
 import SchiffeSeite from "./schiffe/SchiffeSeite.svelte";
 import { istWeb } from "./lib/api";
 
@@ -16,10 +17,11 @@ if (!istWeb) {
   });
 }
 
-// Online-Bingo (/bingo) und Online-Schiffe-versenken (/schiffe) brauchen keinen Zugangscode und
-// laden die Druckgenerator-Oberflaeche nicht.
+// Online-Bingo (/bingo), Online-Schiffe-versenken (/schiffe) und Online-Memory (/memory) brauchen
+// keinen Zugangscode und laden die Druckgenerator-Oberflaeche nicht.
 const pfad = istWeb ? location.pathname.replace(/\/+$/, "") : "";
-const seite = pfad === "/bingo" ? BingoSeite : pfad === "/schiffe" ? SchiffeSeite : App;
+const ONLINE_SEITEN = { "/bingo": BingoSeite, "/schiffe": SchiffeSeite, "/memory": MemorySeite };
+const seite = pfad in ONLINE_SEITEN ? ONLINE_SEITEN[pfad as keyof typeof ONLINE_SEITEN] : App;
 const app = mount(seite, { target: document.getElementById("app")! });
 
 export default app;

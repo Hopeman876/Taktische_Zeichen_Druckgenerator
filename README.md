@@ -25,7 +25,7 @@
   <tr>
     <td>Windows 10/11, portabel ohne Installation</td>
     <td>Der Druckgenerator im Browser, als Docker-Container auf deiner NAS oder deinem Server – auch am Telefon</td>
-    <td>Memory, Schiffe versenken und Bingo zum Drucken plus <b>Online-Bingo und Online-Schiffe-versenken am Handy</b>, als eigenständiger Docker-Container</td>
+    <td>Memory, Schiffe versenken und Bingo zum Drucken plus <b>Online-Bingo, Online-Schiffe-versenken und Online-Memory am Handy</b>, als eigenständiger Docker-Container</td>
   </tr>
   <tr>
     <td><a href="docs/handbuch/pc-app.md">Handbuch</a> · <a href="#download-und-start">Download</a></td>
@@ -211,7 +211,7 @@ Zusätzlich zur Windows-App gibt es zwei **Container**, z. B. für eine Synology
 
 | | Druckgenerator (Web) | Spiele-Server |
 |---|---|---|
-| Wofür | Zeichen drucken wie in der Desktop-App, im Browser; wahlweise mit Online-Bingo und Online-Schiffe-versenken | Memory, Schiffe versenken und Bingo als PDF und **Online-Spiele am Handy** – eigenständig |
+| Wofür | Zeichen drucken wie in der Desktop-App, im Browser; wahlweise mit Online-Bingo, Online-Schiffe-versenken und Online-Memory | Memory, Schiffe versenken und Bingo als PDF und **Online-Spiele am Handy** – eigenständig |
 | Image | `ghcr.io/hopeman876/taktische-zeichen-druckgenerator-web` | `ghcr.io/hopeman876/taktische-zeichen-spiele` |
 | Port | 18946 | 18947 |
 | Vorlagen | dein kompletter Vorlagenordner | ein eigener, kleiner Ordner nur für die Spiele |

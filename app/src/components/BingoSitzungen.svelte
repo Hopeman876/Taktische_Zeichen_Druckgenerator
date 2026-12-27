@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Uebersicht der Spielsitzungen aller Online-Spiele (Bingo, Schiffe versenken; mit Zugangscode):
+  // Uebersicht der Spielsitzungen aller Online-Spiele (Bingo, Schiffe versenken, Memory; mit Zugangscode):
   // anzeigen, gezielt loeschen und als Leitung oeffnen - auf jedem Geraet, sofern der Server oder
   // dieser Browser den Link kennt.
   import {
@@ -14,6 +14,7 @@
     type SitzungInfo,
     type SitzungsUebersicht,
   } from "../lib/bingo";
+  import { MODI as MEMORY_MODI } from "../lib/memory";
   import { store } from "../lib/store.svelte";
 
   let {
@@ -54,9 +55,10 @@
     return new Date(sekunden * MS_JE_SEKUNDE).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
   }
 
-  /** Spiel und (beim Bingo) Modus, z. B. „Bingo · Vor Ort“. */
+  /** Spiel und (Bingo, Memory) Modus, z. B. „Bingo · Vor Ort“. */
   function spielLabel(s: SitzungInfo): string {
     if (s.spielart === "schiffe") return "Schiffe versenken";
+    if (s.spielart === "memory") return `Memory · ${MEMORY_MODI.find((m) => m.id === s.modus)?.label ?? s.modus}`;
     return `Bingo · ${MODI.find((m) => m.id === s.modus)?.label ?? s.modus}`;
   }
 

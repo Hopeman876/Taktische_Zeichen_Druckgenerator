@@ -257,6 +257,8 @@ export interface AppInfo {
   online_bingo: boolean;
   /** Bietet der Server Online-Schiffe-versenken an? (Desktop-App: nie) */
   online_schiffe: boolean;
+  /** Bietet der Server Online-Memory an? (Desktop-App: nie) */
+  online_memory: boolean;
   /** Vorgaben und Grenzen der Uebersichtsblaetter fuer Sortierkoffer. */
   uebersicht: UebersichtInfo;
 }

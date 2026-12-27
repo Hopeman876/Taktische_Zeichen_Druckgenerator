@@ -34,6 +34,8 @@ export interface TourSchritt {
   nurOnlineBingo?: boolean;
   /** Schritt nur zeigen, wenn Online-Schiffe-versenken verfuegbar ist (Web-Version mit ONLINE_SCHIFFE). */
   nurOnlineSchiffe?: boolean;
+  /** Schritt nur zeigen, wenn Online-Memory verfuegbar ist (Web-Version mit ONLINE_MEMORY). */
+  nurOnlineMemory?: boolean;
   /** Schritt nur zeigen, wenn mindestens ein Online-Spiel verfuegbar ist. */
   nurOnlineSpiel?: boolean;
 }
@@ -189,12 +191,51 @@ const SCHIFFE_ONLINE: OnlineSchritt[] = ([
   },
 ] satisfies OnlineSchritt[]).map((s) => ({ ...s, spielart: "quiz", nurOnlineSchiffe: true }));
 
+const MEMORY_ONLINE: OnlineSchritt[] = ([
+  {
+    kurz: "Bilder statt Namen",
+    ziel: "spiel-paarbilder",
+    bereich: "auswahl",
+    text:
+      "Zu jedem Paar gehören das Zeichen und sein Name. Über „＋ Bild“ hinterlegst du statt des Namens ein Bild, " +
+      "z. B. ein Foto des echten Fahrzeugs. Es bleibt gespeichert und ist bei jedem weiteren Spiel wieder da.",
+  },
+  {
+    kurz: "Online-Memory",
+    ziel: "spiel-online-memory",
+    text:
+      "Jeder für sich: Alle decken reihum Karten auf. Zwei Teams: Die Teams wechseln sich ab. Die Bezeichnung ist " +
+      "freiwillig und erscheint in der Übersicht der Spielsitzungen.",
+  },
+  {
+    kurz: "Online-Memory: Starten",
+    ziel: "spiel-memory-start",
+    text:
+      "„Online spielen…“ öffnet die Seite der Spielleitung. Ihre Adresse ist dein Leitungs-Link: als " +
+      "Lesezeichen speichern und nicht weitergeben.",
+  },
+  {
+    kurz: "Online-Memory: Mitspieler",
+    ziel: "memory-teilnahme",
+    seite: "memory-runde",
+    text: "Zeig den QR-Code oder gib den Teilnahme-Link weiter. Jeder tritt am Handy mit seinem Namen bei, ohne Zugangscode.",
+  },
+  {
+    kurz: "Online-Memory: Runde",
+    ziel: "memory-runde",
+    seite: "memory-runde",
+    text:
+      "Alle sehen dasselbe Feld. Wer ein Paar findet, ist noch einmal dran. Sonst werden die Karten nach ein paar " +
+      "Sekunden wieder verdeckt. „Groß anzeigen“ ist für den Beamer. Karten kannst du auch selbst aufdecken.",
+  },
+] satisfies OnlineSchritt[]).map((s) => ({ ...s, spielart: "memory", nurOnlineMemory: true }));
+
 const SPIEL_SITZUNGEN: Omit<TourSchritt, "titel"> = {
   ziel: "sitzungen-liste",
   seite: "sitzungen",
   nurOnlineSpiel: true,
   text:
-    "„Sitzungen…“ listet alle Spielsitzungen von Online-Bingo und Schiffe versenken. Mit „Öffnen“ " +
+    "„Sitzungen…“ listet alle Spielsitzungen von Online-Bingo, Schiffe versenken und Memory. Mit „Öffnen“ " +
     "übernimmst du die Spielleitung auf diesem Gerät, auch wenn die Sitzung auf einem anderen angelegt " +
     "wurde. „Löschen“ beendet eine Sitzung samt Teilnehmern und Runden.",
 };
@@ -208,7 +249,8 @@ export type TourBereich =
   | "export"
   | "spiele"
   | "online-bingo"
-  | "online-schiffe";
+  | "online-schiffe"
+  | "online-memory";
 
 const HILFE_SCHRITT: TourSchritt = {
   ziel: "hilfe",
@@ -471,6 +513,7 @@ export const TOUREN: Touren = {
   spiele: { name: "Spiele drucken", schritte: SPIELE_SCHRITTE },
   "online-bingo": { name: "Online-Bingo", schritte: onlineTour("bingo", BINGO_ONLINE) },
   "online-schiffe": { name: "Schiffe versenken online", schritte: onlineTour("quiz", SCHIFFE_ONLINE) },
+  "online-memory": { name: "Online-Memory", schritte: onlineTour("memory", MEMORY_ONLINE) },
 };
 
 // Spiele-Server: Der Spiele-Dialog ist dort die ganze Seite ----------------------------------
@@ -545,5 +588,6 @@ export const SPIELE_SERVER_TOUREN: Touren = {
   spiele: { name: "Spiele drucken", schritte: SERVER_SPIELE_SCHRITTE },
   "online-bingo": { name: "Online-Bingo", schritte: serverOnlineTour("bingo", BINGO_ONLINE) },
   "online-schiffe": { name: "Schiffe versenken online", schritte: serverOnlineTour("quiz", SCHIFFE_ONLINE) },
+  "online-memory": { name: "Online-Memory", schritte: serverOnlineTour("memory", MEMORY_ONLINE) },
   einstellungen: { name: "Einstellungen", schritte: SERVER_EINSTELLUNGEN_SCHRITTE },
 };

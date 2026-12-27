@@ -74,7 +74,7 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
 ## Später
 
 - [x] Online-Schiffe-versenken (zwei Teams, Spielleitung entscheidet; gemeinsame Sitzungen mit Online-Bingo)
-- [ ] Weitere Online-Spiele im Spiele-Server (Memory) – Datenmodell hat eine Spielart je Sitzung
+- [x] Online-Memory (reihum oder zwei Teams, dauerhaft hinterlegte Bilder statt der Namen)
 
 - [ ] Excel/CSV-Import für Massenaufträge (`calamine`)
 - [ ] Import alter Python-Sessions (vorerst nicht benötigt)
