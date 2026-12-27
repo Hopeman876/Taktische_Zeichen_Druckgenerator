@@ -2,6 +2,7 @@
   // Seite der Mitspieler: mit Namen beitreten, reihum Karten auf dem gemeinsamen Feld aufdecken.
   // Fuer das Handy gebaut.
   import { onDestroy } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import { fehlerText, folgen } from "../lib/bingo";
   import { motiveNachNummer, spielerApi, teamFarbe, type Motive, type SpielerAnsicht } from "../lib/memory";
   import Aufgedeckt from "./Aufgedeckt.svelte";
@@ -10,6 +11,11 @@
   import Spielfeld from "./Spielfeld.svelte";
 
   let { token }: { token: string } = $props();
+
+  /** Platz fuer eine Zeile Rangliste unter dem Feld. */
+  const RANGLISTE_PX = 46;
+  /** Handy quer: Kasten und Rangliste neben statt ueber und unter dem Feld (wie im CSS). */
+  const quer = new MediaQuery("(orientation: landscape) and (max-height: 600px)");
 
   const TEAMS: (0 | 1)[] = [0, 1];
 
@@ -143,12 +149,18 @@
     {#if ich.partei === null}
       <div class="hinweis">Diese Runde läuft schon. Du spielst ab der nächsten mit und kannst bis dahin zuschauen.</div>
     {/if}
-    <Aufgedeckt {runde} {motive} ichPartei={ich.partei} />
-    {#if hinweis}<div class="hinweis fehler">{hinweis}</div>{/if}
-    <Spielfeld {runde} {motive} waehlbar={ichDran && !laeuft} {aufdecken} />
-    <Rangliste {runde} ichPartei={ich.partei} />
-    <Gefunden {runde} {motive} />
-    {#if !runde.laeuft}<p class="muted">Warte auf die nächste Runde.</p>{/if}
+    <div class="spiel">
+      <div class="oben">
+        <Aufgedeckt {runde} {motive} ichPartei={ich.partei} />
+        {#if hinweis}<div class="hinweis fehler">{hinweis}</div>{/if}
+      </div>
+      <Spielfeld {runde} {motive} waehlbar={ichDran && !laeuft} {aufdecken} darunter={quer.current ? 0 : RANGLISTE_PX} />
+      <div class="unten">
+        <Rangliste {runde} ichPartei={ich.partei} />
+        <Gefunden {runde} {motive} />
+        {#if !runde.laeuft}<p class="muted">Warte auf die nächste Runde.</p>{/if}
+      </div>
+    </div>
   {/if}
 </main>
 
@@ -160,6 +172,33 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+  }
+  .spiel,
+  .oben,
+  .unten {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  @media (orientation: landscape) and (max-height: 600px) {
+    .seite {
+      max-width: none;
+    }
+    .spiel {
+      display: grid;
+      grid-template: "feld oben" auto "feld unten" 1fr / minmax(0, 3fr) minmax(0, 2fr);
+      --karte: clamp(60px, 11vw, 100px);
+    }
+    .oben {
+      grid-area: oben;
+    }
+    .unten {
+      grid-area: unten;
+    }
+    .spiel > :global(.rahmen) {
+      grid-area: feld;
+    }
   }
   header {
     display: flex;

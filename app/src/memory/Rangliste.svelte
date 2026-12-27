@@ -43,6 +43,12 @@
   .name {
     overflow-wrap: anywhere;
   }
+  /* Zweistellige Zahlen sollen die Zeile nicht umbrechen */
+  li strong {
+    min-width: 2ch;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
   .dran {
     border-color: var(--farbe);
     background: color-mix(in srgb, var(--farbe) 16%, var(--panel));
