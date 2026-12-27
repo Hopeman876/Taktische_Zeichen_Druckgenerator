@@ -1,21 +1,21 @@
 <script lang="ts">
   // Spiele-Server: Anmeldung der Spielleitung, danach die Startseite und der Spiele-Dialog als ganze Seite
-  // (Memory, Schiffe versenken, Bingo als PDF; Online-Bingo, Online-Schiffe-versenken und Online-Memory), dazu die Einstellungen der Spiele.
+  // (Memory, Schiffe versenken, Bingo als PDF; Online-Bingo, Online-Schiffe-versenken und Online-Memory).
   import logo from "../../src-tauri/icons/Logo.png";
   import Anmeldung from "../components/Anmeldung.svelte";
   import BingoSitzungen from "../components/BingoSitzungen.svelte";
   import HilfeMenu from "../components/HilfeMenu.svelte";
   import Rueckfrage from "../components/Rueckfrage.svelte";
+  import SchriftenDialog from "../components/SchriftenDialog.svelte";
   import SpielDialog from "../components/SpielDialog.svelte";
   import Tour from "../components/Tour.svelte";
   import UeberDialog from "../components/UeberDialog.svelte";
   import { aufAbmeldung, fehlerText, zugang } from "../lib/api";
   import { store } from "../lib/store.svelte";
   import { spiel } from "../lib/spiel.svelte";
-  import type { TourBereich, TourDialog } from "../lib/tour";
+  import type { TourBereich } from "../lib/tour";
   import type { Spielart } from "../lib/types";
   import { touren } from "../lib/touren.svelte";
-  import SpielEinstellungen from "./SpielEinstellungen.svelte";
   import SpieleStartseite from "./SpieleStartseite.svelte";
 
   const STANDARD_NAME = "Taktische Zeichen Spiele";
@@ -23,7 +23,7 @@
   let angemeldet = $state(false);
   let geladen = $state(false);
   let appName = $state(STANDARD_NAME);
-  let einstellungenOffen = $state(false);
+  let schriftenOffen = $state(false);
   let ueberOffen = $state(false);
 
   /** Drucken oder Online-Start laeuft: solange nicht zur Startseite wechseln. */
@@ -52,8 +52,7 @@
 
   /** Bereich, in dem man gerade ist; `null` = keiner mit Tour (oder noch nicht bereit). */
   const bereich = $derived.by((): TourBereich | null => {
-    if (!angemeldet || !geladen || store.rueckfrage || sitzungenOffen || ueberOffen) return null;
-    if (einstellungenOffen) return "einstellungen";
+    if (!angemeldet || !geladen || store.rueckfrage || sitzungenOffen || schriftenOffen || ueberOffen) return null;
     if (store.startseite) return "startseite";
     if (onlineArt) return ONLINE_BEREICHE[onlineArt];
     return "spiele";
@@ -66,20 +65,6 @@
   const spielOnline = $derived(
     touren.aktiv ? Object.values(ONLINE_BEREICHE).includes(touren.aktiv) : onlineArt !== null,
   );
-
-  /** Waren die Einstellungen vor der Tour offen? `null` = keine Tour laeuft. */
-  let offenVorTour: boolean | null = null;
-
-  function tourDialog(d: TourDialog | null): void {
-    offenVorTour ??= einstellungenOffen;
-    einstellungenOffen = d === "spiele-einstellungen" || offenVorTour;
-  }
-
-  function tourEnde(): void {
-    einstellungenOffen = offenVorTour ?? false;
-    offenVorTour = null;
-    touren.beenden();
-  }
 
   zugang
     .status()
@@ -128,7 +113,7 @@
       drucken={(art) => spielOeffnen(art, false)}
       online={(art) => spielOeffnen(art, true)}
       sitzungen={() => (sitzungenOffen = true)}
-      einstellungen={() => (einstellungenOffen = true)}
+      schriftenPruefen={() => (schriftenOffen = true)}
       ueberZeigen={() => (ueberOffen = true)}
       {abmelden}
     />
@@ -148,9 +133,8 @@
         <span class="muted version">v{store.info?.version}</span>
         <span class="spacer"></span>
         <button onclick={() => store.katalogNeuLaden()} title="Vorlagen neu einlesen">Neu laden</button>
-        <button onclick={() => (einstellungenOffen = true)} data-tour="spiele-einstellungen">Einstellungen</button>
         <button onclick={abmelden} title="Sitzung beenden">Abmelden</button>
-        <HilfeMenu ueberZeigen={() => (ueberOffen = true)} />
+        <HilfeMenu schriftenPruefen={() => (schriftenOffen = true)} ueberZeigen={() => (ueberOffen = true)} />
       </header>
       <div class="haupt"><SpielDialog alsSeite online={spielOnline} bind:beschaeftigt /></div>
     </div>
@@ -164,14 +148,14 @@
   {#if sitzungenOffen}
     <BingoSitzungen schliessen={() => (sitzungenOffen = false)} />
   {/if}
-  {#if einstellungenOffen}
-    <SpielEinstellungen schliessen={() => (einstellungenOffen = false)} />
+  {#if schriftenOffen}
+    <SchriftenDialog schliessen={() => (schriftenOffen = false)} />
   {/if}
   {#if ueberOffen}
     <UeberDialog schliessen={() => (ueberOffen = false)} />
   {/if}
   {#if touren.aktiv}
-    <Tour schritte={touren.schritte} ende={tourEnde} dialogSetzen={tourDialog} />
+    <Tour schritte={touren.schritte} ende={() => touren.beenden()} />
   {/if}
 {/if}
 

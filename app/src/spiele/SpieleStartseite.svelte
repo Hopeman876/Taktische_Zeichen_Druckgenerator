@@ -21,7 +21,7 @@
     drucken,
     online,
     sitzungen,
-    einstellungen,
+    schriftenPruefen,
     ueberZeigen,
     abmelden,
   }: {
@@ -29,7 +29,7 @@
     drucken: (art: Spielart) => void;
     online: (art: Spielart) => void;
     sitzungen: () => void;
-    einstellungen: () => void;
+    schriftenPruefen: () => void;
     ueberZeigen: () => void;
     abmelden: () => void;
   } = $props();
@@ -96,9 +96,8 @@
 </script>
 
 {#snippet knoepfe()}
-  <button onclick={einstellungen}>Einstellungen</button>
   <button onclick={abmelden} title="Sitzung beenden">Abmelden</button>
-  <HilfeMenu {ueberZeigen} />
+  <HilfeMenu {schriftenPruefen} {ueberZeigen} />
 {/snippet}
 
 <StartRahmen {appName} {knoepfe} {abschnitte} />

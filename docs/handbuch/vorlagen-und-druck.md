@@ -71,8 +71,7 @@ Es gibt zwei Arten von Text:
 Fehlt eine Schrift, wird eine Ersatzschrift verwendet und das Programm meldet das, z. B.
 „Roboto Slab (ersetzt durch Arial)“. Das Zeichen sieht dann anders aus als vorgesehen.
 
-**Schriften prüfen:** Über **?-Menü → „Schriften prüfen …“** (in der Spiele-App:
-**Einstellungen → „Schriften prüfen…“**) zeigt das Programm jede Schrift, die in den Vorlagen
+**Schriften prüfen:** Über **?-Menü → „Schriften prüfen …“** zeigt das Programm jede Schrift, die in den Vorlagen
 vorkommt, ob sie vorhanden ist und aus welcher Datei sie stammt.
 
 | App | Woher kommen die Schriften? |

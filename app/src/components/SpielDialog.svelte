@@ -27,6 +27,7 @@
   import Miniatur from "./Miniatur.svelte";
   import VirtuellesRaster from "./VirtuellesRaster.svelte";
   import ZufallDialog from "./ZufallDialog.svelte";
+  import DruckOptionen from "../spiele/DruckOptionen.svelte";
 
   // alsSeite: im Spiele-Server ist der Dialog die ganze Seite (ohne Schliessen)
   // online: fuer ein Online-Spiel geoeffnet (Startseite); sonst zum Drucken
@@ -672,6 +673,8 @@
         </label>
         <button onclick={neuWuerfeln} disabled={exportLaeuft} title="Neuen Startwert auslosen (andere Karten)">Neu würfeln</button>
       {/if}
+      <!-- PC- und Web-App haben dafuer den Dialog „Einstellungen“ -->
+      {#if istSpieleServer && !online}<DruckOptionen art={spiel.art} gesperrt={exportLaeuft} />{/if}
       <span class="status" class:warn={spiel.status !== "passt" && !genugOnline}>{statusText}</span>
     </div>
 

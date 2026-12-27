@@ -165,8 +165,6 @@
   let dialogVorTour: typeof dialog | undefined = undefined;
 
   function tourDialog(d: TourDialog | null): void {
-    // Dialoge der Spiele-Seite gibt es hier nicht
-    if (d === "spiele-einstellungen") d = null;
     if (dialogVorTour === undefined) dialogVorTour = dialog;
     dialog = d ?? dialogVorTour;
   }
@@ -359,7 +357,8 @@
 
 {#snippet hilfe()}
   <HilfeMenu
-    haupt={{ schriftenPruefen: () => (dialog = "schriften") }}
+    handbuch
+    schriftenPruefen={() => (dialog = "schriften")}
     ueberZeigen={() => (dialog = "ueber")}
   />
 {/snippet}

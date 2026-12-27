@@ -1,19 +1,22 @@
 <script lang="ts">
-  // ?-Menue: Touren der Bereiche, im Hauptmenue dazu Ueber, im Druckgenerator auch
-  // Benutzerhandbuch (folgt) und Schriften pruefen.
+  // ?-Menue: Touren der Bereiche, im Hauptmenue dazu Schriften pruefen und Ueber, im
+  // Druckgenerator auch Benutzerhandbuch (folgt).
   // In Dialogen (nur `bereiche`) startet ein Klick direkt, wenn es nur eine Tour gibt.
   import type { TourBereich } from "../lib/tour";
   import { touren } from "../lib/touren.svelte";
 
   let {
     bereiche,
-    haupt,
+    handbuch = false,
+    schriftenPruefen,
     ueberZeigen,
   }: {
     /** Touren im Menue (Standard: alle). */
     bereiche?: TourBereich[];
-    /** Weitere Eintraege des Hauptmenues (nur Druckgenerator). */
-    haupt?: { schriftenPruefen: () => void };
+    /** Eintrag „Benutzerhandbuch (folgt)“ zeigen (nur Druckgenerator). */
+    handbuch?: boolean;
+    /** Oeffnet den Schriften-Check (nur im Hauptmenue). */
+    schriftenPruefen?: () => void;
     /** Oeffnet den „Über“-Dialog (nur im Hauptmenue). */
     ueberZeigen?: () => void;
   } = $props();
@@ -21,7 +24,7 @@
   const liste = $derived(touren.verfuegbar.filter((b) => !bereiche || bereiche.includes(b)));
 
   function klick(): void {
-    if (!haupt && !ueberZeigen && liste.length === 1) touren.starten(liste[0]);
+    if (!schriftenPruefen && !ueberZeigen && liste.length === 1) touren.starten(liste[0]);
     else {
       nachRechts = (wurzel?.getBoundingClientRect().right ?? MENUE_PLATZ_PX) < MENUE_PLATZ_PX;
       offen = !offen;
@@ -51,7 +54,7 @@
   <button class="frage" onclick={klick} aria-expanded={offen} title={bereiche ? "Tour zu diesem Bereich" : "Hilfe"}>?</button>
   {#if offen}
     <div class="menue" class:nach-rechts={nachRechts} role="menu">
-      {#if haupt}
+      {#if handbuch}
         <button role="menuitem" disabled title="Das Benutzerhandbuch folgt in einer späteren Version">
           Benutzerhandbuch <span class="muted">(folgt)</span>
         </button>
@@ -61,12 +64,12 @@
       {#each liste as b (b)}
         <button role="menuitem" onclick={() => waehle(() => touren.starten(b))}>{touren.name(b)}</button>
       {/each}
-      {#if haupt}
+      {#if schriftenPruefen}
         <div class="trenn"></div>
-        <button role="menuitem" onclick={() => waehle(haupt.schriftenPruefen)}>Schriften prüfen …</button>
+        <button role="menuitem" onclick={() => waehle(schriftenPruefen)}>Schriften prüfen …</button>
       {/if}
       {#if ueberZeigen}
-        {#if !haupt}<div class="trenn"></div>{/if}
+        {#if !schriftenPruefen}<div class="trenn"></div>{/if}
         <button role="menuitem" onclick={() => waehle(ueberZeigen)}>Über …</button>
       {/if}
     </div>

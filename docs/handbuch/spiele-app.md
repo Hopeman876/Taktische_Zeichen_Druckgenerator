@@ -38,7 +38,6 @@ Kurze **Touren** erklären die Seite. Sie starten von selbst, wenn du etwas zum 
 - **Startseite** nach dem ersten Anmelden
 - **Spiele drucken** (Spiel, Auswahl, Zeichen-Sets, Vorschau, Drucken)
 - **Online-Bingo**, **Online-Memory** und **Schiffe versenken online** über die jeweilige Kachel
-- **Einstellungen** beim ersten Öffnen der Einstellungen
 
 Über das **?** startest du jede Tour einzeln noch einmal. Mit „Tour beenden“ oder Escape
 brichst du sie ab; sie startet dann nicht noch einmal von selbst. Gesehene Touren merkt sich jeder
@@ -54,7 +53,7 @@ Vorlagenordner (bei leerem Ordner mit einfachen geometrischen Formen). Danach is
 ## Spiele drucken
 
 <p align="center">
-  <img src="../bilder/spiele_auswahl.png" alt="Spiele-App: Zeichen auswählen, Namen korrigieren, Vorschau der Druckbögen" width="900">
+  <img src="../bilder/spiele_auswahl.png" alt="Spiele-App: Zeichen auswählen, Druckoptionen, Namen korrigieren, Vorschau der Druckbögen" width="900">
 </p>
 
 1. **Spiel wählen:** auf der Startseite Bingo, Memory oder Schiffe versenken anklicken. Zum Wechseln
@@ -91,16 +90,17 @@ gemeldet und übersprungen.
   <img src="../bilder/spiele_sets.png" alt="Dialog Zeichen-Sets verwalten mit Umbenennen und Löschen je Set" width="800">
 </p>
 
-### Einstellungen
+### Druckoptionen
 
-Knopf **„Einstellungen“**: Kartengröße und Seitenrand für Memory, Schrift der Namen,
-**„Schriften prüfen…“** und **„Auf Standardeinstellungen setzen“** (nach einer Rückfrage
-stehen alle Spiel-Einstellungen wieder auf den Standardwerten). Feldgröße, Joker, Spielerkarten
-und die Spalten von Schiffe versenken stellst du direkt im Spiel ein.
+Alles, was den Druck betrifft, stellst du direkt im jeweiligen Spiel oben ein:
 
-<p align="center">
-  <img src="../bilder/spiele_einstellungen.png" alt="Einstellungen der Spiele mit dem Knopf Auf Standardeinstellungen setzen" width="800">
-</p>
+- **Memory:** Kartengröße (20 bis 190 mm) und Seitenrand (5 bis 40 mm)
+- **Schiffe versenken:** Spalten
+- **Bingo:** Feldgröße, Joker, Spielerkarten und Startwert
+- **alle Spiele:** Schrift der Namen (gilt gemeinsam für alle drei)
+
+**„Standardwerte“** setzt die Werte des geöffneten Spiels und die Schrift nach einer Rückfrage zurück.
+**„Schriften prüfen …“** findest du im **?-Menü**.
 
 ## Online-Bingo
 
