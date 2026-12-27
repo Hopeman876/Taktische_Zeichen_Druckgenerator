@@ -299,6 +299,8 @@ zweite Karte mit dem Namen oder einem **hinterlegten Bild**, z. B. einem Foto de
 4. Runde starten. Wer beginnt, wird in der ersten Runde ausgelost.
 
 - **„Groß anzeigen“** ist die Beamer-Ansicht.
+- Die Kartengröße richtet sich nach Bildschirm und Anzahl der Paare, sodass immer alle Karten zu sehen sind.
+  Bei vielen Paaren werden sie am Handy klein; die aufgedeckten Karten stehen zusätzlich groß über dem Feld.
 - Hat jemand kein Gerät, sagt er die Nummer der Karte an und du klickst sie an.
 - **„Überspringen“** gibt den Zug weiter, **„Jetzt verdecken“** wartet die Sekunden nicht ab.
 - Unter demselben Link sind beliebig viele Runden möglich. Zeichen, die noch nicht dran waren, kommen zuerst.

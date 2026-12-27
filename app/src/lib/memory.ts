@@ -9,7 +9,7 @@ export type MemoryModus = "einzeln" | "teams";
 
 /** Haeufige Wortteile langer Fahrzeug- und Einheitennamen, vor denen getrennt werden darf. */
 const WORTTEILE =
-  /kraftwagen|lastwagen|leitwagen|wagen|lösch(?=fahrzeug)|fahrzeug|gruppe|transport|leistung|führer|führung|stelle|einheit|staffel|abteilung|bereitschaft|anhänger|container|trupp/gi;
+  /kraftwagen|lastwagen|leitwagen|wagen|lösch(?=fahrzeug)|fahrzeug|gruppe|transport|leistung|führer|führung|stelle|einheit|staffel|abteilung|bereitschaft|anhänger|container|trupp|dienst/gi;
 /** So viele Buchstaben stehen mindestens vor einer Trennstelle. */
 const WORTANFANG = /\p{L}{3}$/u;
 const WEICHES_TRENNZEICHEN = "\u00AD";
@@ -34,8 +34,11 @@ export const SEKUNDEN_MAX = 20;
 /** Ab so vielen Mitspielern dauert es lange, bis jeder drankommt. */
 export const VIELE_MITSPIELER = 8;
 
-/** Farben der Parteien in Zugreihenfolge (Teams: die ersten beiden, wie bei Schiffe versenken). */
-const FARBEN = ["#1d5fbf", "#c2410c", "#15803d", "#7e22ce", "#a16207", "#be185d", "#0f766e", "#475569"];
+/**
+ * Farben der Parteien in Zugreihenfolge (Teams: die ersten beiden). Gelb und Rot fehlen bewusst: Gelb
+ * steht fuer gerade aufgedeckte Karten, Rot waere von Orange kaum zu unterscheiden.
+ */
+const FARBEN = ["#1d6ff2", "#e8590c", "#15803d", "#7e22ce", "#be185d", "#0f766e", "#7c4a1e", "#475569"];
 
 export type Seite = "zeichen" | "gegenstueck";
 
@@ -169,6 +172,16 @@ export function spielerApi(token: string) {
       anfrage<{ status: "aktiv" | "uebernahme" }>("POST", "/api/memory/beitreten", kopf, { name, team }),
     aufdecken: (karte: number) => anfrage<{ ok: boolean }>("POST", "/api/memory/spieler/aufdecken", kopf, { karte }),
   };
+}
+
+/**
+ * Das zuletzt gefundene Paar, solange es noch gezeigt wird: bis zur naechsten Karte, dem naechsten Zug
+ * oder (am Ende) dauerhaft.
+ */
+export function gezeigtesPaar(runde: RundeZeile): RundeZeile["gefunden"][number] | undefined {
+  const letzter = runde.gefunden[runde.gefunden.length - 1];
+  if (!letzter || runde.offen.length > 0) return undefined;
+  return letzter.partei === runde.am_zug || !runde.laeuft ? letzter : undefined;
 }
 
 /** Farbe einer Partei in dieser Runde. */

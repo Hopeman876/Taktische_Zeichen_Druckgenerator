@@ -175,7 +175,8 @@
       spiel.entfernen(v);
       return;
     }
-    if (spiel.auswahl.length >= spiel.anzahl && !spiel.automatischErhoehen) {
+    // Online-Memory: die Anzahl ist nur ein Vorschlag, die Paare werden je Runde festgelegt
+    if (spiel.auswahl.length >= spiel.anzahl && !spiel.automatischErhoehen && !onlineMemory) {
       const neu = spiel.auswahl.length + 1;
       const antwort = await store.fragen(
         "Mehr Zeichen als angegeben",

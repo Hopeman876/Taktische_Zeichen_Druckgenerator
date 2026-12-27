@@ -1,7 +1,8 @@
 <script lang="ts">
   // Gemeinsames Kartenfeld fuer Leitung und Mitspieler. Verdeckte Karten tragen eine Nummer (zum
-  // Ansagen, wenn die Leitung aufdeckt); gefundene Paare haben einen Rahmen in der Farbe der Partei.
-  import { parteiFarbe, parteiName, type Motive, type RundeZeile } from "../lib/memory";
+  // Ansagen, wenn die Leitung aufdeckt); gefundene Paare haben einen Rahmen in der Farbe der Partei,
+  // gerade aufgedeckte Karten einen dicken gelben.
+  import { gezeigtesPaar, parteiFarbe, parteiName, type Motive, type RundeZeile } from "../lib/memory";
   import Kartenbild from "./Kartenbild.svelte";
 
   let {
@@ -9,44 +10,79 @@
     motive,
     waehlbar,
     aufdecken,
-    maxHoehe,
+    darunter = 0,
+    fenster = false,
   }: {
     runde: RundeZeile;
     motive: Motive;
     /** Verdeckte Karten lassen sich antippen. */
     waehlbar: boolean;
     aufdecken: (karte: number) => void;
-    /** Hoehe, in die das ganze Feld passen soll (CSS-Laenge, z. B. Beamer). */
-    maxHoehe?: string;
+    /** So viel Platz (px) bleibt unter dem Feld frei, z. B. fuer die Rangliste. */
+    darunter?: number;
+    /** Hoechstens so hoch wie das Fenster, egal wie weit unten das Feld steht (lange Seite der Leitung). */
+    fenster?: boolean;
   } = $props();
 
-  /** Verhaeltnis Breite zu Hoehe des Feldes: am Telefon hoch, sonst quer. */
-  const VERHAELTNIS_HOCH = 0.75;
-  const VERHAELTNIS_QUER = 1.9;
-  /** Beamer (mit Hoehengrenze): neben dem Feld steht noch die Seitenleiste. */
-  const VERHAELTNIS_BEAMER = 1.3;
-  const SPALTEN_MIN = 4;
-  const SPALTEN_HOCH_MAX = 5;
-  const SCHMAL_PX = 600;
+  const paar = $derived(gezeigtesPaar(runde));
 
+  const LUECKE_PX = 6;
+  /** Abstand zum unteren Rand. */
+  const RAND_PX = 14;
+  /** Kleiner wird keine Karte, sonst trifft man sie nicht mehr. */
+  const KARTE_MIN_PX = 30;
+  const KARTE_MAX_PX = 340;
+
+  let rahmen: HTMLElement | undefined = $state();
   let breite = $state(0);
-  const spalten = $derived.by(() => {
-    const n = runde.karten.length;
-    const quer = breite > SCHMAL_PX;
-    const verhaeltnis = !quer ? VERHAELTNIS_HOCH : maxHoehe ? VERHAELTNIS_BEAMER : VERHAELTNIS_QUER;
-    const s = Math.ceil(Math.sqrt(n * verhaeltnis));
-    // Eine Spalte weniger, wenn das Feld dann ohne Luecke aufgeht
-    if (quer && s > SPALTEN_MIN && n % s !== 0 && n % (s - 1) === 0) return s - 1;
-    return Math.max(Math.min(SPALTEN_MIN, n), quer ? s : Math.min(SPALTEN_HOCH_MAX, s));
+  let hoehe = $state(0);
+
+  /** Platz bis zum unteren Rand des Fensters, unabhaengig davon, wie weit gescrollt ist. */
+  function messen(): void {
+    if (!rahmen) return;
+    const sichtbar = document.documentElement.clientHeight;
+    const gescrollt = rahmen.closest("[role=dialog]")?.scrollTop ?? window.scrollY;
+    const oben = fenster ? 0 : rahmen.getBoundingClientRect().top + gescrollt;
+    hoehe = sichtbar - oben - darunter - RAND_PX;
+  }
+  $effect(() => {
+    void [breite, darunter, fenster];
+    messen();
+    // Aendert sich etwas ueber dem Feld (Schrift geladen, Hinweis), verschiebt sich sein Anfang
+    const beobachter = new ResizeObserver(messen);
+    if (rahmen?.parentElement) for (const e of rahmen.parentElement.children) if (e !== rahmen) beobachter.observe(e);
+    beobachter.observe(document.body);
+    return () => beobachter.disconnect();
   });
-  const reihen = $derived(Math.ceil(runde.karten.length / spalten));
+
+  /** Aufteilung mit den groessten Karten, bei der alle auf einmal zu sehen sind. */
+  const raster = $derived.by(() => {
+    const n = runde.karten.length;
+    let beste = { spalten: 1, karte: 0 };
+    for (let spalten = 1; spalten <= n; spalten++) {
+      const reihen = Math.ceil(n / spalten);
+      const karte = Math.min(
+        (breite - LUECKE_PX * (spalten - 1)) / spalten,
+        (hoehe - LUECKE_PX * (reihen - 1)) / reihen,
+        KARTE_MAX_PX,
+      );
+      if (karte > beste.karte) beste = { spalten, karte };
+    }
+    if (beste.karte >= KARTE_MIN_PX) return { ...beste, karte: Math.floor(beste.karte) };
+    // Sehr kleines Fenster: lieber scrollen als unbedienbar kleine Karten
+    const spalten = Math.max(1, Math.floor((breite + LUECKE_PX) / (KARTE_MIN_PX + LUECKE_PX)));
+    return { spalten, karte: KARTE_MIN_PX };
+  });
 </script>
 
-<div class="rahmen" bind:clientWidth={breite}>
+<svelte:window onresize={messen} />
+
+<div class="rahmen" bind:this={rahmen} bind:clientWidth={breite}>
   <div
     class="feld"
-    style:grid-template-columns="repeat({spalten}, minmax(0, 1fr))"
-    style:max-width={maxHoehe ? `calc(${maxHoehe} * ${spalten / reihen})` : null}
+    style:grid-template-columns="repeat({raster.spalten}, {raster.karte}px)"
+    style:gap="{LUECKE_PX}px"
+    style:--k="{raster.karte}px"
   >
     {#each runde.karten as k, i (i)}
       {#if k.zeichen === null}
@@ -58,7 +94,7 @@
         <div
           class="karte auf"
           class:gefunden={k.partei !== null}
-          class:daneben={k.partei === null && runde.wartet}
+          class:aktuell={k.partei === null || k.zeichen === paar?.zeichen}
           style:--farbe={k.partei === null ? null : parteiFarbe(runde, k.partei)}
           title={k.partei === null ? null : `${motiv?.name ?? ""} – gefunden: ${parteiName(runde, k.partei)}`}
         >
@@ -70,10 +106,12 @@
 </div>
 
 <style>
+  .rahmen {
+    min-width: 0;
+  }
   .feld {
     display: grid;
-    gap: clamp(4px, 1.2cqw, 10px);
-    margin: 0 auto;
+    justify-content: center;
   }
   .karte {
     container-type: inline-size;
@@ -81,21 +119,21 @@
     aspect-ratio: 1;
     min-width: 0;
     padding: 0;
-    border-radius: 10px;
+    border-radius: clamp(4px, calc(var(--k) * 0.1), 14px);
     display: grid;
     place-items: center;
     overflow: hidden;
   }
   .zu {
     background: #00467f;
-    border: 3px solid #fff;
+    border: clamp(1px, calc(var(--k) * 0.03), 4px) solid #fff;
     outline: 1px solid var(--border);
     color: #fff;
     font-weight: 700;
     touch-action: manipulation;
   }
   .nummer {
-    font-size: clamp(18px, 22cqw, 56px);
+    font-size: clamp(13px, 26cqw, 56px);
   }
   .zu:disabled {
     opacity: 1;
@@ -107,14 +145,19 @@
   }
   .auf {
     background: #fff;
-    border: 4px solid var(--farbe, #f0c060);
+    border: clamp(2px, calc(var(--k) * 0.05), 9px) solid var(--farbe, #ffd600);
     animation: aufdecken 0.22s ease-out;
   }
-  .gefunden {
-    opacity: 0.72;
+  /* Nur den Inhalt abschwaechen, der Rahmen zeigt kraeftig, wem das Paar gehoert */
+  .gefunden:not(.aktuell) :global(img),
+  .gefunden:not(.aktuell) :global(.name) {
+    opacity: 0.65;
   }
-  .daneben {
-    border-color: #b42318;
+  /* Dunkle Kante, damit sich Gelb auch von der weissen Karte und vom hellen Grund abhebt */
+  .aktuell {
+    border-width: clamp(4px, calc(var(--k) * 0.09), 18px);
+    box-shadow: 0 0 0 2px #1c2430;
+    z-index: 1;
   }
   @keyframes aufdecken {
     from {

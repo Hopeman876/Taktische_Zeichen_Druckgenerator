@@ -179,6 +179,7 @@
 {#snippet zugKnoepfe()}
   {#if runde && rundeLaeuft}
     <button
+      class="zug"
       onclick={() =>
         aktion({ aktion: "weiter" }, runde.wartet ? null : `${parteiName(runde, runde.am_zug)} überspringen? Offene Karten werden verdeckt.`)}
       disabled={laeuft}
@@ -339,22 +340,22 @@
         <div class="zeile">
           <h2>Runde {runde.nr} · {runde.karten.length / 2} Paare · {runde.zuege} {runde.zuege === 1 ? "Zug" : "Züge"}</h2>
           <span class="spacer"></span>
-          {@render zugKnoepfe()}
-          {#if rundeLaeuft}
-            <button onclick={() => aktion({ aktion: "runde_beenden" }, "Runde vorzeitig beenden? Sie zählt dann für niemanden.")} disabled={laeuft}>
-              Runde beenden
-            </button>
-          {/if}
+          <!-- Nach der Runde gesperrt statt ausgeblendet, damit das Feld am Handy nicht springt -->
+          {#if rundeLaeuft}{@render zugKnoepfe()}{:else}<button class="zug" disabled>Überspringen</button>{/if}
+          <button
+            onclick={() => aktion({ aktion: "runde_beenden" }, "Runde vorzeitig beenden? Sie zählt dann für niemanden.")}
+            disabled={laeuft || !rundeLaeuft}
+          >
+            Runde beenden
+          </button>
           <button onclick={() => (gross = true)}>Groß anzeigen</button>
         </div>
         <Rangliste {runde} />
         <div class="spiel">
-          <Spielfeld {runde} {motive} {waehlbar} {aufdecken} maxHoehe="70dvh" />
+          <Spielfeld {runde} {motive} {waehlbar} {aufdecken} fenster />
           <div class="neben">
             <Aufgedeckt {runde} {motive} />
-            {#if rundeLaeuft}
-              <p class="muted klein">Ohne Handy sagt ihr die Nummer an, und die Spielleitung klickt die Karte hier an.</p>
-            {/if}
+            <p class="muted klein">Ohne Handy sagt ihr die Nummer an, und die Spielleitung klickt die Karte hier an.</p>
           </div>
         </div>
         <Gefunden {runde} {motive} />
@@ -410,7 +411,7 @@
     </div>
     {#if meldung}<div class="hinweis fehler">{meldung}</div>{/if}
     <div class="beamer-spiel">
-      <Spielfeld {runde} {motive} {waehlbar} {aufdecken} maxHoehe="calc(100dvh - 90px)" />
+      <Spielfeld {runde} {motive} {waehlbar} {aufdecken} />
       <div class="beamer-neben">
         <Aufgedeckt {runde} {motive} />
         <Rangliste {runde} />
@@ -539,20 +540,19 @@
   }
   .spiel {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(280px, 3fr);
+    grid-template-columns: minmax(0, 5fr) minmax(300px, 3fr);
     gap: 14px;
     align-items: start;
+    --karte: clamp(84px, 8vw, 110px);
   }
   .neben {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    --karte: clamp(84px, 11vw, 130px);
   }
-  .neben :global(.aufgedeckt),
-  .beamer-neben :global(.aufgedeckt) {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: start;
+  /* „Überspringen“ und „Jetzt verdecken“ gleich breit, damit die Zeile nicht umbricht */
+  .zug {
+    min-width: 10em;
   }
   .gross-knopf {
     font-size: 18px;
@@ -585,21 +585,30 @@
   }
   .beamer-spiel {
     display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(300px, 3fr);
+    grid-template-columns: minmax(0, 7fr) minmax(340px, 3fr);
     gap: 20px;
     align-items: start;
+    --karte: clamp(96px, 8.5vw, 220px);
+    --schrift: clamp(16px, 1.3vw, 30px);
   }
   .beamer-neben {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    --karte: clamp(110px, 12vw, 260px);
-    --schrift: clamp(16px, 1.5vw, 28px);
   }
-  @media (max-width: 900px) {
+  @media (max-width: 900px) and (orientation: landscape) {
+    .beamer-spiel {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      --karte: clamp(60px, 11vw, 100px);
+      --schrift: 14px;
+    }
+  }
+  @media (max-width: 900px) and (orientation: portrait) {
     .spiel,
     .beamer-spiel {
       grid-template-columns: minmax(0, 1fr);
+      --karte: clamp(84px, 25vw, 150px);
+      --schrift: clamp(15px, 2.4vw, 20px);
     }
     /* Aufgedeckte Karten zuerst, das Feld darunter (wie bei den Mitspielern) */
     .neben,
@@ -607,7 +616,26 @@
       order: -1;
     }
   }
+  @media (max-width: 760px) and (orientation: portrait) {
+    .beamer > .zeile strong {
+      flex-basis: 100%;
+    }
+    .beamer > .zeile .spacer {
+      display: none;
+    }
+    .beamer > .zeile button {
+      flex: 1;
+    }
+  }
   @media (max-width: 760px) {
+    .beamer {
+      padding: 12px;
+      gap: 10px;
+    }
+    .beamer-spiel,
+    .beamer-neben {
+      gap: 10px;
+    }
     .spalten,
     .teams {
       grid-template-columns: minmax(0, 1fr);
