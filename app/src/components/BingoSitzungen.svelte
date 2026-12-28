@@ -16,6 +16,7 @@
   } from "../lib/bingo";
   import { MODI as MEMORY_MODI } from "../lib/memory";
   import { store } from "../lib/store.svelte";
+  import { wartefensterOeffnen } from "../lib/wartefenster";
 
   let {
     schliessen,
@@ -87,7 +88,7 @@
 
   async function oeffnen(s: SitzungInfo): Promise<void> {
     // Fenster sofort oeffnen (sonst blockiert der Browser es nach dem Warten auf den Server)
-    const fenster = window.open("about:blank", "_blank");
+    const fenster = wartefensterOeffnen();
     try {
       const token = gemerkt[s.id] ?? (await leitungHolen(s.id));
       gemerkt = gemerkteLeitungen();

@@ -20,6 +20,7 @@ use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use tz_core::bingo::{lose_karten, BingoFeld, BingoKarte, Zufall};
@@ -367,7 +368,8 @@ pub(crate) fn sitzung_speichern(
 }
 
 /// Zeichen einmal als Bild rendern (Name, Bild als Data-URL); gleiche Namen werden
-/// unterschieden. Teilnehmer sehen so nie den Vorlagenkatalog.
+/// unterschieden. Teilnehmer sehen so nie den Vorlagenkatalog. Rendert auf allen Kernen, denn die
+/// Spielleitung wartet beim Anlegen darauf.
 pub(crate) async fn zeichen_rendern(
     z: &Geteilt,
     zeichen: Vec<SpielZeichen>,
@@ -379,7 +381,7 @@ pub(crate) async fn zeichen_rendern(
     let bilder = tokio::task::spawn_blocking(move || -> Result<Vec<(String, String, String)>, String> {
         let fonts = z2.fonts();
         zeichen
-            .iter()
+            .par_iter()
             .map(|s| {
                 let VorlageRef::Datei { pfad } = &s.vorlage else {
                     return Err("Blanko-Vorlagen eignen sich nicht für Online-Spiele.".to_string());

@@ -4678,6 +4678,7 @@ dependencies = [
  "image",
  "log",
  "qrcode",
+ "rayon",
  "rusqlite",
  "serde",
  "serde_json",

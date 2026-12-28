@@ -15,6 +15,7 @@
   import { spiel, vorlagenSchluessel, type GewaehltesZeichen } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
   import { filtereVorlagen, SUCHE_VERZOEGERUNG_MS } from "../lib/suche";
+  import { wartefensterOeffnen } from "../lib/wartefenster";
   import type { SpielBereich, TourBereich } from "../lib/tour";
   import type {
     DruckConfig,
@@ -583,7 +584,7 @@
       return;
     }
     // Tab sofort öffnen (sonst blockiert der Browser das Popup nach dem await)
-    const tab = window.open("", "_blank");
+    const tab = wartefensterOeffnen();
     onlineLaeuft = true;
     exportFehler = null;
     try {

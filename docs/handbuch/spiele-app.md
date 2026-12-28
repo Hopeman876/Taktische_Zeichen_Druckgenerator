@@ -121,7 +121,7 @@ Alles, was den Druck betrifft, stellst du direkt im jeweiligen Spiel oben ein:
 
 1. Auf der Startseite **Online-Bingo** wählen, Zeichen auswählen, optional eine **Bezeichnung** eintragen (z. B.
    „Ausbildungsabend 12.01.“) und **„Online spielen…“** klicken. Es öffnet sich die Seite
-   der Spielleitung. Diese Adresse ist dein **Leitungs-Link**: als Lesezeichen speichern.
+   der Spielleitung (bei vielen Zeichen steht dort kurz „Spiel wird vorbereitet …“). Diese Adresse ist dein **Leitungs-Link**: als Lesezeichen speichern.
    Die Bezeichnung lässt sich oben auf der Leitungsseite jederzeit ändern.
 2. **Modus** wählen:
    - **Vor Ort:** gezogene Zeichen sieht nur die Spielleitung, z. B. am Beamer.
