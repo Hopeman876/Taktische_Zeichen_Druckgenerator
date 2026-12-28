@@ -16,7 +16,7 @@ use axum::Router;
 use tz_server::db::SITZUNG_SCHEMA;
 use tz_server::server::{self, Programm};
 use tz_server::Geteilt;
-use tz_server::{bingo, memory, paarbilder, schiffe};
+use tz_server::{bingo, memory, paarbilder, schiffe, sets};
 
 /// Schema 2 enthielt bis Dezember 2026 Online-Bingo (jetzt im Spiele-Server): leerer Schritt,
 /// damit bestehende Datenbanken ihren Stand behalten.
@@ -42,10 +42,11 @@ const MIGRATIONEN: &[&str] = &[
     schiffe::SCHEMA,
     schiffe::SCHUETZE_SCHEMA,
     memory::SCHEMA,
+    sets::SCHEMA,
 ];
 
 fn router(z: Arc<tz_server::Basis>) -> Router {
-    let mut geschuetzt = Router::new();
+    let mut geschuetzt = sets::routen(z.clone());
     let mut oeffentlich = Router::new();
     if z.konfig.online_bingo {
         let (g, o) = bingo::routen(z.clone());
@@ -191,6 +192,42 @@ mod tests {
         assert!(text(r).await.contains("Unbekannte Adresse"), "ONLINE_BINGO=false: keine Bingo-Routen");
         let r = anfrage(&aus, "GET", "/api/bingo/sitzungen", None, "").await;
         assert_eq!(r.status(), StatusCode::NOT_FOUND, "ohne Online-Spiele keine Sitzungs-Uebersicht");
+    }
+
+    #[tokio::test]
+    async fn sets_und_projekte_anderer_rechner() {
+        let dir = tempfile::tempdir().unwrap();
+        // Sets gibt es auch ohne Online-Spiele, die Druckspiele nutzen sie
+        let app = testserver_alle(dir.path(), false, false, false);
+        let r = anfrage(&app, "GET", "/api/spiele/sets", None, "").await;
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED);
+        let r = anfrage(&app, "POST", "/api/anmelden", None, &format!(r#"{{"code":"{CODE}"}}"#)).await;
+        let cookie = r.headers()[header::SET_COOKIE].to_str().unwrap().split(';').next().unwrap().to_string();
+        let pfad = dir.path().join("vorlagen/THW/GKW.svg");
+        std::fs::create_dir_all(pfad.parent().unwrap()).unwrap();
+        std::fs::write(&pfad, r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>"#).unwrap();
+
+        let gesucht = r#"{"gesucht":[{"pfad":"C:\\V\\THW\\GKW.svg","kategorie":"THW","name":"GKW"},
+            {"pfad":"C:\\V\\Fehlt.svg","name":"Fehlt"}]}"#;
+        let r = anfrage(&app, "POST", "/api/befehl/vorlagen_finden", Some(&cookie), gesucht).await;
+        let gefunden: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
+        assert_eq!(gefunden, serde_json::json!([pfad, null]));
+
+        let neu = serde_json::json!({ "name": "THW", "zeichen": [{ "vorlage": { "art": "datei", "pfad": pfad } }] });
+        let r = anfrage(&app, "POST", "/api/spiele/sets", Some(&cookie), &neu.to_string()).await;
+        assert_eq!(r.status(), StatusCode::OK);
+
+        // Eine fehlende Vorlage betrifft nur ihren Posten
+        let zeichen = |pfad: &std::path::Path| {
+            serde_json::json!({ "vorlage": { "art": "datei", "pfad": pfad }, "modus": "ohne_text", "text": null,
+                "grafik_position": "mittig", "grafik_max_mm": null })
+        };
+        let a = serde_json::json!({ "zeichen": [zeichen(std::path::Path::new("C:\\x.svg")), zeichen(&pfad)],
+            "config": tz_core::config::DruckConfig::default() });
+        let r = anfrage(&app, "POST", "/api/befehl/auftrag_pruefen", Some(&cookie), &a.to_string()).await;
+        let p: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
+        assert!(p[0]["fehler"].is_string());
+        assert!(p[1]["fehler"].is_null());
     }
 
     #[tokio::test]

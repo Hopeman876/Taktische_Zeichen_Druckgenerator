@@ -76,7 +76,7 @@ export function zufallsAuswahl(
 }
 
 /** Angaben zu einer Vorlage nur aus ihrem Pfad (Name = Dateiname, Format = Endung). */
-function vorlageAusPfad(vorlage: VorlageRef): VorlageInfo {
+export function vorlageAusPfad(vorlage: VorlageRef): VorlageInfo {
   if (vorlage.art !== "datei") return { name: "", format: "blanko", vorlage };
   const datei = vorlage.pfad.split(/[\\/]/).pop() ?? vorlage.pfad;
   const punkt = datei.lastIndexOf(".");
@@ -144,20 +144,26 @@ class SpielZustand {
 
   /**
    * Uebernimmt gespeicherte Zeichen (z. B. ein Zeichen-Set) als neue Auswahl. Die Angaben zur
-   * Vorlage kommen aus dem Katalog; fehlt eine dort, wird sie aus dem Pfad gebildet.
+   * Vorlage kommen aus dem Katalog; fehlt eine dort, wird sie aus dem Pfad gebildet. `ergaenzen`
+   * behaelt die bisherige Auswahl. Jede Vorlage zaehlt nur einmal; liefert die Zahl der neuen Zeichen.
    */
-  uebernehmen(zeichen: SpielZeichen[], katalog: Kategorie | null): void {
+  uebernehmen(zeichen: SpielZeichen[], katalog: Kategorie | null, ergaenzen = false): number {
     const bekannt = new Map<string, VorlageInfo>();
     const sammeln = (k: Kategorie): void => {
       for (const v of k.vorlagen) bekannt.set(vorlagenSchluessel(v), v);
       k.unterkategorien.forEach(sammeln);
     };
     if (katalog) sammeln(katalog);
-    this.auswahl = zeichen.map((z) => {
+    const gesehen = new Set(ergaenzen ? this.schluessel : []);
+    const neu = zeichen.flatMap((z) => {
       const ersatz = vorlageAusPfad(z.vorlage);
-      const info = bekannt.get(vorlagenSchluessel(ersatz)) ?? ersatz;
-      return { info, name: z.name ?? "" };
+      const k = vorlagenSchluessel(ersatz);
+      if (gesehen.has(k)) return [];
+      gesehen.add(k);
+      return [{ info: bekannt.get(k) ?? ersatz, name: z.name ?? "" }];
     });
+    this.auswahl = ergaenzen ? [...this.auswahl, ...neu] : neu;
+    return neu.length;
   }
 
   /** Auswahl in der Form, die tz-core erwartet. */

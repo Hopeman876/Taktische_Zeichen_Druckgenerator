@@ -11,6 +11,7 @@
   import PaarbilderVerwalten from "./PaarbilderVerwalten.svelte";
   import ZeichenSetsVerwalten from "./ZeichenSetsVerwalten.svelte";
   import { exportOeffnen, ordnerWaehlen } from "../lib/plattform";
+  import { alsSpielZeichen, vorlagenAufloesen, zeichenAusPosten, type GelesenesZeichen } from "../lib/setdatei";
   import { spiel, vorlagenSchluessel, type GewaehltesZeichen } from "../lib/spiel.svelte";
   import { findeKategorie, store } from "../lib/store.svelte";
   import { filtereVorlagen, SUCHE_VERZOEGERUNG_MS } from "../lib/suche";
@@ -51,9 +52,11 @@
   const bereich = $derived(online && spiel.bereich === "vorschau" ? "waehlen" : spiel.bereich);
 
   // ---------------------------------------------------------------------------------------------
-  // Zeichen-Sets (nur Spiele-Server): Auswahl unter einem Namen speichern und wieder laden
+  // Zeichen-Sets: Auswahl unter einem Namen speichern und wieder laden
   // ---------------------------------------------------------------------------------------------
 
+  /** Eintrag der Liste, der statt eines Sets das offene Projekt uebernimmt. */
+  const PROJEKT_WAHL = "projekt";
   let sets = $state<ZeichenSet[]>([]);
   let setId = $state<number | null>(null);
   let setName = $state("");
@@ -87,22 +90,55 @@
       setMelden(fehlerText(e));
     }
   }
-  if (istSpieleServer) void setsLaden();
+  void setsLaden();
+
+  /** Fragt bei vorhandener Auswahl, ob sie ersetzt oder ergaenzt wird; `null` = abgebrochen. */
+  async function ergaenzenFragen(titel: string): Promise<boolean | null> {
+    if (spiel.auswahl.length === 0) return false;
+    const a = await store.fragen(titel, "Die aktuelle Auswahl ersetzen oder ergänzen?", [
+      { id: "abbrechen", label: "Abbrechen" },
+      { id: "ergaenzen", label: "Ergänzen" },
+      { id: "ersetzen", label: "Ersetzen", primaer: true },
+    ]);
+    return a === "abbrechen" ? null : a === "ergaenzen";
+  }
+
+  const fehlendText = (namen: string[]): string =>
+    namen.length === 0 ? "" : ` ${namen.length} Vorlage(n) fehlen: ${namen.join(", ")}`;
+  const neuText = (neu: number, ergaenzen: boolean): string =>
+    ergaenzen ? `ergänzt (${neu} neue Zeichen).` : `geladen (${neu} Zeichen).`;
 
   async function setUebernehmen(id: number): Promise<void> {
-    if (spiel.auswahl.length > 0 && !(await store.bestaetigen("Set laden", "Die aktuelle Auswahl ersetzen?", "Ersetzen"))) {
+    const ergaenzen = await ergaenzenFragen("Set laden");
+    if (ergaenzen === null) {
       setId = null;
       return;
     }
     try {
-      const inhalt = await zeichenSets.laden(id);
-      spiel.uebernehmen(inhalt.zeichen, store.katalog);
-      setName = inhalt.name;
-      setMelden(
-        inhalt.fehlend.length > 0
-          ? `${inhalt.fehlend.length} Vorlage(n) gibt es nicht mehr: ${inhalt.fehlend.join(", ")}`
-          : `Set „${inhalt.name}“ geladen (${inhalt.zeichen.length} Zeichen)`,
-      );
+      const inhalt = await zeichenSets.laden(id, store.vorlagenOrdner);
+      const neu = spiel.uebernehmen(inhalt.zeichen, store.katalog, ergaenzen);
+      // Eine ergaenzte Auswahl ist nicht mehr dieses Set, sonst ersetzte "Speichern" es versehentlich
+      setName = ergaenzen ? "" : inhalt.name;
+      if (ergaenzen) setId = null;
+      setMelden(`Set „${inhalt.name}“ ${neuText(neu, ergaenzen)}${fehlendText(inhalt.fehlend)}`);
+    } catch (e) {
+      setId = null;
+      setMelden(fehlerText(e));
+    }
+  }
+
+  /** Zeichen des offenen Projekts (nur Druckgenerator), jede Vorlage einmal, ohne Blanko-Schilder. */
+  const projektZeichen = $derived(istSpieleServer ? [] : zeichenAusPosten(store.posten));
+  const projektAnzahl = $derived(alsSpielZeichen(projektZeichen).length);
+
+  async function projektUebernehmen(): Promise<void> {
+    const ergaenzen = await ergaenzenFragen("Offenes Projekt übernehmen");
+    if (ergaenzen === null) return;
+    try {
+      const { gefunden, fehlend } = await vorlagenAufloesen($state.snapshot(projektZeichen) as GelesenesZeichen[]);
+      const neu = spiel.uebernehmen(alsSpielZeichen(gefunden), store.katalog, ergaenzen);
+      setName = ergaenzen ? "" : store.projektName;
+      setMelden(`Projekt ${neuText(neu, ergaenzen)}${fehlendText(fehlend.map((z) => z.name))}`);
     } catch (e) {
       setMelden(fehlerText(e));
     }
@@ -111,7 +147,7 @@
   async function setSpeichern(e: SubmitEvent): Promise<void> {
     e.preventDefault();
     try {
-      const r = await zeichenSets.speichern(setName, spiel.zeichen());
+      const r = await zeichenSets.speichern(setName, spiel.zeichen(), store.vorlagenOrdner);
       setSpeichernOffen = false;
       await setsLaden();
       setId = r.id;
@@ -751,46 +787,55 @@
             <button onclick={auswahlLeeren} disabled={spiel.auswahl.length === 0 || exportLaeuft}>Leeren</button>
           </span>
         </div>
-        {#if istSpieleServer}
-          <div class="leiste sets" data-tour="spiel-sets">
-            <select
-              aria-label="Gespeichertes Zeichen-Set laden"
-              value={setId ?? ""}
-              onchange={(e) => {
-                const id = Number(e.currentTarget.value);
-                setId = id || null;
-                setMeldung = null;
-                if (id) void setUebernehmen(id);
-              }}
-              disabled={exportLaeuft}
-            >
-              <option value="">{sets.length === 0 ? "Keine gespeicherten Sets" : "Set laden …"}</option>
-              {#each sets as x (x.id)}<option value={x.id}>{x.name} ({x.anzahl})</option>{/each}
-            </select>
-            <button
-              onclick={() => (setSpeichernOffen = !setSpeichernOffen)}
-              disabled={spiel.auswahl.length === 0 || exportLaeuft}
-              title="Aktuelle Auswahl unter einem Namen speichern"
-            >
-              Als Set speichern…
-            </button>
-            <button
-              class="ghost"
-              onclick={() => (setsVerwaltenOffen = true)}
-              disabled={sets.length === 0 || exportLaeuft}
-              title="Gespeicherte Sets umbenennen oder löschen"
-            >
-              Sets verwalten…
-            </button>
-          </div>
-          {#if setSpeichernOffen}
-            <form class="leiste sets" onsubmit={setSpeichern}>
-              <input bind:value={setName} maxlength="60" placeholder="Name des Sets, z. B. Grundausbildung" aria-label="Name des Sets" />
-              <button class="primary" type="submit" disabled={setName.trim() === ""}>Speichern</button>
-            </form>
-          {/if}
-          {#if setMeldung}<div class="hinweis set-meldung">{setMeldung}</div>{/if}
+        <div class="leiste sets" data-tour="spiel-sets">
+          <select
+            aria-label="Gespeichertes Zeichen-Set laden"
+            value={setId ?? ""}
+            onchange={(e) => {
+              if (e.currentTarget.value === PROJEKT_WAHL) {
+                e.currentTarget.value = "";
+                setId = null;
+                void projektUebernehmen();
+                return;
+              }
+              const id = Number(e.currentTarget.value);
+              setId = id || null;
+              setMeldung = null;
+              if (id) void setUebernehmen(id);
+            }}
+            disabled={exportLaeuft}
+          >
+            <option value="">
+              {sets.length > 0 || projektAnzahl > 0 ? "Set laden …" : "Keine gespeicherten Sets"}
+            </option>
+            {#if projektAnzahl > 0}
+              <option value={PROJEKT_WAHL}>Offenes Projekt ({projektAnzahl})</option>
+            {/if}
+            {#each sets as x (x.id)}<option value={x.id}>{x.name} ({x.anzahl})</option>{/each}
+          </select>
+          <button
+            onclick={() => (setSpeichernOffen = !setSpeichernOffen)}
+            disabled={spiel.auswahl.length === 0 || exportLaeuft}
+            title="Aktuelle Auswahl unter einem Namen speichern"
+          >
+            Als Set speichern…
+          </button>
+          <button
+            class="ghost"
+            onclick={() => (setsVerwaltenOffen = true)}
+            disabled={exportLaeuft}
+            title="Sets importieren, exportieren, umbenennen oder löschen"
+          >
+            Sets verwalten…
+          </button>
+        </div>
+        {#if setSpeichernOffen}
+          <form class="leiste sets" onsubmit={setSpeichern}>
+            <input bind:value={setName} maxlength="60" placeholder="Name des Sets, z. B. Grundausbildung" aria-label="Name des Sets" />
+            <button class="primary" type="submit" disabled={setName.trim() === ""}>Speichern</button>
+          </form>
         {/if}
+        {#if setMeldung}<div class="hinweis set-meldung">{setMeldung}</div>{/if}
         {#if doppelt.size > 0}
           <div class="hinweis doppelt-hinweis">
             {doppelt.size} Zeichen haben denselben Namen (rot markiert) und sind auf den Karten nicht zu unterscheiden.

@@ -13,6 +13,7 @@ use std::sync::{Arc, OnceLock};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use tz_befehle::sets::{SetInhalt, SetName, SetZeile, Setdatei, SETS_DATEI};
 use tz_befehle::{
     fehler, AppEinstellungen, AppInfo, BefehlErgebnis as CmdResult, MassblattAntwort, Ordner, Plattform,
     SpielRasterAntwort, SpielVorschauAntwort, UebersichtTeil, UebersichtVorschau, VorschauAntwort,
@@ -28,7 +29,9 @@ use tz_core::job::{
 };
 use tz_core::katalog::{self, Kategorie, VorlageInfo, VorlageRef};
 use tz_core::spiel::{self, SpielAuftrag, SpielZeichen, Spielart};
-use tz_core::uebersicht::{self, GrafikStatus, Uebersicht, UebersichtAuftrag, Vorlagensuche};
+use tz_core::uebersicht::{
+    self, GesuchteVorlage, GrafikStatus, Uebersicht, UebersichtAuftrag, Vorlagensuche,
+};
 
 /// Standard-Ordnernamen (kompatibel zur portablen Python-Version).
 const VORLAGEN_ORDNER: &str = "Taktische_Zeichen_Grafikvorlagen";
@@ -153,6 +156,48 @@ async fn spiel_exportieren(
 /// Am PC gelten gespeicherte Pfade ueberall, sonst zaehlen Kategorie und Name in `ordner`.
 fn vorlagensuche(ordner: PathBuf) -> Vorlagensuche {
     Vorlagensuche { ordner, weitere: Vec::new(), nur_in_ordnern: false }
+}
+
+/// Sucht die Vorlagen aus Projekten und Sets anderer Rechner im eigenen Ordner.
+#[tauri::command]
+async fn vorlagen_finden(ordner: PathBuf, gesucht: Vec<GesuchteVorlage>) -> CmdResult<Vec<Option<PathBuf>>> {
+    blocking(move || Ok(vorlagensuche(ordner).finde_alle(&gesucht))).await
+}
+
+// Zeichen-Sets: Die Server bieten dasselbe unter `/api/spiele/sets` an (Ablage in der Datenbank)
+
+fn setdatei(state: &AppState) -> Setdatei {
+    Setdatei { pfad: state.daten().join(SETS_DATEI) }
+}
+
+#[tauri::command]
+fn sets_liste(state: State<'_, AppState>) -> CmdResult<Vec<SetZeile>> {
+    setdatei(&state).liste()
+}
+
+#[tauri::command]
+fn set_laden(state: State<'_, AppState>, id: i64, ordner: PathBuf) -> CmdResult<SetInhalt> {
+    setdatei(&state).laden(&ordner, id)
+}
+
+#[tauri::command]
+fn set_speichern(
+    state: State<'_, AppState>,
+    name: String,
+    zeichen: Vec<SpielZeichen>,
+    ordner: PathBuf,
+) -> CmdResult<SetName> {
+    setdatei(&state).speichern(&ordner, &name, &zeichen)
+}
+
+#[tauri::command]
+fn set_umbenennen(state: State<'_, AppState>, id: i64, name: String) -> CmdResult<SetName> {
+    setdatei(&state).umbenennen(id, &name)
+}
+
+#[tauri::command]
+fn set_loeschen(state: State<'_, AppState>, id: i64) -> CmdResult<()> {
+    setdatei(&state).loeschen(id)
 }
 
 #[tauri::command]
@@ -429,6 +474,12 @@ pub fn run() {
             spiel_vorschau,
             massblatt_vorschau,
             spiel_exportieren,
+            vorlagen_finden,
+            sets_liste,
+            set_laden,
+            set_speichern,
+            set_umbenennen,
+            set_loeschen,
             uebersicht_pruefen,
             uebersicht_vorschau,
             uebersicht_exportieren,

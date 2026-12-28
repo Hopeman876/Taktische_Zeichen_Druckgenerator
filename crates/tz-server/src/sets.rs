@@ -1,28 +1,22 @@
-//! Benannte Zeichen-Sets (z. B. „Grundausbildung“) zum Wiederverwenden in allen Spielen.
-//!
-//! Gespeichert werden Pfade **relativ** zum Vorlagenordner und die (korrigierten) Namen auf den
-//! Karten. Fehlt eine Datei beim Laden, wird sie gemeldet und uebersprungen.
+//! Zeichen-Sets der Server in der Datenbank. Regeln und Datentypen: [`tz_befehle::sets`].
 
 use axum::extract::{Path as UrlPfad, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use rusqlite::{params, OptionalExtension};
-use serde::{Deserialize, Serialize};
-use tz_core::katalog::VorlageRef;
+use serde::Deserialize;
+use tz_befehle::sets::{
+    eintraege_aus, inhalt, name_pruefen, Eintrag, SetName, SetZeile, NAME_VERGEBEN, SET_FEHLT,
+};
 use tz_core::spiel::SpielZeichen;
-use tz_server::befehle::{vorlage_absolut, vorlage_relativ};
-use tz_server::db::{Db, DbErgebnis};
-use tz_server::zugang::jetzt;
 
-use tz_server::Geteilt;
+use crate::db::{Db, DbErgebnis};
+use crate::zugang::jetzt;
+use crate::Geteilt;
 
-/// Laengster Name eines Sets (Zeichen).
-const MAX_NAME: usize = 60;
-/// Hoechstens so viele Zeichen je Set (wie beim Anlegen einer Spielsitzung).
-const MAX_ZEICHEN: usize = 500;
-
-/// Schema-Schritt fuer die Sets (in `main.rs` an die Migrationen angehaengt).
+/// Schema-Schritt fuer die Sets (in `main.rs` der Server an die Migrationen angehaengt).
 pub const SCHEMA: &str = "CREATE TABLE zeichen_set (
         id        INTEGER PRIMARY KEY,
         name      TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -30,34 +24,8 @@ pub const SCHEMA: &str = "CREATE TABLE zeichen_set (
         geaendert INTEGER NOT NULL
     );";
 
-/// Ein Zeichen im Set, wie es gespeichert wird.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-struct Eintrag {
-    /// Pfad relativ zum Vorlagenordner, mit `/` getrennt.
-    pfad: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    name: Option<String>,
-}
-
-#[derive(Serialize)]
-pub struct SetZeile {
-    id: i64,
-    name: String,
-    anzahl: usize,
-    geaendert: i64,
-}
-
-#[derive(Serialize)]
-pub struct SetInhalt {
-    id: i64,
-    name: String,
-    zeichen: Vec<SpielZeichen>,
-    /// Vorlagen, die es nicht mehr gibt (relative Pfade).
-    fehlend: Vec<String>,
-}
-
 #[derive(Deserialize)]
-pub struct SetSpeichern {
+struct SetSpeichern {
     name: String,
     zeichen: Vec<SpielZeichen>,
 }
@@ -69,16 +37,6 @@ fn fehler(status: StatusCode, text: impl Into<String>) -> Response {
 fn intern(e: String) -> Response {
     log::error!("{e}");
     fehler(StatusCode::INTERNAL_SERVER_ERROR, "Interner Fehler, bitte erneut versuchen.")
-}
-
-fn name_pruefen(name: &str) -> Result<String, String> {
-    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
-    match name.chars().count() {
-        0 => Err("Bitte einen Namen für das Set eingeben.".into()),
-        n if n > MAX_NAME => Err(format!("Der Name darf höchstens {MAX_NAME} Zeichen lang sein.")),
-        _ if name.chars().any(char::is_control) => Err("Der Name enthält unzulässige Zeichen.".into()),
-        _ => Ok(name),
-    }
 }
 
 fn liste(db: &Db) -> DbErgebnis<Vec<SetZeile>> {
@@ -124,7 +82,7 @@ fn speichern(db: &Db, name: &str, eintraege: &[Eintrag], zeit: i64) -> DbErgebni
 }
 
 /// `GET /api/spiele/sets`
-pub async fn alle(State(z): State<Geteilt>) -> Response {
+async fn alle(State(z): State<Geteilt>) -> Response {
     match liste(&z.db) {
         Ok(l) => Json(l).into_response(),
         Err(e) => intern(e),
@@ -132,58 +90,38 @@ pub async fn alle(State(z): State<Geteilt>) -> Response {
 }
 
 /// `GET /api/spiele/sets/{id}`: Zeichen mit aufgeloesten Pfaden.
-pub async fn laden(State(z): State<Geteilt>, UrlPfad(id): UrlPfad<i64>) -> Response {
+async fn laden(State(z): State<Geteilt>, UrlPfad(id): UrlPfad<i64>) -> Response {
     let (name, eintraege) = match lesen(&z.db, id) {
         Ok(Some(x)) => x,
-        Ok(None) => return fehler(StatusCode::NOT_FOUND, "Dieses Set gibt es nicht (mehr)."),
+        Ok(None) => return fehler(StatusCode::NOT_FOUND, SET_FEHLT),
         Err(e) => return intern(e),
     };
-    let mut zeichen = Vec::new();
-    let mut fehlend = Vec::new();
-    for e in eintraege {
-        match vorlage_absolut(&z.konfig.vorlagen, &e.pfad) {
-            Some(pfad) => zeichen.push(SpielZeichen { vorlage: VorlageRef::Datei { pfad }, name: e.name }),
-            None => fehlend.push(e.pfad),
-        }
-    }
-    Json(SetInhalt { id, name, zeichen, fehlend }).into_response()
+    Json(inhalt(&z.konfig.vorlagen, id, name, eintraege)).into_response()
 }
 
 /// `POST /api/spiele/sets`: speichern (gleicher Name = ersetzen).
-pub async fn neu(State(z): State<Geteilt>, Json(a): Json<SetSpeichern>) -> Response {
+async fn neu(State(z): State<Geteilt>, Json(a): Json<SetSpeichern>) -> Response {
     let name = match name_pruefen(&a.name) {
         Ok(n) => n,
         Err(e) => return fehler(StatusCode::BAD_REQUEST, e),
     };
-    if a.zeichen.is_empty() || a.zeichen.len() > MAX_ZEICHEN {
-        return fehler(StatusCode::BAD_REQUEST, format!("Ein Set braucht 1 bis {MAX_ZEICHEN} Zeichen."));
-    }
-    let mut eintraege = Vec::with_capacity(a.zeichen.len());
-    for s in &a.zeichen {
-        let VorlageRef::Datei { pfad } = &s.vorlage else {
-            return fehler(StatusCode::BAD_REQUEST, "Blanko-Vorlagen lassen sich nicht speichern.");
-        };
-        match vorlage_relativ(&z.konfig.vorlagen, pfad) {
-            Ok(rel) => eintraege.push(Eintrag {
-                pfad: rel,
-                name: s.name.clone().map(|n| n.trim().to_string()).filter(|n| !n.is_empty()),
-            }),
-            Err(e) => return fehler(StatusCode::BAD_REQUEST, e),
-        }
-    }
+    let eintraege = match eintraege_aus(&z.konfig.vorlagen, &a.zeichen) {
+        Ok(e) => e,
+        Err(e) => return fehler(StatusCode::BAD_REQUEST, e),
+    };
     match speichern(&z.db, &name, &eintraege, jetzt()) {
-        Ok(id) => Json(serde_json::json!({ "id": id, "name": name })).into_response(),
+        Ok(id) => Json(SetName { id, name }).into_response(),
         Err(e) => intern(e),
     }
 }
 
 #[derive(Deserialize)]
-pub struct Umbenennen {
+struct Umbenennen {
     name: String,
 }
 
 /// `POST /api/spiele/sets/{id}/name`
-pub async fn umbenennen(
+async fn umbenennen(
     State(z): State<Geteilt>,
     UrlPfad(id): UrlPfad<i64>,
     Json(a): Json<Umbenennen>,
@@ -199,26 +137,34 @@ pub async fn umbenennen(
         )
     });
     match ergebnis {
-        Ok(0) => fehler(StatusCode::NOT_FOUND, "Dieses Set gibt es nicht (mehr)."),
-        Ok(_) => Json(serde_json::json!({ "id": id, "name": name })).into_response(),
-        Err(e) if e.contains("UNIQUE") => {
-            fehler(StatusCode::CONFLICT, "Ein Set mit diesem Namen gibt es schon.")
-        }
+        Ok(0) => fehler(StatusCode::NOT_FOUND, SET_FEHLT),
+        Ok(_) => Json(SetName { id, name }).into_response(),
+        Err(e) if e.contains("UNIQUE") => fehler(StatusCode::CONFLICT, NAME_VERGEBEN),
         Err(e) => intern(e),
     }
 }
 
 /// `DELETE /api/spiele/sets/{id}`
-pub async fn loeschen(State(z): State<Geteilt>, UrlPfad(id): UrlPfad<i64>) -> Response {
+async fn loeschen(State(z): State<Geteilt>, UrlPfad(id): UrlPfad<i64>) -> Response {
     match z.db.mit(|c| c.execute("DELETE FROM zeichen_set WHERE id = ?1", [id])) {
         Ok(_) => Json(serde_json::json!({ "ok": true })).into_response(),
         Err(e) => intern(e),
     }
 }
 
+/// Routen der Sets, alle nur mit Zugangscode.
+pub fn routen(z: Geteilt) -> Router {
+    Router::new()
+        .route("/api/spiele/sets", get(alle).post(neu))
+        .route("/api/spiele/sets/{id}", get(laden).delete(loeschen))
+        .route("/api/spiele/sets/{id}/name", post(umbenennen))
+        .with_state(z)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::befehle::{vorlage_absolut, vorlage_relativ};
 
     #[test]
     fn pfade_bleiben_im_vorlagenordner() {
@@ -237,7 +183,7 @@ mod tests {
 
     #[test]
     fn speichern_ersetzt_gleichen_namen() {
-        let db = Db::im_speicher(&[tz_server::db::SITZUNG_SCHEMA, SCHEMA]).unwrap();
+        let db = Db::im_speicher(&[crate::db::SITZUNG_SCHEMA, SCHEMA]).unwrap();
         let e = |p: &str| Eintrag { pfad: p.into(), name: None };
         let a = speichern(&db, "Grundausbildung", &[e("a.svg")], 1).unwrap();
         let b = speichern(&db, "grundausbildung", &[e("a.svg"), e("b.svg")], 2).unwrap();

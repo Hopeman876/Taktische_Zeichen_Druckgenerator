@@ -9,7 +9,7 @@
 //!   Oberflaeche laedt sie ueber `/api/download` herunter.
 //! - Dateien oeffnen oder Ordner im Explorer zeigen gibt es nicht.
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::broadcast;
 
+pub use tz_befehle::pfade::{im_ordner, vorlage_absolut, vorlage_relativ};
 use tz_befehle::{
     fehler, AppEinstellungen, BefehlErgebnis, Ordner, Plattform, UebersichtTeil, EINSTELLUNGEN_DATEI,
 };
@@ -29,11 +30,11 @@ use tz_core::beispiele::BEISPIEL_ORDNER;
 use tz_core::compose::ZeichenSpec;
 use tz_core::config::DruckConfig;
 use tz_core::export::bogen::BogenLayout;
-use tz_core::job::{self, ExportAuftrag, Fortschritt};
+use tz_core::job::{self, ExportAuftrag, Fortschritt, PostenPruefung};
 use tz_core::katalog::{self, VorlageRef};
 use tz_core::spiel::{self, SpielAuftrag, SpielZeichen, Spielart};
 
-use tz_core::uebersicht::{self, Uebersicht, UebersichtAuftrag, Vorlagensuche};
+use tz_core::uebersicht::{self, GesuchteVorlage, Uebersicht, UebersichtAuftrag, Vorlagensuche};
 
 use crate::basis::Geteilt;
 use crate::zugang::neues_token;
@@ -69,35 +70,6 @@ impl Fortschritt for SseFortschritt {
     fn abgebrochen(&self) -> bool {
         self.abbruch.load(Ordering::Relaxed)
     }
-}
-
-/// Liegt `pfad` (aufgeloest, ohne `..` und Links) in `basis`? Liefert den aufgeloesten Pfad.
-pub fn im_ordner(basis: &Path, pfad: &Path) -> BefehlErgebnis<PathBuf> {
-    let basis = basis.canonicalize().map_err(|e| format!("{}: {e}", basis.display()))?;
-    let pfad = pfad.canonicalize().map_err(|_| format!("Datei nicht gefunden: {}", pfad.display()))?;
-    if pfad.starts_with(&basis) {
-        Ok(pfad)
-    } else {
-        Err(format!("Zugriff verweigert: {}", pfad.display()))
-    }
-}
-
-/// Absoluten Vorlagenpfad in einen relativen (mit `/` getrennt) umwandeln, nur innerhalb des
-/// Vorlagenordners. So bleiben gespeicherte Verweise gueltig, wenn der Ordner umzieht.
-pub fn vorlage_relativ(vorlagen: &Path, pfad: &Path) -> BefehlErgebnis<String> {
-    let echt = im_ordner(vorlagen, pfad)?;
-    let basis = vorlagen.canonicalize().map_err(|e| e.to_string())?;
-    let rel = echt.strip_prefix(&basis).map_err(|e| e.to_string())?;
-    Ok(rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"))
-}
-
-/// Relativen Pfad wieder aufloesen; `None`, wenn er nicht (mehr) im Vorlagenordner liegt.
-pub fn vorlage_absolut(vorlagen: &Path, rel: &str) -> Option<PathBuf> {
-    let teil = Path::new(rel);
-    if teil.components().any(|c| !matches!(c, Component::Normal(_))) {
-        return None;
-    }
-    im_ordner(vorlagen, &vorlagen.join(teil)).ok()
 }
 
 /// Pfad einer Vorlage: im Vorlagenordner oder bei den Beispielzeichen der Tour
@@ -216,6 +188,11 @@ struct PruefenArgs {
 #[derive(Deserialize)]
 struct VorlagenArgs {
     vorlagen: Vec<VorlageRef>,
+}
+
+#[derive(Deserialize)]
+struct FindenArgs {
+    gesucht: Vec<GesuchteVorlage>,
 }
 
 #[derive(Deserialize)]
@@ -422,8 +399,11 @@ pub async fn ausfuehren(z: Geteilt, name: &str, a: Value) -> BefehlErgebnis<Valu
         }
         "auftrag_pruefen" => {
             let a: PruefenArgs = args(a)?;
-            pruefe_alle(&z, a.zeichen.iter().map(|s| &s.vorlage))?;
-            blocking(move || json(job::pruefe_auftrag(&a.zeichen, &a.config, &z.fonts(), &z.cache))).await
+            blocking(move || json(auftrag_pruefen(&z, &a))).await
+        }
+        "vorlagen_finden" => {
+            let a: FindenArgs = args(a)?;
+            blocking(move || json(vorlagensuche(&z).finde_alle(&a.gesucht))).await
         }
         "schriften_pruefen" => {
             let a: VorlagenArgs = args(a)?;
@@ -453,6 +433,22 @@ pub async fn ausfuehren(z: Geteilt, name: &str, a: Value) -> BefehlErgebnis<Valu
         "pfad_oeffnen" | "ordner_oeffnen" | "json_laden" | "schriften_exportieren" => Err(NUR_DESKTOP.into()),
         _ => Err(format!("Unbekannter Befehl: {name}")),
     }
+}
+
+/// Prueft alle Posten. Fehlende Vorlagen (z. B. aus dem Projekt eines anderen Rechners) werden nur an
+/// ihrem Posten gemeldet, die uebrigen trotzdem geprueft.
+fn auftrag_pruefen(z: &Geteilt, a: &PruefenArgs) -> Vec<PostenPruefung> {
+    let fehler: Vec<Option<String>> = a.zeichen.iter().map(|s| pruefe_vorlage(z, &s.vorlage).err()).collect();
+    let erlaubt: Vec<ZeichenSpec> =
+        a.zeichen.iter().zip(&fehler).filter(|(_, f)| f.is_none()).map(|(s, _)| s.clone()).collect();
+    let mut geprueft = job::pruefe_auftrag(&erlaubt, &a.config, &z.fonts(), &z.cache).into_iter();
+    fehler
+        .into_iter()
+        .filter_map(|f| match f {
+            Some(text) => Some(PostenPruefung { fehler: Some(text), hinweise: Vec::new() }),
+            None => geprueft.next(),
+        })
+        .collect()
 }
 
 fn fortschritt(z: &Geteilt) -> SseFortschritt {

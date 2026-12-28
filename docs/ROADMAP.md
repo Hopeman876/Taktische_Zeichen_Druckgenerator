@@ -54,6 +54,8 @@ Stand: erster Meilenstein (Kern, Export, App-Grundgerüst).
       Signalton, Markieren höchstens so oft wie gezogen
 - [x] Sortierkoffer beschriften: Übersichtsblätter und seitliche Beschriftungen aus mehreren Projekten,
       Projekte und Übersichten der Web-App dauerhaft auf dem Server
+- [x] Zeichen-Sets in allen Apps, Austausch als Datei (wahlweise mit Memory-Bildern), Projekt als Set und
+      Set als Projekt; Projekte anderer Rechner finden ihre Vorlagen wieder
 - [x] Katalog blendet Synology-Systemdateien aus (`@eaDir`, `SYNOFILE_THUMB_*`, `#recycle`)
 
 ## Als Nächstes (für Funktionsgleichheit mit v0.8.x)

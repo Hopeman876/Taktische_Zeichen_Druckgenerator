@@ -8,14 +8,11 @@
 //! tz-spiele selbsttest  Funktionsprobe beim Docker-Build (SQLite, Schriften, PDF, Zeitzone)
 //! ```
 
-mod sets;
-
-use axum::routing::{get, post};
 use axum::Router;
 use tz_server::db::SITZUNG_SCHEMA;
 use tz_server::server::{self, Programm};
 use tz_server::Geteilt;
-use tz_server::{bingo, memory, paarbilder, schiffe};
+use tz_server::{bingo, memory, paarbilder, schiffe, sets};
 
 /// Schema der Datenbank (nur anhaengen, nie aendern).
 pub const MIGRATIONEN: &[&str] = &[
@@ -46,6 +43,7 @@ const BEFEHLE: &[&str] = &[
     "schriften",
     "schriften_pruefen",
     "schriften_bericht",
+    "vorlagen_finden",
     "miniatur",
     "spiel_raster",
     "spiel_vorschau",
@@ -58,10 +56,7 @@ fn router(z: Geteilt) -> Router {
     let (schiffe_geschuetzt, schiffe_oeffentlich) = schiffe::routen(z.clone());
     let (memory_geschuetzt, memory_oeffentlich) = memory::routen(z.clone());
     let geschuetzt = Router::new()
-        .route("/api/spiele/sets", get(sets::alle).post(sets::neu))
-        .route("/api/spiele/sets/{id}", get(sets::laden).delete(sets::loeschen))
-        .route("/api/spiele/sets/{id}/name", post(sets::umbenennen))
-        .with_state(z.clone())
+        .merge(sets::routen(z.clone()))
         .merge(bingo_geschuetzt)
         .merge(schiffe_geschuetzt)
         .merge(memory_geschuetzt)

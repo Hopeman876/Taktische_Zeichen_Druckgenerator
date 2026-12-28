@@ -21,6 +21,7 @@ crates/tz-core/   Rendering core, no GUI, fully tested (start here for any print
                   Font check of a template folder: `schriftcheck.rs`; UI `SchriftenDialog.svelte`, CLI `tzdg schriften`
 crates/tz-cli/    CLI `tzdg` (export from JSON job, preview, catalog)
 crates/tz-befehle/ commands shared by desktop app and servers (preview, games, settings)
+                  sign sets: rules + desktop file `sets.rs`; server storage tz-server `sets.rs`; exchange files `app/src/lib/setdatei.ts`
 crates/tz-server/ shared server parts: config, access code + sessions, SQLite (migrations per server),
                   `/api/befehl` commands, downloads, security headers, `health`/`selbsttest`,
                   DB backup (`sicherung.rs`: `DATA_DIR/sicherung/`, restore from `DATA_DIR/wiederherstellen/`)
@@ -28,7 +29,7 @@ crates/tz-web/    Druckgenerator in the browser (Docker image `...-druckgenerato
                   Online-Bingo / Online-Schiffe-versenken / Online-Memory optional via
                   `ONLINE_BINGO` / `ONLINE_SCHIFFE` / `ONLINE_MEMORY` (default on)
 crates/tz-spiele/ standalone games server (image `taktische-zeichen-spiele`, port 18947): games as PDF,
-                  character sets (`sets.rs`), Online-Bingo always (code in tz-server `bingo.rs`, `db_bingo.rs`);
+                  Online-Bingo always (code in tz-server `bingo.rs`, `db_bingo.rs`);
                   only an allowlist of `/api/befehl` commands; UI `app/spiele.html` -> `src/spiele/`,
                   Bingo pages `app/src/bingo/` (route `/bingo#l=`/`#t=`, no access code);
                   Online-Schiffe-versenken (`schiffe.rs`, `db_schiffe.rs`, pages `app/src/schiffe/`, route `/schiffe`)
@@ -66,7 +67,8 @@ docs/handbuch/    user + operator manual (German): README (overview), pc-app, we
 3. **Quality gates (must pass before commit):**
    `cargo fmt --all --check`, `cargo clippy -p tz-core -p tz-cli -p tz-befehle -p tz-server -p tz-web -p tz-spiele --all-targets -- -D warnings`,
    `cargo test -p tz-core -p tz-cli -p tz-befehle -p tz-server -p tz-web -p tz-spiele`, and in `app/`: `npm run check`.
-   New Tauri command = also add it to `crates/tz-server/src/befehle.rs` (same name and args);
+   New Tauri command = also add it to `crates/tz-server/src/befehle.rs` (same name and args; exception: sets,
+   servers use `/api/spiele/sets`);
    the games server only offers commands listed in `crates/tz-spiele/src/main.rs` (BEFEHLE).
 4. **Code style:** German domain terms and doc comments (as in existing code), English Rust/TS idioms.
    No magic numbers: named `const` in the module. No `unwrap()` on user data; return `tz_core::Error`.

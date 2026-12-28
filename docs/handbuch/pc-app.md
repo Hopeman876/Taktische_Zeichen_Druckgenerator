@@ -245,6 +245,22 @@ erstellen. Ein anderes Spiel wählst du nach dem Schließen wieder auf der Start
 Vorschau prüfen, als PDF ausgeben. Die Bedienung ist dieselbe wie in der
 [Spiele-App](spiele-app.md#spiele-drucken). Online-Bingo gibt es nur in Web-App und Spiele-App.
 
+### Zeichen-Sets und Projekte
+
+- **Mit den Zeichen eines Projekts üben:** Öffne das Projekt und dann das Spiel. In der Liste „Set laden“
+  steht **„Offenes Projekt“**. Übernommen werden nur die Zeichen, jedes einmal. Layout, Texte und Kopien spielen
+  keine Rolle.
+- **Auswahl aufheben:** „Als Set speichern…“ und „Sets verwalten…“ funktionieren wie in der
+  [Spiele-App](spiele-app.md#zeichen-sets), mit Import und Export als Datei.
+- **Set als Grundlage für ein Projekt:** Exportiere das Set und öffne die Datei mit **„Projekt öffnen…“**. Die
+  Zeichen kommen mit dem Standard-Modus und Anzahl 1 ins Projekt. Ist schon ein Projekt offen, kannst du es
+  ersetzen oder ergänzen.
+- **S2 aus S1:** Öffne das S1-Projekt, schalte oben auf **S2** um und speichere es unter neuem Namen. Prüfe
+  danach die Texte, denn auf S2 ist weniger Platz.
+
+Projekte und Sets anderer Rechner finden ihre Grafiken im eigenen Vorlagenordner wieder. Was fehlt, zeigt die
+App als Liste; im Projekt sind diese Zeichen rot markiert.
+
 ## Tastatur
 
 | Taste | Wirkung |
@@ -264,10 +280,11 @@ Vorschau prüfen, als PDF ausgeben. Die Bedienung ist dieselbe wie in der
 | `Taktische_Zeichen_Ausgabe/` | Standard-Ausgabeordner |
 | `fonts/` | zusätzliche Schriften (TTF/OTF), ohne Installation |
 | `settings.json` | Einstellungen |
+| `sets.json` | gespeicherte Zeichen-Sets |
 | `Logs/` | Protokolle der letzten 30 Tage |
 
-Ist der Ordner der EXE schreibgeschützt (z. B. unter `C:\Programme`), liegen `settings.json`
-und `Logs/` unter `%APPDATA%\io.github.hopeman876.taktische-zeichen-druckgenerator\`.
+Ist der Ordner der EXE schreibgeschützt (z. B. unter `C:\Programme`), liegen `settings.json`,
+`sets.json` und `Logs/` unter `%APPDATA%\io.github.hopeman876.taktische-zeichen-druckgenerator\`.
 Beim ersten Start nach einem Update von v2.3.0 oder älter übernimmt die App vorhandene Daten aus dem
 bisherigen Ordner. Schließe die alte Version vorher.
 
