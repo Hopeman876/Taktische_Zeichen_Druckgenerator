@@ -3,6 +3,9 @@
   import { uebersicht } from "../lib/uebersicht.svelte";
   import { gruppenTitel } from "../lib/uebersichtListe";
   import LayoutMarke from "./LayoutMarke.svelte";
+  import { fehlerText } from "../lib/api";
+  import { vorlagenAufloesen } from "../lib/setdatei";
+  import type { UebersichtProjekt } from "../lib/types";
   import ProjektWahl from "./ProjektWahl.svelte";
   import UebersichtDialog from "./UebersichtDialog.svelte";
 
@@ -11,6 +14,19 @@
   // Ohne Projekt geht es direkt zur Auswahl
   let waehlen = $state(uebersicht.stand.projekte.length === 0);
   const projekte = $derived(uebersicht.stand.projekte);
+
+  /** Projekte anderer Rechner: Grafiken gleich im eigenen Vorlagenordner suchen. */
+  async function hinzufuegen(liste: UebersichtProjekt[]): Promise<void> {
+    schliessen();
+    try {
+      const fertig = await Promise.all(
+        liste.map(async (p) => ({ ...p, zeichen: (await vorlagenAufloesen(p.zeichen)).alle })),
+      );
+      uebersicht.projekteHinzufuegen(fertig);
+    } catch (e) {
+      uebersicht.melden(`Projekt nicht hinzugefügt: ${fehlerText(e)}`);
+    }
+  }
 </script>
 
 {#if waehlen}
@@ -19,10 +35,7 @@
     mehrere
     vorhanden={projekte.filter((p) => p.herkunft === "projekt").map((p) => p.name)}
     schliessen={() => (projekte.length > 0 ? (waehlen = false) : schliessen())}
-    uebernehmen={(liste) => {
-      uebersicht.projekteHinzufuegen(liste.map((g) => g.projekt));
-      schliessen();
-    }}
+    uebernehmen={(liste) => void hinzufuegen(liste.map((g) => g.projekt))}
   />
 {:else}
   <UebersichtDialog titel="Projekte in dieser Übersicht" {schliessen}>

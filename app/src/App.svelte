@@ -23,8 +23,10 @@
   import VorlagenGrid from "./components/VorlagenGrid.svelte";
   import Vorschau from "./components/Vorschau.svelte";
   import { api, aufAbmeldung, fehlerText, istWeb, zugang } from "./lib/api";
-  import { jsonOeffnen, jsonSpeichernUnter, ordnerWaehlen as ordnerDialog, PROJEKT_FILTER } from "./lib/plattform";
+  import { jsonDateiOeffnen, jsonSpeichernUnter, ordnerWaehlen as ordnerDialog, PROJEKT_FILTER, PROJEKT_ODER_SET_FILTER } from "./lib/plattform";
   import { spiel } from "./lib/spiel.svelte";
+  import { alsSpielZeichen, fehlendeListe, istSetDatei, vorlagenAufloesen, zeichenAusDatei, type GeleseneDatei } from "./lib/setdatei";
+  import { vorlageAusPfad } from "./lib/spiel.svelte";
   import { store } from "./lib/store.svelte";
   import type { AppBereich, TourBereich, TourDialog } from "./lib/tour";
   import { touren } from "./lib/touren.svelte";
@@ -272,39 +274,86 @@
     }
   }
 
-  /** Oeffnet ein Projekt: aus einer Datei, in der Web-App aus der Liste des Servers. */
+  /** Oeffnet ein Projekt oder ein Zeichen-Set: aus einer Datei, in der Web-App auch aus der Liste des Servers. */
   async function projektLaden(): Promise<void> {
     if (!(await store.darfWechseln())) return;
-    if (
-      store.posten.length > 0 &&
-      !(await store.bestaetigen("Projekt öffnen", "Das aktuelle Projekt wird ersetzt.", "Weiter"))
-    )
-      return;
     if (istWeb) {
       dialog = "projekt-oeffnen";
       return;
     }
     try {
-      const s = await jsonOeffnen<Session>(PROJEKT_FILTER);
-      if (s) await projektUebernehmen(s, "");
+      const d = await jsonDateiOeffnen(PROJEKT_ODER_SET_FILTER);
+      if (!d) return;
+      if (istSetDatei(d.daten)) await setUebernehmen(zeichenAusDatei(d));
+      else await projektUebernehmen(d.daten as Session, "");
     } catch (e) {
-      store.fehler(`Projekt nicht lesbar: ${fehlerText(e)}`);
+      store.fehler(`Datei nicht lesbar: ${fehlerText(e)}`);
     }
   }
 
   async function projektUebernehmen(s: Session, name: string): Promise<void> {
     try {
+      if (s?.format !== "tzdg-session") throw new Error("Das ist weder ein Projekt noch ein Zeichen-Set.");
+      if (
+        store.posten.length > 0 &&
+        !(await store.bestaetigen("Projekt öffnen", "Das aktuelle Projekt wird ersetzt.", "Weiter"))
+      )
+        return;
       const mitConfig = await store.bestaetigen(
         "Druckeinstellungen",
         "Auch die Druckeinstellungen (Größen, Schrift, …) aus dem Projekt übernehmen?",
         "Übernehmen",
       );
-      store.sessionUebernehmen(s, mitConfig);
+      const { alle, fehlend } = await vorlagenAufloesen(s.posten);
+      store.sessionUebernehmen({ ...s, posten: alle }, mitConfig);
       store.projektName = name;
       store.startseite = false;
       store.hinweis(`Projekt geladen: ${s.posten.length} Positionen`);
+      if (fehlend.length > 0)
+        await store.melden(
+          `${fehlend.length} ${fehlend.length === 1 ? "Vorlage fehlt" : "Vorlagen fehlen"}`,
+          `Sie liegen nicht im Vorlagenordner und sind im Projekt rot markiert:\n${fehlendeListe(fehlend)}`,
+        );
     } catch (e) {
       store.fehler(`Projekt nicht lesbar: ${fehlerText(e)}`);
+    }
+  }
+
+  /** Zeichen eines Sets als Grundlage: neues Projekt oder Ergaenzung des offenen. */
+  async function setUebernehmen(set: GeleseneDatei): Promise<void> {
+    try {
+      const { gefunden, fehlend } = await vorlagenAufloesen(set.zeichen);
+      const vorlagen = alsSpielZeichen(gefunden).map((z) => vorlageAusPfad(z.vorlage));
+      let ergaenzen = false;
+      if (vorlagen.length > 0) {
+        if (store.posten.length > 0) {
+          const a = await store.fragen(
+            "Set ins Projekt übernehmen",
+            `Das Set „${set.name}“ hat ${vorlagen.length} Zeichen. Das aktuelle Projekt ersetzen oder ergänzen?`,
+            [
+              { id: "abbrechen", label: "Abbrechen" },
+              { id: "ersetzen", label: "Ersetzen" },
+              { id: "ergaenzen", label: "Ergänzen", primaer: true },
+            ],
+          );
+          if (a === "abbrechen") return;
+          ergaenzen = a === "ergaenzen";
+        }
+        const neu = store.setUebernehmen(set.name, vorlagen, ergaenzen);
+        store.startseite = false;
+        const schon = vorlagen.length - neu;
+        store.hinweis(
+          `Set „${set.name}“: ${neu} Zeichen hinzugefügt${schon > 0 ? `, ${schon} waren schon im Projekt` : ""}`,
+        );
+      }
+      if (fehlend.length > 0)
+        await store.melden(
+          `${fehlend.length} ${fehlend.length === 1 ? "Vorlage fehlt" : "Vorlagen fehlen"}`,
+          `Sie liegen nicht im Vorlagenordner und wurden übersprungen:\n${fehlendeListe(fehlend)}`,
+        );
+      else if (vorlagen.length === 0) store.fehler(`Das Set „${set.name}“ enthält keine Zeichen.`);
+    } catch (e) {
+      store.fehler(`Set nicht lesbar: ${fehlerText(e)}`);
     }
   }
 
@@ -541,6 +590,10 @@
     uebernehmen={([g]) => {
       dialog = null;
       void projektUebernehmen(g.session, g.projekt.name);
+    }}
+    setOeffnen={(s) => {
+      dialog = null;
+      void setUebernehmen(s);
     }}
   />
 {:else if dialog === "projekt-speichern"}

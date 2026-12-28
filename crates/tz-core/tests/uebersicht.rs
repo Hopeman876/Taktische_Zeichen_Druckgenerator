@@ -10,8 +10,9 @@ use tz_core::fonts::Fonts;
 use tz_core::job::{GrafikCache, KeinFortschritt};
 use tz_core::katalog::{BlankoArt, VorlageRef};
 use tz_core::uebersicht::{
-    exportiere, pdf, pruefe_grafiken, Aufbau, Beschriftung, BlattFormat, Darstellung, Koffer, LabelLayout,
-    Uebersicht, UebersichtAuftrag, UebersichtProjekt, UebersichtZeichen, Vorlagensuche, Zelle, GRAFIK_FEHLT,
+    exportiere, pdf, pruefe_grafiken, Aufbau, Beschriftung, BlattFormat, Darstellung, GesuchteVorlage,
+    Koffer, LabelLayout, Uebersicht, UebersichtAuftrag, UebersichtProjekt, UebersichtZeichen, Vorlagensuche,
+    Zelle, GRAFIK_FEHLT,
 };
 use tz_core::Modus;
 
@@ -174,6 +175,39 @@ fn grafik_wird_ueber_kategorie_und_name_wiedergefunden() {
     assert!(!pruefe_grafiken(&u, &suche(dir.path()))[0].fehlt);
     let web = Vorlagensuche { nur_in_ordnern: true, ..suche(dir.path()) };
     assert!(pruefe_grafiken(&u, &web)[0].fehlt);
+}
+
+#[test]
+fn vorlagen_anderer_rechner_finden() {
+    let dir = tempfile::tempdir().unwrap();
+    let ordner = dir.path().join("vorlagen");
+    for datei in
+        ["THW/GKW.svg", "Neu/Umgezogen.svg", "A/Doppelt.svg", "B/Doppelt.svg", "A/Beides.png", "B/Beides.svg"]
+    {
+        let pfad = ordner.join(datei);
+        std::fs::create_dir_all(pfad.parent().unwrap()).unwrap();
+        std::fs::write(pfad, SVG_VORLAGE).unwrap();
+    }
+    let gesucht = |kategorie: &str, name: &str| GesuchteVorlage {
+        pfad: format!("C:\\Vorlagen\\{kategorie}\\{name}.svg").into(),
+        kategorie: kategorie.into(),
+        name: name.into(),
+    };
+    let web = Vorlagensuche { ordner: ordner.clone(), weitere: Vec::new(), nur_in_ordnern: true };
+    let gefunden = web.finde_alle(&[
+        gesucht("THW", "GKW"),
+        gesucht("Alt", "Umgezogen"),
+        gesucht("Alt", "Doppelt"),
+        gesucht("B", "Doppelt"),
+        gesucht("Alt", "Beides"),
+        gesucht("..", "Geheim"),
+    ]);
+    assert_eq!(gefunden[0], Some(ordner.join("THW/GKW.svg")), "Kategorie und Name");
+    assert_eq!(gefunden[1], Some(ordner.join("Neu/Umgezogen.svg")), "nur der Name, eindeutig");
+    assert_eq!(gefunden[2], None, "mehrdeutig");
+    assert_eq!(gefunden[3], Some(ordner.join("B/Doppelt.svg")));
+    assert_eq!(gefunden[4], Some(ordner.join("B/Beides.svg")), "gleiche Endung entscheidet");
+    assert_eq!(gefunden[5], None);
 }
 
 /// Farbe des Pixels an einer Stelle der Seite (mm).

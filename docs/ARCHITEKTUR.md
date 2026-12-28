@@ -250,8 +250,14 @@ Spiele-Server zeigt den Spiele-Dialog als ganze Seite (`SpielDialog` mit `alsSei
 - **Schriften:** gemeldet wird, sobald die zuerst genannte Schrift einer Vorlage fehlt,
   auch wenn eine in der Vorlage genannte Ersatzschrift greift („X (ersetzt durch Y)“).
   Beim Start schreibt der Server die Anzahl geladener Schriftfamilien ins Log.
-- **Zeichen-Sets (Spiele-Server):** Pfade relativ zum Vorlagenordner; beim Laden wird jeder
-  Pfad wieder auf den Vorlagenordner geprüft, fehlende werden gemeldet und übersprungen.
+- **Zeichen-Sets:** Pfade relativ zum Vorlagenordner; beim Laden wird jeder Pfad wieder auf den
+  Vorlagenordner geprüft, fehlende werden gemeldet und übersprungen. Regeln in `tz-befehle` (`sets.rs`),
+  Ablage der Server in der Datenbank (`tz-server` `sets.rs`, `/api/spiele/sets`), der PC-App in `sets.json`
+  (Tauri-Befehle `sets_liste`, `set_*`; die Umschaltung steht in `api.ts`).
+- **Austausch zwischen den Apps:** Set-Datei `{ format: "tzdg-set", version: 1, name, zeichen: [{ pfad, name?,
+  bild? }] }`, gelesen und geschrieben in `app/src/lib/setdatei.ts` (dort auch Projekt → Set). `bild` ist das
+  Memory-Bild als JPEG (Base64). Fremde Pfade löst der Befehl `vorlagen_finden` auf
+  (`Vorlagensuche::finde_alle`): gespeicherter Pfad, Kategorie und Name, zuletzt der eindeutige Name.
 - **Datenbank des Druckgenerators:** Schema 2 enthielt früher Online-Bingo, Schritt 3 löschte
   die Tabellen bei der Trennung; seit Online-Bingo als Schalter zurück ist, legen Schritt 4 und 5
   sie in der aktuellen Form wieder an.

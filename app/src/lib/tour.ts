@@ -75,6 +75,15 @@ const SPIEL_AUSWAHL: Omit<TourSchritt, "titel"> = {
     "Am Griff ⠿ ziehen oder mit ▲▼ (Alt + Pfeiltaste) verschieben, ✕ entfernt ein Zeichen.",
 };
 
+const SPIEL_SETS: Omit<TourSchritt, "titel"> = {
+  bereich: "auswahl",
+  ziel: "spiel-sets",
+  text:
+    "„Als Set speichern…“ legt die Auswahl unter einem Namen ab, z. B. „Grundausbildung“; über die Liste " +
+    "lädst du ein Set wieder. „Sets verwalten…“ importiert und exportiert Sets als Datei, macht aus einem " +
+    "Projekt ein Set und dient zum Umbenennen und Löschen.",
+};
+
 const SPIEL_ZUFALL: Omit<TourSchritt, "titel"> = {
   bereich: "auswahl",
   ziel: "spiel-zufall",
@@ -326,7 +335,8 @@ const PROJEKT_SCHRITTE: TourSchritt[] = ([
     ziel: "projekt-dateien",
     titel: "6. Projekt speichern und öffnen",
     text:
-      "Speichere das Projekt, um später daran weiterzuarbeiten. „Projekt öffnen…“ lädt es wieder. Gespeicherte " +
+      "Speichere das Projekt, um später daran weiterzuarbeiten. „Projekt öffnen…“ lädt es wieder und " +
+      "nimmt auch Zeichen-Sets aus den Spielen an. Gespeicherte " +
       "Projekte brauchst du auch, um deine Sortierkoffer zu beschriften.",
   },
   {
@@ -481,11 +491,16 @@ const SPIELE_SCHRITTE: TourSchritt[] = ([
   { ...SPIEL_ANZAHL, titel: "2. Anzahl Zeichen" },
   { ...SPIEL_WAEHLEN, titel: "3. Zeichen wählen" },
   { ...SPIEL_AUSWAHL, titel: "4. Auswahl und Reihenfolge" },
-  { ...SPIEL_ZUFALL, titel: "5. Zufällig und Mischen" },
-  { ...SPIEL_VORSCHAU, titel: "6. Vorschau der Druckbögen" },
+  {
+    ...SPIEL_SETS,
+    titel: "5. Zeichen-Sets",
+    text: `${SPIEL_SETS.text} Mit „Offenes Projekt“ in der Liste übst du mit den Zeichen deines Projekts.`,
+  },
+  { ...SPIEL_ZUFALL, titel: "6. Zufällig und Mischen" },
+  { ...SPIEL_VORSCHAU, titel: "7. Vorschau der Druckbögen" },
   {
     ziel: "spiel-drucken",
-    titel: "7. Drucken",
+    titel: "8. Drucken",
     text:
       "Erstellt das PDF. Dazu wird eine Sitzungsdatei gespeichert, mit der sich das Spiel später genauso " +
       "wieder erzeugen lässt.",
@@ -550,13 +565,9 @@ const SERVER_SPIELE_SCHRITTE: TourSchritt[] = ([
   { ...SPIEL_WAEHLEN, titel: "3. Zeichen wählen" },
   { ...SPIEL_AUSWAHL, titel: "4. Auswahl und Reihenfolge" },
   {
-    ziel: "spiel-sets",
-    bereich: "auswahl",
+    ...SPIEL_SETS,
     titel: "5. Zeichen-Sets",
-    text:
-      "„Als Set speichern…“ legt die Auswahl unter einem Namen ab, z. B. „Grundausbildung“; über die Liste " +
-      "lädst du ein Set wieder. „Sets verwalten…“ zeigt alle Sets zum Umbenennen und Löschen, ohne sie " +
-      "vorher zu laden. Sets gelten für alle mit dem Zugangscode.",
+    text: `${SPIEL_SETS.text} Sets gelten für alle mit dem Zugangscode.`,
   },
   { ...SPIEL_ZUFALL, titel: "6. Zufällig und Mischen" },
   { ...SPIEL_VORSCHAU, titel: "7. Vorschau der Druckbögen" },

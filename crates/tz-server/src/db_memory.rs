@@ -229,6 +229,14 @@ pub trait MemoryDb {
         })
     }
 
+    /// Bild (JPEG) in der aufbewahrten Groesse, fuer die Weitergabe in einer Set-Datei.
+    fn paarbild_gross(&self, vorlage: &str) -> DbErgebnis<Option<Vec<u8>>> {
+        self.db().mit(|c| {
+            c.query_row("SELECT gross FROM memory_bild WHERE vorlage = ?1", [vorlage], |r| r.get(0))
+                .optional()
+        })
+    }
+
     /// `false`, wenn kein Bild hinterlegt war.
     fn paarbild_entfernen(&self, vorlage: &str) -> DbErgebnis<bool> {
         self.db().mit(|c| c.execute("DELETE FROM memory_bild WHERE vorlage = ?1", [vorlage]).map(|n| n > 0))
@@ -317,6 +325,7 @@ mod tests {
         assert_eq!(db.memory_einstellungen("s1").unwrap(), None);
         assert_eq!(db.paarbilder().unwrap().len(), 1, "hinterlegte Bilder bleiben");
         assert_eq!(db.paarbild("a.svg").unwrap(), Some(b"neu".to_vec()));
+        assert_eq!(db.paarbild_gross("a.svg").unwrap(), Some(b"neu".to_vec()));
         assert!(db.paarbild_entfernen("a.svg").unwrap());
         assert!(!db.paarbild_entfernen("a.svg").unwrap());
     }

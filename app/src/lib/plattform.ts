@@ -13,6 +13,12 @@ export interface DateiFilter {
 
 /** Projektdateien (`*.tzdg.json`). */
 export const PROJEKT_FILTER: DateiFilter[] = [{ name: "Druckgenerator-Projekt", extensions: ["tzdg.json", "json"] }];
+/** Set-Dateien (`*.tzdg-set.json`). */
+export const SET_FILTER: DateiFilter[] = [{ name: "Zeichen-Set", extensions: ["tzdg-set.json", "json"] }];
+/** Beim Oeffnen und Importieren gehen Projekte und Sets. */
+export const PROJEKT_ODER_SET_FILTER: DateiFilter[] = [
+  { name: "Projekt oder Zeichen-Set", extensions: ["tzdg.json", "tzdg-set.json", "json"] },
+];
 export const UEBERSICHT_FILTER: DateiFilter[] = [
   { name: "Übersicht für Sortierkoffer", extensions: ["tzdg-uebersicht.json", "json"] },
 ];
@@ -46,16 +52,6 @@ export async function jsonSpeichernUnter(
   if (!pfad) return null;
   await api.jsonSpeichern(pfad, daten);
   return pfad;
-}
-
-/** Laesst eine JSON-Datei waehlen und liest sie. `null` bei Abbruch. */
-export async function jsonOeffnen<T>(filter: DateiFilter[]): Promise<T | null> {
-  if (!istWeb) {
-    const pfad = await open({ filters: filter, multiple: false });
-    return typeof pfad === "string" ? api.jsonLaden<T>(pfad) : null;
-  }
-  const [datei] = await dateienWaehlen(filter.flatMap((f) => f.extensions.map((e) => `.${e}`)).join(","), false);
-  return datei ? (JSON.parse(await datei.text()) as T) : null;
 }
 
 /** Gelesene JSON-Datei; `daten` fehlt, wenn sie nicht lesbar war. */

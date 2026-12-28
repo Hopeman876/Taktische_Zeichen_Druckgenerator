@@ -145,13 +145,19 @@ struct Wahl {
     vorlage: String,
 }
 
-/// `GET /api/memory/bilder/bild?vorlage=…&v=…`: ein Bild in Spielgroesse. `v` wechselt mit jeder
-/// Fassung, deshalb darf der Browser es behalten.
-async fn bild(State(z): State<Geteilt>, Query(w): Query<Wahl>) -> Ergebnis<Response> {
-    let jpeg =
-        z.db.paarbild(&w.vorlage)
-            .map_err(intern)?
-            .ok_or_else(|| fehler(StatusCode::NOT_FOUND, "Zu diesem Zeichen ist kein Bild hinterlegt."))?;
+#[derive(Deserialize)]
+struct BildWahl {
+    vorlage: String,
+    #[serde(default)]
+    gross: bool,
+}
+
+/// `GET /api/memory/bilder/bild?vorlage=…&v=…`: ein Bild in Spielgroesse, mit `gross=true` in der
+/// aufbewahrten Groesse. `v` wechselt mit jeder Fassung, deshalb darf der Browser es behalten.
+async fn bild(State(z): State<Geteilt>, Query(w): Query<BildWahl>) -> Ergebnis<Response> {
+    let jpeg = if w.gross { z.db.paarbild_gross(&w.vorlage) } else { z.db.paarbild(&w.vorlage) }
+        .map_err(intern)?
+        .ok_or_else(|| fehler(StatusCode::NOT_FOUND, "Zu diesem Zeichen ist kein Bild hinterlegt."))?;
     let kopf = [(header::CONTENT_TYPE, "image/jpeg"), (header::CACHE_CONTROL, "private, max-age=86400")];
     Ok((kopf, jpeg).into_response())
 }

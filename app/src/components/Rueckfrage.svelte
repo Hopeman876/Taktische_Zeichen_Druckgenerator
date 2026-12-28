@@ -52,6 +52,9 @@
   p {
     margin: 0 0 16px;
     overflow-wrap: anywhere;
+    white-space: pre-line;
+    max-height: 60vh;
+    overflow: auto;
     line-height: 1.45;
   }
   .knoepfe {

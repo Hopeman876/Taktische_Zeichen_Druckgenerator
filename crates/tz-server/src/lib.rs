@@ -20,6 +20,7 @@ pub mod projekte;
 pub mod schiffe;
 pub mod selbsttest;
 pub mod server;
+pub mod sets;
 pub mod sicherung;
 pub mod uebersichten;
 pub mod zugang;

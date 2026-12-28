@@ -2,7 +2,7 @@
 // Online-Memory zeigt die zweite Karte eines Paares dann das Bild statt des Namens.
 
 import { webAnfrage } from "./api";
-import type { VorlageInfo } from "./types";
+import type { VorlageInfo, VorlageRef } from "./types";
 
 /** Laengste Kante beim Hochladen; der Server bewahrt dieselbe Groesse auf (GROSS_PX). */
 const KANTE_PX = 1200;
@@ -55,13 +55,38 @@ class PaarbilderZustand {
   }
 
   fuer(v: VorlageInfo): Paarbild | undefined {
-    return v.vorlage.art === "datei" ? this.#nachPfad.get(v.vorlage.pfad) : undefined;
+    return this.fuerVorlage(v.vorlage);
+  }
+
+  fuerVorlage(v: VorlageRef): Paarbild | undefined {
+    return v.art === "datei" ? this.#nachPfad.get(v.pfad) : undefined;
   }
 
   /** Bild hinterlegen oder ersetzen. */
   async hinterlegen(pfad: string, datei: Blob): Promise<void> {
     const bild = await verkleinert(datei);
-    const neu = await webAnfrage<Paarbild>("POST", "/api/memory/bilder", { pfad, bild });
+    await this.uebernehmen(pfad, bild);
+  }
+
+  /** Bild aus einer Set-Datei (Base64) unveraendert hinterlegen; der Server prueft und verkleinert es. */
+  async uebernehmen(pfad: string, bild: string): Promise<void> {
+    this.#einsetzen(await webAnfrage<Paarbild>("POST", "/api/memory/bilder", { pfad, bild }));
+  }
+
+  /** Bild in der aufbewahrten Groesse als Base64, fuer eine Set-Datei. */
+  async gross(b: Paarbild): Promise<string> {
+    const antwort = await fetch(`${paarbildAdresse(b)}&gross=true`, { credentials: "same-origin" });
+    if (!antwort.ok) throw new Error(`Das Bild zu „${b.vorlage}“ ist nicht lesbar (Fehler ${antwort.status}).`);
+    const inhalt = await antwort.blob();
+    return new Promise((fertig, fehler) => {
+      const leser = new FileReader();
+      leser.onload = () => fertig(String(leser.result).split(",")[1]);
+      leser.onerror = () => fehler(new Error(`Das Bild zu „${b.vorlage}“ ist nicht lesbar.`));
+      leser.readAsDataURL(inhalt);
+    });
+  }
+
+  #einsetzen(neu: Paarbild): void {
     this.liste = [...this.liste.filter((b) => b.vorlage !== neu.vorlage), neu].sort((a, b) =>
       a.vorlage.localeCompare(b.vorlage, "de"),
     );

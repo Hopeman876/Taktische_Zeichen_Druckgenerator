@@ -81,13 +81,26 @@ Die App weist darauf hin, wenn für ein Spiel zu wenige oder zu viele Zeichen ge
 ### Zeichen-Sets
 
 Eine Auswahl lässt sich mit **„Als Set speichern…“** unter einem Namen ablegen (z. B.
-„Grundausbildung“) und später über **„Set laden“** wieder holen. **„Sets verwalten…“** zeigt
-alle gespeicherten Sets zum **Umbenennen** und **Löschen**, ohne dass du sie vorher laden musst.
-Sets gelten für alle mit dem Zugangscode. Fehlt eine Vorlage später, wird sie beim Laden
-gemeldet und übersprungen.
+„Grundausbildung“) und später über **„Set laden“** wieder holen. Sind schon Zeichen gewählt, fragt die
+App, ob das Set sie **ersetzen** oder **ergänzen** soll. Sets gelten für alle mit dem Zugangscode. Fehlt eine
+Vorlage später, wird sie beim Laden gemeldet und übersprungen. Ein Set fasst höchstens 500 Zeichen.
+
+**„Sets verwalten…“** zeigt alle gespeicherten Sets, ohne dass du sie vorher laden musst:
+
+- **Exportieren** speichert ein Set als Datei (`*.tzdg-set.json`) für eine andere App. Sind
+  [Memory-Bilder](#bilder-statt-namen) hinterlegt, entscheidest du per Häkchen, ob sie in der Datei stecken.
+  Damit gibst du sie auch weiter.
+- **Importieren…** nimmt Set-Dateien und **Projekte** des Druckgenerators (`*.tzdg.json`) an, auch mehrere auf
+  einmal. Aus einem Projekt werden nur die Zeichen übernommen, jedes einmal und ohne Blanko-Schilder. Ist der
+  Name vergeben, fragt die App nach. Vorhandene Memory-Bilder bleiben, wenn du nichts anderes wählst.
+- **Umbenennen** und **Löschen**.
+
+Die Dateien enthalten nicht die Grafiken der Zeichen. Die App sucht sie im eigenen Vorlagenordner, erst über
+Kategorie und Name, dann nur über den Namen, wenn er eindeutig ist. Am besten sind die Vorlagenordner deiner
+Apps gleich aufgebaut.
 
 <p align="center">
-  <img src="../bilder/spiele_sets.png" alt="Dialog Zeichen-Sets verwalten mit Umbenennen und Löschen je Set" width="800">
+  <img src="../bilder/spiele_sets.png" alt="Dialog Zeichen-Sets verwalten mit Export, Umbenennen und Löschen je Set" width="800">
 </p>
 
 ### Druckoptionen

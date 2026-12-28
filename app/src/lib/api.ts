@@ -122,12 +122,17 @@ export const zugang = {
   abmelden: () => webAnfrage<{ angemeldet: boolean }>("POST", "/api/abmelden", {}),
 };
 
-/** Gespeichertes Zeichen-Set des Spiele-Servers. */
+/** Gespeichertes Zeichen-Set. */
 export interface ZeichenSet {
   id: number;
   name: string;
   anzahl: number;
   geaendert: number;
+}
+
+export interface ZeichenSetName {
+  id: number;
+  name: string;
 }
 
 /** Inhalt eines Sets; `fehlend` = Vorlagen, die es im Vorlagenordner nicht mehr gibt. */
@@ -139,14 +144,26 @@ export interface ZeichenSetInhalt {
 }
 
 /** Zeichen-Sets (nur Spiele-Server). */
+/**
+ * Zeichen-Sets: auf den Servern in der Datenbank (`/api/spiele/sets`), in der PC-App in einer Datei
+ * neben den Einstellungen. `ordner` = Vorlagenordner; die Server kennen ihren selbst.
+ */
 export const zeichenSets = {
-  liste: () => webAnfrage<ZeichenSet[]>("GET", "/api/spiele/sets"),
-  laden: (id: number) => webAnfrage<ZeichenSetInhalt>("GET", `/api/spiele/sets/${id}`),
-  speichern: (name: string, zeichen: SpielZeichen[]) =>
-    webAnfrage<{ id: number; name: string }>("POST", "/api/spiele/sets", { name, zeichen }),
+  liste: () => (istWeb ? webAnfrage<ZeichenSet[]>("GET", "/api/spiele/sets") : aufruf<ZeichenSet[]>("sets_liste")),
+  laden: (id: number, ordner: string) =>
+    istWeb
+      ? webAnfrage<ZeichenSetInhalt>("GET", `/api/spiele/sets/${id}`)
+      : aufruf<ZeichenSetInhalt>("set_laden", { id, ordner }),
+  speichern: (name: string, zeichen: SpielZeichen[], ordner: string) =>
+    istWeb
+      ? webAnfrage<ZeichenSetName>("POST", "/api/spiele/sets", { name, zeichen })
+      : aufruf<ZeichenSetName>("set_speichern", { name, zeichen, ordner }),
   umbenennen: (id: number, name: string) =>
-    webAnfrage<{ id: number; name: string }>("POST", `/api/spiele/sets/${id}/name`, { name }),
-  loeschen: (id: number) => webAnfrage<{ ok: boolean }>("DELETE", `/api/spiele/sets/${id}`),
+    istWeb
+      ? webAnfrage<ZeichenSetName>("POST", `/api/spiele/sets/${id}/name`, { name })
+      : aufruf<ZeichenSetName>("set_umbenennen", { id, name }),
+  loeschen: (id: number): Promise<unknown> =>
+    istWeb ? webAnfrage<unknown>("DELETE", `/api/spiele/sets/${id}`) : aufruf<void>("set_loeschen", { id }),
 };
 
 /** Adresse zum Herunterladen einer Exportdatei oder eines Export-Ordners (als ZIP). */
@@ -183,6 +200,9 @@ export const api = {
   uebersichtLaden: (datei: string) => aufruf<unknown>("uebersicht_laden", { datei }),
   uebersichtSpeichern: (name: string, session: UebersichtSession, ueberschreiben: boolean) =>
     aufruf<Gespeichert>("uebersicht_speichern", { name, session, ueberschreiben }),
+  /** Sucht Vorlagen aus Dateien anderer Rechner im eigenen Ordner; `null` = nicht gefunden. */
+  vorlagenFinden: (ordner: string, gesucht: { pfad: string; kategorie: string; name: string }[]) =>
+    aufruf<(string | null)[]>("vorlagen_finden", { ordner, gesucht }),
   /** Generische Beispielzeichen fuer die Tour (wenn der Vorlagenordner leer ist). */
   beispielZeichen: () => aufruf<VorlageInfo[]>("beispiel_zeichen"),
   katalogLaden: (ordner: string) => aufruf<Kategorie>("katalog_laden", { ordner }),

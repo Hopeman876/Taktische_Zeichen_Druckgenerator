@@ -36,7 +36,7 @@ use crate::job::{
     eindeutiger_ordner, komponiere, schreibe_bericht, ExportBericht, Fortschritt, GrafikCache,
     ZeichenHinweis, PROGRAMM, VERSION,
 };
-use crate::katalog::{VorlageFormat, VorlageRef, ERLAUBTE_ENDUNGEN};
+use crate::katalog::{self, Kategorie, VorlageFormat, VorlageRef, ERLAUBTE_ENDUNGEN};
 use crate::svg::{Anker, Rgb, SvgBuilder};
 use crate::units::{mm_to_px, pt_to_mm, MM_PER_INCH};
 
@@ -639,6 +639,66 @@ impl Vorlagensuche {
             .map(|datei| ordner.join(datei))
             .find(|p| p.is_file() && liegt_in(&self.ordner, p));
         gefunden
+    }
+}
+
+/// Angaben, mit denen Projekt- und Set-Dateien auf eine Vorlage verweisen.
+#[derive(Debug, Clone, Deserialize)]
+pub struct GesuchteVorlage {
+    /// Gespeicherter Pfad, auch von einem anderen Rechner (dann zaehlt nur seine Endung).
+    pub pfad: PathBuf,
+    /// Kategorie-Pfad relativ zum Vorlagenordner.
+    #[serde(default)]
+    pub kategorie: String,
+    /// Dateiname ohne Endung.
+    pub name: String,
+}
+
+impl Vorlagensuche {
+    /// Wie [`Self::finde`] fuer viele Vorlagen. Was so nicht zu finden ist, wird zuletzt allein ueber
+    /// den Namen gesucht, sofern er im Vorlagenordner eindeutig ist (Datei liegt in anderer Kategorie).
+    pub fn finde_alle(&self, gesucht: &[GesuchteVorlage]) -> Vec<Option<PathBuf>> {
+        let mut nach_namen: Option<HashMap<String, Vec<PathBuf>>> = None;
+        gesucht
+            .iter()
+            .map(|g| {
+                self.finde(&g.pfad, &g.kategorie, &g.name).or_else(|| {
+                    // Den Ordner nur einlesen, wenn wirklich etwas fehlt
+                    let index = nach_namen.get_or_insert_with(|| self.namensverzeichnis());
+                    eindeutige(index.get(&g.name)?, &g.pfad)
+                })
+            })
+            .collect()
+    }
+
+    fn namensverzeichnis(&self) -> HashMap<String, Vec<PathBuf>> {
+        fn sammle(k: Kategorie, ziel: &mut HashMap<String, Vec<PathBuf>>) {
+            for v in k.vorlagen {
+                if let VorlageRef::Datei { pfad } = v.vorlage {
+                    ziel.entry(v.name).or_default().push(pfad);
+                }
+            }
+            k.unterkategorien.into_iter().for_each(|u| sammle(u, ziel));
+        }
+        let mut ziel = HashMap::new();
+        match katalog::scan(&self.ordner) {
+            Ok(k) => sammle(k, &mut ziel),
+            Err(e) => log::warn!("Vorlagen nicht ueber den Namen gesucht: {e}"),
+        }
+        ziel
+    }
+}
+
+/// Die einzige Datei bzw. die einzige mit derselben Endung wie `bisher`.
+fn eindeutige(dateien: &[PathBuf], bisher: &Path) -> Option<PathBuf> {
+    if let [eine] = dateien {
+        return Some(eine.clone());
+    }
+    let endung = |p: &Path| p.to_string_lossy().rsplit('.').next().map(str::to_lowercase);
+    let mut gleiche = dateien.iter().filter(|p| endung(p) == endung(bisher));
+    match (gleiche.next(), gleiche.next()) {
+        (Some(eine), None) => Some(eine.clone()),
+        _ => None,
     }
 }
 

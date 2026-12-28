@@ -30,6 +30,7 @@ seit dem ersten Fehlversuch vergangen sind.
 | Export | wird nach dem Export **heruntergeladen** (PDF bzw. ZIP) und bleibt 24 Stunden auf dem Server |
 | Startseite | zusätzlich **„Online spielen“**, falls ein Online-Spiel eingeschaltet ist |
 | Projekte | liegen dauerhaft auf dem Server, siehe [Projekte auf dem Server](#projekte-auf-dem-server) |
+| Zeichen-Sets | liegen auf dem Server und gelten für alle mit dem Zugangscode |
 | Übersichten | ebenso, siehe [Übersichten auf dem Server](#übersichten-auf-dem-server) |
 | Einstellungen | gelten für **alle**, die mit dem Zugangscode arbeiten |
 | Schriften | nur die Schriften im `SCHRIFTEN_DIR` des Servers |
@@ -43,7 +44,8 @@ speichert sein Projekt dort. **„Projekt öffnen…“** und **[Sortierkoffer
 beschriften](pc-app.md#sortierkoffer-beschriften)** zeigen alle gespeicherten Projekte mit Suche,
 Vorschaubildern und Datum. Die Liste ist für **alle** mit dem Zugangscode dieselbe.
 
-- Mit **„Datei hochladen…“** kommen Projektdateien von deinem Gerät dazu, z. B. aus der PC-App.
+- Mit **„Datei hochladen…“** kommen Projektdateien von deinem Gerät dazu, z. B. aus der PC-App. Auch ein
+  [Zeichen-Set](pc-app.md#zeichen-sets-und-projekte) geht, daraus entsteht ein neues Projekt.
 - „Als Datei herunterladen“ beim Speichern gibt dir das Projekt als Datei.
 - Löschen kann Projekte nur der Administrator, direkt im Ordner `projekte` auf dem Server
   ([Betrieb](betrieb.md#datensicherung)).

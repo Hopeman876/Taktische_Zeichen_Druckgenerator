@@ -8,8 +8,10 @@
     jsonDateienOeffnen,
     pfadeLesen,
     PROJEKT_FILTER,
+    PROJEKT_ODER_SET_FILTER,
     type JsonDatei,
   } from "../lib/plattform";
+  import { istSetDatei, zeichenAusDatei, type GeleseneDatei } from "../lib/setdatei";
   import { store } from "../lib/store.svelte";
   import type { DruckConfig, Layout, ProjektEintrag, Session, UebersichtProjekt } from "../lib/types";
   import { projektAusDatei } from "../lib/uebersicht";
@@ -28,6 +30,7 @@
     mehrere = false,
     vorhanden = [],
     uebernehmen,
+    setOeffnen,
     schliessen,
   }: {
     titel: string;
@@ -35,10 +38,15 @@
     /** Namen, die schon enthalten sind (ausgegraut). */
     vorhanden?: string[];
     uebernehmen: (liste: Gewaehlt[]) => void;
+    /** Zeichen-Set statt Projekt gewaehlt; ohne diese Angabe werden Sets mit einem Hinweis abgelehnt. */
+    setOeffnen?: (set: GeleseneDatei) => void;
     schliessen: () => void;
   } = $props();
 
   const KEINE_PROJEKTDATEI = "Das ist keine Projektdatei des Druckgenerators (*.tzdg.json).";
+  const SET_ABGELEHNT =
+    "Das ist ein Zeichen-Set ohne Layout und Texte. Öffne es zuerst mit „Projekt öffnen…“ und speichere es als Projekt.";
+  const grund = (d: JsonDatei): string => (istSetDatei(d.daten) ? SET_ABGELEHNT : KEINE_PROJEKTDATEI);
   const VORSCHAU_NAMEN = 4;
   const datum = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
   const werk = $state.snapshot(store.info!.werkseinstellungen) as DruckConfig;
@@ -78,11 +86,13 @@
 
   /** Legt hochgeladene Dateien in der Liste ab und waehlt sie gleich aus. */
   async function hochladen(dateien: JsonDatei[]): Promise<void> {
+    const set = setOeffnen && dateien.find((d) => istSetDatei(d.daten));
+    if (setOeffnen && set) return setOeffnen(zeichenAusDatei(set));
     const abgelehnt: string[] = [];
     for (const d of dateien) {
       const g = lies(d);
       if (!g) {
-        abgelehnt.push(`${d.name}: ${KEINE_PROJEKTDATEI}`);
+        abgelehnt.push(`${d.name}: ${grund(d)}`);
         continue;
       }
       try {
@@ -111,6 +121,8 @@
   interface Gelesen {
     name: string;
     gewaehlt: Gewaehlt | null;
+    /** Warum die Datei nicht geht. */
+    grund: string;
     schonDrin: boolean;
   }
   let gelesen = $state.raw<Gelesen[]>([]);
@@ -121,7 +133,7 @@
       .filter((d) => !gelesen.some((g) => g.name === d.name))
       .map((d): Gelesen => {
         const gewaehlt = lies(d);
-        return { name: d.name, gewaehlt, schonDrin: !!gewaehlt && vorhanden.includes(gewaehlt.projekt.name) };
+        return { name: d.name, gewaehlt, grund: grund(d), schonDrin: !!gewaehlt && vorhanden.includes(gewaehlt.projekt.name) };
       });
     gelesen = mehrere ? [...gelesen, ...neu] : neu.slice(0, 1);
   }
@@ -143,7 +155,7 @@
   }
 
   const annehmen = (d: JsonDatei[]): Promise<void> => (istWeb ? hochladen(d) : Promise.resolve(ergaenzen(d)));
-  const dateiWaehlen = () => sicher(async () => annehmen(await jsonDateienOeffnen(PROJEKT_FILTER)));
+  const dateiWaehlen = () => sicher(async () => annehmen(await jsonDateienOeffnen(setOeffnen ? PROJEKT_ODER_SET_FILTER : PROJEKT_FILTER)));
 
   let zieht = $state(false);
   function fallenlassen(e: DragEvent): void {
@@ -198,7 +210,7 @@
             </small>
           </span>
           <span class="bilder">
-            {#each p.bilder as pfad (pfad)}
+            {#each new Set(p.bilder) as pfad (pfad)}
               <span><Miniatur vorlage={{ name: "", format: "svg", vorlage: { art: "datei", pfad } }} px={48} /></span>
             {/each}
           </span>
@@ -207,7 +219,8 @@
         {#if liste?.length === 0}
           <p class="muted">
             Noch kein Projekt gespeichert. Jedes exportierte und jedes mit „Projekt speichern…“ gesicherte Projekt
-            erscheint hier. Eine Projektdatei von deinem Gerät fügst du mit „Datei hochladen…“ hinzu.
+            erscheint hier. Eine Projektdatei{setOeffnen ? " oder ein Zeichen-Set" : ""} von deinem Gerät fügst du mit
+            „Datei hochladen…“ hinzu.
           </p>
         {:else if liste}
           <p class="muted">Kein Projekt gefunden.</p>
@@ -224,7 +237,7 @@
       </div>
       {#each gelesen as g (g.name)}
         {#if !g.gewaehlt}
-          <div class="hinweis fehler"><b>{g.name}</b>{"\n"}{KEINE_PROJEKTDATEI}</div>
+          <div class="hinweis fehler"><b>{g.name}</b>{"\n"}{g.grund}</div>
         {:else}
           {@const p = g.gewaehlt.projekt}
           <div class="datei" class:drin={g.schonDrin}>

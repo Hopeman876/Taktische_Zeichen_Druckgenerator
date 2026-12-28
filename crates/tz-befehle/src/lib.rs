@@ -5,6 +5,9 @@
 //! Alle Funktionen sind blockierend (Rendering); die Aufrufer verlegen sie in einen
 //! Hintergrund-Thread. Fehler sind Texte fuer die Oberflaeche.
 
+pub mod pfade;
+pub mod sets;
+
 use std::path::{Path, PathBuf};
 
 use base64::Engine;

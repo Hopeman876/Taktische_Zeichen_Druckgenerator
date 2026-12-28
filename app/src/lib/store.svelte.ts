@@ -363,6 +363,11 @@ class Store {
     return a === "ja";
   }
 
+  /** Meldung, die der Benutzer bestaetigt (z. B. eine laengere Liste). */
+  async melden(titel: string, text: string): Promise<void> {
+    await this.fragen(titel, text, [{ id: "ok", label: "OK", primaer: true }]);
+  }
+
   /** Vor jedem Wechsel aufrufen. `false` = Benutzer will weiter bearbeiten. */
   async darfWechseln(): Promise<boolean> {
     if (!this.ungespeichert) return true;
@@ -535,6 +540,26 @@ class Store {
     }));
     this.posten.push(...neu);
     return neu.map((p) => p.id);
+  }
+
+  /**
+   * Zeichen eines Sets ins Projekt legen, mit Standard-Parametern. `ergaenzen` behaelt die bisherigen
+   * Posten und ueberspringt Vorlagen, die es im Projekt schon gibt; sonst entsteht ein neues,
+   * ungespeichertes Projekt. Liefert die Zahl der neuen Posten.
+   */
+  setUebernehmen(name: string, vorlagen: VorlageInfo[], ergaenzen: boolean): number {
+    const pfad = (v: VorlageRef): string => (v.art === "datei" ? v.pfad : "");
+    const vorhanden = new Set(ergaenzen ? this.posten.map((p) => pfad(p.vorlage)) : []);
+    const neu = vorlagen.filter((v) => !vorhanden.has(pfad(v.vorlage)));
+    if (!ergaenzen) {
+      this.posten = [];
+      this.markiert = [];
+      this.ansicht = null;
+      this.projektName = name;
+    }
+    this.#postenAnlegen(neu);
+    void this.#schriftenWarnen(neu.map((v) => v.vorlage));
+    return neu.length;
   }
 
   /** Beispielzeichen der Tour in den Auftrag legen (ohne Meldung); liefert ihre Ids. */
