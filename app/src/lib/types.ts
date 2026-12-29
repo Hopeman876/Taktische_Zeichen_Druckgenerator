@@ -111,7 +111,7 @@ export interface Parameter {
 }
 
 /** In der Mehrfachauswahl gemeinsam bearbeitbare Felder. */
-export type FeldName = "modus" | "text" | "kopien" | "grafik_position";
+export type FeldName = "modus" | "text" | "kopien" | "grafik_position" | "grafik_max_mm";
 
 /** Eintrag im Auftrag (Oberflaeche). */
 export interface Posten extends ZeichenSpec {

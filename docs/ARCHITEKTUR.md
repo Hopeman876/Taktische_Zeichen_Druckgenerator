@@ -180,6 +180,7 @@ Zustand in `app/src/lib/store.svelte.ts`. Die Vorschau zeigt genau eine `Ansicht
   zurück. „Als neu hinzufügen“ legt eine Kopie mit dem Entwurf an.
 - `mehrfach`: ab zwei angehakten Posten („Checkbox gewinnt“). Je Feld `gemischt` (unterschiedliche
   Werte, grau) und `geaendert`; gespeichert werden nur geänderte Felder.
+  Die abweichende Grafikgröße (`grafik_max_mm`) zählt als ein Feld: Breite und Höhe gelten zusammen.
 
 Im Katalog angehakte Vorlagen (`vorlagenMarkiert`) sind davon unabhängig: Sie ändern die Ansicht nicht
 und kommen gemeinsam mit Standard-Parametern ins Projekt.

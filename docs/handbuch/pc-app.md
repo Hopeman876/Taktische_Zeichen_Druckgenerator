@@ -69,7 +69,9 @@ oder suchst. Die Zeichen kommen mit dem Standard-Modus und Anzahl 1 ins Projekt.
 nimmt alle gerade angezeigten Vorlagen.
 
 **Viele Zeichen auf einmal ändern:** Im Projekt mit den Checkboxen einzelne Zeichen, ganze
-Kategorien oder alles auswählen und Modus, Text oder Anzahl gemeinsam ändern.
+Kategorien oder alles auswählen und Modus, Text, Anzahl oder „Max. Grafikgröße abweichend“ gemeinsam
+ändern. Haben die ausgewählten Zeichen verschiedene Grafikgrößen, steht dort „(unterschiedlich)“; ein
+Klick auf das Kästchen legt eine gemeinsame Größe für alle fest, ein weiterer entfernt die Abweichung.
 
 <p align="center">
   <img src="../bilder/app_mehrfachauswahl.png" alt="Mehrfachauswahl im Projekt" width="760">

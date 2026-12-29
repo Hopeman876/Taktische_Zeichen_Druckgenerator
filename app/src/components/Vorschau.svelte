@@ -1,9 +1,7 @@
 <script lang="ts">
-  import { store } from "../lib/store.svelte";
+  import { GRAFIK_MAX_UNTERGRENZE_MM, store } from "../lib/store.svelte";
   import type { FeldName, ZeichenSpec } from "../lib/types";
   import ZeichenBild from "./ZeichenBild.svelte";
-
-  const STANDARD_GRAFIK_MAX_MM: [number, number] = [30, 25];
 
   /** Aus der letzten Vorschau: Text passt nicht in 2 Zeilen, eine 3. Zeile haette Platz. */
   let dritteMoeglich = $state(false);
@@ -143,34 +141,49 @@
             </select>
           </label>
         {/if}
-        {#if ansicht.art !== "mehrfach"}
-          <label
-            class="feld"
-            title="Weicht für dieses Zeichen von der max. Grafikgröße in den Einstellungen ab"
-          >
-            <span>
-              Max. Grafikgröße abweichend
-              {#if store.config.grafik_max_mm && !ansicht.entwurf.grafik_max_mm}
-                <span class="muted klein">(Standard: {store.config.grafik_max_mm[0]} × {store.config.grafik_max_mm[1]} mm)</span>
-              {/if}
-            </span>
+        <label
+          class="feld"
+          class:gemischt={gemischt("grafik_max_mm")}
+          title={mehrfach
+            ? "Weicht für alle ausgewählten Zeichen von der max. Grafikgröße in den Einstellungen ab"
+            : "Weicht für dieses Zeichen von der max. Grafikgröße in den Einstellungen ab"}
+        >
+          <span>
+            Max. Grafikgröße abweichend
+            {#if gemischt("grafik_max_mm")}
+              <span class="muted klein">(unterschiedlich)</span>
+            {:else if store.config.grafik_max_mm && !ansicht.entwurf.grafik_max_mm}
+              <span class="muted klein">(Standard: {store.config.grafik_max_mm[0]} × {store.config.grafik_max_mm[1]} mm)</span>
+            {/if}
+          </span>
+          <input
+            type="checkbox"
+            checked={ansicht.entwurf.grafik_max_mm !== null}
+            indeterminate={gemischt("grafik_max_mm")}
+            onchange={(e) => store.grafikMaxUmschalten(e.currentTarget.checked)}
+          />
+        </label>
+        {#if ansicht.entwurf.grafik_max_mm}
+          <label class="feld">
+            Max. Breite (mm)
             <input
-              type="checkbox"
-              checked={ansicht.entwurf.grafik_max_mm !== null}
-              onchange={(e) =>
-                (ansicht.entwurf.grafik_max_mm = e.currentTarget.checked
-                  ? (store.config.grafik_max_mm ? [...store.config.grafik_max_mm] : [...STANDARD_GRAFIK_MAX_MM])
-                  : null)}
+              type="number"
+              min={GRAFIK_MAX_UNTERGRENZE_MM}
+              step="0.5"
+              bind:value={ansicht.entwurf.grafik_max_mm[0]}
+              oninput={() => geaendert("grafik_max_mm")}
             />
           </label>
-          {#if ansicht.entwurf.grafik_max_mm}
-            <label class="feld">
-              Max. Breite (mm)<input type="number" min="1" step="0.5" bind:value={ansicht.entwurf.grafik_max_mm[0]} />
-            </label>
-            <label class="feld">
-              Max. Höhe (mm)<input type="number" min="1" step="0.5" bind:value={ansicht.entwurf.grafik_max_mm[1]} />
-            </label>
-          {/if}
+          <label class="feld">
+            Max. Höhe (mm)
+            <input
+              type="number"
+              min={GRAFIK_MAX_UNTERGRENZE_MM}
+              step="0.5"
+              bind:value={ansicht.entwurf.grafik_max_mm[1]}
+              oninput={() => geaendert("grafik_max_mm")}
+            />
+          </label>
         {/if}
       </div>
     {/if}
