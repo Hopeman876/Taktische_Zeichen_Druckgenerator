@@ -37,7 +37,12 @@ const ROTE_HINWEISE = ["text_zu_lang"];
 /** Ab so vielen Zeichen fragt "Alle hinzufuegen" nach. */
 const RUECKFRAGE_AB = 2;
 
-export const FELDER: FeldName[] = ["modus", "text", "kopien", "grafik_position"];
+export const FELDER: FeldName[] = ["modus", "text", "kopien", "grafik_position", "grafik_max_mm"];
+
+/** Startwert der abweichenden Grafikgroesse [Breite, Hoehe], wenn in den Einstellungen keine Grenze gilt. */
+export const STANDARD_GRAFIK_MAX_MM: [number, number] = [30, 25];
+/** Kleinste zulaessige Grafikgroesse (Breite bzw. Hoehe). */
+export const GRAFIK_MAX_UNTERGRENZE_MM = 1;
 
 let naechsteId = 1;
 
@@ -439,7 +444,9 @@ class Store {
       gemischt[f] = liste.some((p) => !gleich(p[f], liste[0][f]));
       geaendert[f] = false;
     }
-    this.ansicht = { art: "mehrfach", ids, entwurf: { ...erster, grafik_max_mm: null }, gemischt, geaendert };
+    // Unterschiedliche Groessen: keine einzelne davon als gemeinsamen Wert zeigen
+    if (gemischt.grafik_max_mm) erster.grafik_max_mm = null;
+    this.ansicht = { art: "mehrfach", ids, entwurf: erster, gemischt, geaendert };
   }
 
   /** Setzt die Markierung (nach Rueckfrage) und passt die Ansicht an. */
@@ -458,6 +465,34 @@ class Store {
 
   async alleMarkieren(an: boolean): Promise<void> {
     await this.markierungSetzen(an ? this.posten.map((p) => p.id) : []);
+  }
+
+  /** Grenze aus den Einstellungen, sonst der feste Startwert. */
+  #grafikMaxVorgabe(): [number, number] {
+    const [breite, hoehe] = this.config.grafik_max_mm ?? STANDARD_GRAFIK_MAX_MM;
+    return [breite, hoehe];
+  }
+
+  /** Leere oder zu kleine Eingaben ersetzen; liefert immer ein eigenes Array (je Posten). */
+  #normiereGrafikMax(g: [number, number] | null): [number, number] | null {
+    if (!g) return null;
+    const vorgabe = this.#grafikMaxVorgabe();
+    // Ein geleertes Zahlenfeld liefert null
+    const wert = (i: 0 | 1) => (Number.isFinite(g[i]) ? Math.max(GRAFIK_MAX_UNTERGRENZE_MM, g[i]) : vorgabe[i]);
+    return [wert(0), wert(1)];
+  }
+
+  /**
+   * Schaltet die abweichende Grafikgroesse im Entwurf ein oder aus. Haben in der Mehrfachauswahl
+   * schon Zeichen eine eigene Groesse, dient die erste davon als Startwert.
+   */
+  grafikMaxUmschalten(an: boolean): void {
+    const a = this.ansicht;
+    if (!a) return;
+    const vorhanden =
+      a.art === "mehrfach" ? this.posten.find((p) => a.ids.includes(p.id) && p.grafik_max_mm)?.grafik_max_mm : null;
+    a.entwurf.grafik_max_mm = an ? (vorhanden ? [vorhanden[0], vorhanden[1]] : this.#grafikMaxVorgabe()) : null;
+    this.feldGeaendert("grafik_max_mm");
   }
 
   /** Feld in der Mehrfachansicht wurde bearbeitet. */
@@ -489,6 +524,7 @@ class Store {
       ...($state.snapshot(a.entwurf) as Parameter),
       text: normiereText(a.entwurf.text),
       kopien: Math.max(1, Math.round(a.entwurf.kopien || 1)),
+      grafik_max_mm: this.#normiereGrafikMax(a.entwurf.grafik_max_mm),
     };
     this.posten.push(neu);
     if (a.art === "posten") {
@@ -575,6 +611,7 @@ class Store {
       Object.assign(p, $state.snapshot(a.entwurf), {
         text: normiereText(a.entwurf.text),
         kopien: Math.max(1, Math.round(a.entwurf.kopien || 1)),
+        grafik_max_mm: this.#normiereGrafikMax(a.entwurf.grafik_max_mm),
       });
       this.#zeigePosten(p.id);
     } else if (a?.art === "mehrfach") {
@@ -585,6 +622,7 @@ class Store {
         if (a.geaendert.text) p.text = normiereText(werte.text);
         if (a.geaendert.kopien) p.kopien = Math.max(1, Math.round(werte.kopien || 1));
         if (a.geaendert.grafik_position) p.grafik_position = werte.grafik_position;
+        if (a.geaendert.grafik_max_mm) p.grafik_max_mm = this.#normiereGrafikMax(werte.grafik_max_mm);
       }
       this.#zeigeMehrfach(a.ids);
     }

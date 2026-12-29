@@ -107,7 +107,8 @@ PNG/JPG meldet das Programm, wenn die Auflösung für die gewählte Größe unte
 
 **Viele Zeichen auf einmal bearbeiten**
 - Das Projekt ist nach Kategorien gruppiert; mit Checkboxen wählst du einzelne Zeichen, ganze
-  Kategorien oder alles aus und änderst Modus, Text oder Anzahl für alle gemeinsam
+  Kategorien oder alles aus und änderst Modus, Text, Anzahl oder max. Grafikgröße
+  für alle gemeinsam
 - Probleme werden sofort markiert: Vorlage nicht lesbar, Text zu lang, Schrift fehlt,
   Bildauflösung zu gering
 

@@ -1,14 +1,12 @@
 <script lang="ts">
   import { api, fehlerText } from "../lib/api";
-  import { store } from "../lib/store.svelte";
+  import { STANDARD_GRAFIK_MAX_MM, store } from "../lib/store.svelte";
   import { touren } from "../lib/touren.svelte";
   import type { DruckConfig } from "../lib/types";
   import HilfeMenu from "./HilfeMenu.svelte";
   import MassblattAnsicht from "./MassblattAnsicht.svelte";
   import ZeichenBild from "./ZeichenBild.svelte";
   import Zahl from "./Zahl.svelte";
-
-  const STANDARD_GRAFIK_MAX_MM: [number, number] = [30, 25];
 
   /** mm-Zahl im deutschen Format. */
   function mm(v: number): string {
@@ -185,8 +183,8 @@
               <Zahl label="Max. Höhe" einheit="mm" bind:wert={cfg.grafik_max_mm[1]} onchange={geaendert} />
             {/if}
             <p class="muted klein">
-              Damit werden alle Grafiken höchstens so groß – für ein einheitliches Bild. Einzelne Zeichen
-              können in der Vorschau abweichen („Max. Grafikgröße abweichend“).
+              Damit werden alle Grafiken höchstens so groß – für ein einheitliches Bild. Einzelne oder
+              mehrere ausgewählte Zeichen können in der Vorschau abweichen („Max. Grafikgröße abweichend“).
             </p>
           </fieldset>
         </div>
