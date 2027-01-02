@@ -5,9 +5,10 @@ Stufen HIGH und CRITICAL. Ein roter Scan blockiert kein Release, muss aber bewer
 
 Hier stehen Funde, die bewusst (noch) nicht behoben werden, mit Begründung und Datum.
 Behebbare Funde in der Basis verschwinden meist mit dem nächsten wöchentlichen Neubau;
+Funde in Rust- oder npm-Abhängigkeiten über ein Dependabot-Update.
+
 Was die Server nicht brauchen (Perl, util-linux, PAM, OpenSSL, apt, Debians SQLite …), entfernt das
 Dockerfile. Die fest eingebauten Rust-Bibliotheken samt eigenem SQLite sieht der Image-Scan nicht.
-Funde in Rust- oder npm-Abhängigkeiten über ein Dependabot-Update.
 
 | Datum | Fund | Paket | Bewertung | Nächster Schritt |
 |---|---|---|---|---|
