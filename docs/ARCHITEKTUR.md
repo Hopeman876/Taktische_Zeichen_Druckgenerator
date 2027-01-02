@@ -266,9 +266,10 @@ Spiele-Server zeigt den Spiele-Dialog als ganze Seite (`SpielDialog` mit `alsSei
   Lücken vor jeder Anfrage mit den Werkseinstellungen (`fuelleLuecken`), auch beim Laden.
 
 **Betrieb:** Multi-Stage-Dockerfile (Node → Rust → gemeinsame Laufzeit `debian:trixie-slim`
-→ je Server ein Ziel), Nutzer 1000:1000, tini als PID 1, Build-Probe `selbsttest`,
+→ je Server ein Ziel); die Laufzeit ist ausgedünnt (nur glibc, libgcc, dash, tini, Schriften,
+Zeitzonen; keine Paketverwaltung, kein `ls`/`cat`), Nutzer 1000:1000, tini als PID 1, Build-Probe `selbsttest`,
 Healthcheck `health` (alle 2 Minuten), erste Logzeile mit Version und Build-Datum. Images auf
-GHCR, Trivy-Scan, Neubau des letzten Releases alle zwei Wochen, Dependabot für cargo, npm,
+GHCR, Trivy-Scan, wöchentlicher Neubau von letztem Release und `development`, Dependabot für cargo, npm,
 Docker und Actions. Compose-Vorlagen unter `deploy/`.
 
 ### Online-Bingo (`crates/tz-server/src/bingo.rs`, `db_bingo.rs`, `app/src/bingo/`)

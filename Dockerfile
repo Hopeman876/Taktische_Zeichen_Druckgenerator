@@ -46,7 +46,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 # --- 3. Gemeinsame Laufzeit ----------------------------------------------------------------------
 FROM debian:${DEBIAN_VERSION}-slim AS laufzeit
 
-# Wechselt alle zwei Wochen (Workflow): erzwingt frische Sicherheitsupdates der Basis.
+# Wechselt jede Kalenderwoche (Workflow): erzwingt frische Sicherheitsupdates der Basis.
 ARG APT_STAND=0
 # Schriften: DejaVu als Rueckfall, Liberation ersetzt Arial/Times/Courier metrisch passend.
 RUN echo "Update-Stand ${APT_STAND}" \
@@ -66,6 +66,30 @@ COPY LICENSE /app/LICENSE
 COPY LICENSE /app/static/LICENSE.txt
 # Nur die Schreibordner gehoeren dem Dienst; der Code bleibt root (unveraenderlich fuer die App).
 RUN mkdir -p /app/data /app/vorlagen /app/schriften && chown app:app /app/data
+
+# Was die Server nie brauchen, kommt aus dem Image (Paketverwaltung, Anmelde- und
+# Einhaenge-Werkzeuge, PAM, Perl, OpenSSL, Debians SQLite - die Server bringen ihr eigenes mit).
+# Noetig sind nur glibc, libgcc, tini, Schriften und Zeitzonen. dash (/bin/sh) bleibt, weil
+# Dockhand den Healthcheck beim Neuanlegen in eine Shell-Zeile umschreibt.
+# Mehrere Durchgaenge: PAM braucht beim Entfernen noch debconf und Perl, dpkg bis zuletzt
+# coreutils, sed, tar und diff. Ab hier laesst sich nichts mehr nachinstallieren, und in der
+# Container-Konsole fehlen Befehle wie ls und cat. Danach prueft `selbsttest` das Ergebnis.
+RUN F="--force-remove-essential --force-remove-protected --force-depends" \
+    && dpkg --purge $F \
+        apt libapt-pkg7.0 sqv debian-archive-keyring \
+        login login.defs passwd mount util-linux bsdutils \
+        ncurses-bin sysvinit-utils bash hostname \
+        libpam-modules libpam-modules-bin libpam-runtime libpam0g \
+        liblastlog2-2 libsmartcols1 libsystemd0 libudev1 \
+    && dpkg --purge $F init-system-helpers debconf perl-base \
+    && dpkg --purge $F \
+        libsqlite3-0 libmount1 libblkid1 libuuid1 libseccomp2 libstdc++6 \
+        ncurses-base libtinfo6 libdb5.3t64 libaudit1 libaudit-common libcap-ng0 \
+        libxxhash0 liblz4-1 findutils grep gzip \
+    && rm -rf /var/lib/apt /var/cache/apt /var/cache/debconf /etc/apt \
+    && dpkg --purge $F \
+        coreutils tar diffutils sed \
+        libssl3t64 openssl-provider-legacy libacl1 libattr1 libbz2-1.0 liblzma5
 
 # Leer = "unbekannt" (erste Logzeile und /api/health). Die Version steckt im Programm (Stufe 2).
 ARG BUILD_DATE=

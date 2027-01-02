@@ -1,5 +1,5 @@
 # Dependabot schlaegt Updates der fest eingetragenen Abhaengigkeiten als Pull Request vor.
-# Der zweiwoechentliche Image-Neubau (docker-publish.yml) holt nur Updates des Betriebssystems
+# Der woechentliche Image-Neubau (docker-publish.yml) holt nur Updates des Betriebssystems
 # im Image; Rust- und npm-Bibliotheken kommen nur hierueber (oder von Hand) ins Image und in
 # die Desktop-App.
 #

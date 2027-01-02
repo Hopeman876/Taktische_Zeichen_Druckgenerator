@@ -48,7 +48,7 @@ docs/             ARCHITEKTUR.md (architecture, layout rules), ROADMAP.md (open 
 README.md         user-facing project page (German, with screenshots) - keep technical details in ENTWICKLUNG.md
 ENTWICKLUNG.md    developer docs: build, CLI, release via "Run workflow", licenses, portable files
 .github/workflows/build.yml   tests, clippy, frontend check; Windows build + release only via workflow_dispatch (input version)
-.github/workflows/docker-publish.yml   both images to GHCR (push development/claude/**, release via build.yml, biweekly rebuild)
+.github/workflows/docker-publish.yml   both images to GHCR (push development/claude/**, release via build.yml, weekly rebuild of latest release + development)
 Dockerfile        one file, targets `web` (default) and `spiele`; deploy/<druckgenerator|spiele>/ compose + .env.example
 docs/handbuch/    user + operator manual (German): README (overview), pc-app, web-app, spiele-app,
                   betrieb (Docker), vorlagen-und-druck (fonts, 300 DPI)

@@ -120,8 +120,9 @@ Unterbefehle beider Server: `health` (Healthcheck, Exit-Code 0/1), `sicherung`
 bzw. `--target spiele -t taktische-zeichen-spiele:local`. In Cloud-Umgebungen ohne Docker
 prüft das der Workflow [`docker-publish.yml`](.github/workflows/docker-publish.yml): Er baut
 beide Images bei jedem Push auf `development` und `claude/**` (Tag = Zweigname), zu jedem
-veröffentlichten Release (`:<version>` und `:latest`, aufgerufen aus `build.yml`) und alle
-zwei Wochen das letzte Release neu (Sicherheitsupdates der Basis). Danach prüft Trivy beide
+veröffentlichten Release (`:<version>` und `:latest`, aufgerufen aus `build.yml`) und jede
+Woche das letzte Release und `development` neu (Sicherheitsupdates der Basis; der Zeitplan gilt
+in der Fassung auf `main`). Danach prüft Trivy beide
 Images auf behebbare Schwachstellen ([docs/schwachstellen.md](docs/schwachstellen.md)).
 
 **Betrieb:** [docs/handbuch/betrieb.md](docs/handbuch/betrieb.md).
