@@ -115,10 +115,13 @@ installiert, z. B. Roboto Slab). Auf der Kommandozeile geht es auch mit
 
 ## Updates
 
-- `:latest` wird zu jedem Release und alle zwei Wochen mit Sicherheitsupdates neu gebaut.
-- `:development` wird bei jeder Änderung am Entwicklungszweig gebaut (nur zum Testen).
+- `:latest` wird zu jedem Release und jede Woche mit Sicherheitsupdates neu gebaut.
+- `:development` wird bei jeder Änderung am Entwicklungszweig und jede Woche mit
+  Sicherheitsupdates gebaut (nur zum Testen).
 - Update: in Dockhand den Stack neu laden (mit `PULL_POLICY=always` holt er das neue Image).
   Alte Images gelegentlich aufräumen.
+- Die Images enthalten nur das Nötigste: In der Container-Konsole (Shell `/bin/sh`) gibt es keine
+  Befehle wie `ls` oder `cat`. Dateien im Datenordner über File Station oder SSH ansehen.
 - Die Datenbank wird beim Start automatisch auf den neuen Stand gebracht.
 
 ## Datensicherung
